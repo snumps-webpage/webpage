@@ -49,6 +49,31 @@ for (const t of snap.app_tables) {
     return out;
   });
 }
+// 20261201000000: the free-text external presenters become one invited
+// speaker, verbatim; requests and seminars gain the speaker fields.
+for (const t of snap.app_tables) {
+  if (t.name !== "seminars" && t.name !== "seminar-requests") continue;
+  t.doc.rows = t.doc.rows.map((s) => {
+    const legacy = (s.externalPresenters ?? "").trim();
+    return {
+      ...s,
+      externalSpeakers:
+        s.externalSpeakers ??
+        (legacy
+          ? [
+              {
+                speakerId: null,
+                name: legacy,
+                affiliation: "",
+                bio: "",
+                email: "",
+              },
+            ]
+          : []),
+      presenterEmails: s.presenterEmails ?? {},
+    };
+  });
+}
 // 20260928000400: the alumni revocation reason lives on the member row (#18).
 for (const t of snap.app_tables) {
   if (t.name !== "members" && t.name !== "legacy-members") continue;
