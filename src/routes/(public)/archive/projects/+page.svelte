@@ -6,7 +6,7 @@
   import { projectIndexItems } from "$lib/domain/public-content";
   import { ARCHIVE_NAV } from "$lib/public-navigation";
   let { data } = $props();
-  const items = $derived(projectIndexItems(data.archive.projects));
+  const items = $derived(projectIndexItems(data.projects));
 </script>
 
 <svelte:head

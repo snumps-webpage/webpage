@@ -6,6 +6,10 @@ import {
 } from "$lib/domain/seminars";
 import { SEMINAR_VIDEO_LIMITS } from "$lib/domain/seminar-videos";
 import { DateTime, Id, Semester, SourceRequestId } from "./common";
+import {
+  StoredExternalSpeakerSchema,
+  StoredPresenterEmailsSchema,
+} from "./speaker";
 
 /** 영상 링크 하나 — 규칙의 원천은 domain/seminar-videos.ts(폼 검증과 같은 상한). */
 export const SeminarVideoSchema = z.object({
@@ -92,8 +96,10 @@ export const SeminarSchema = z.object({
    * 있던 이유다. `note`(비고)와는 다른 글이라 자리를 따로 둔다.
    */
   description: z.string().default(""),
+  /** 회원 발표자(members·legacy-members id). 외부 연사만 있으면 비어 있다. */
   presenterIds: z.array(Id),
-  externalPresenters: z.string(), // non-member presenters, free text
+  externalSpeakers: z.array(StoredExternalSpeakerSchema).default([]),
+  presenterEmails: StoredPresenterEmailsSchema.default({}),
   materials: z.array(z.string()), // s3Keys
   photos: z.array(z.string()), // s3Keys
   // 세미나가 소유하는 포스터의 assets 키 (직접 업로드분). 빈 값이면 자동 생성

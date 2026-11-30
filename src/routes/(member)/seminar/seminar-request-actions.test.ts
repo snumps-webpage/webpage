@@ -73,7 +73,7 @@ const valid = {
   duration: " 90분 ",
   preferredTiming: "9월 중반",
   attachment: "  https://drive.google.com/example  ",
-  speakerIds: "m1, m2,m1",
+  presenterIds: "m1, m2,m1",
 };
 
 const badFields: [string, Record<string, string>][] = [
@@ -89,21 +89,46 @@ const badFields: [string, Record<string, string>][] = [
   ["attachmentUrl", { attachment: "http://example.com/notes.pdf" }],
   ["attachmentUrl", { attachment: "not a url" }],
   ["attachmentUrl", { attachment: `https://a.b/${"c".repeat(2100)}` }],
-  ["presenterIds", { speakerIds: "" }],
+  ["presenterIds", { presenterIds: "" }],
   [
     "presenterIds",
     {
-      speakerIds: Array.from({ length: 21 }, (_, i) => `m${i}`).join(","),
+      presenterIds: Array.from({ length: 21 }, (_, i) => `m${i}`).join(","),
     },
   ],
   ["_form", { preferredTiming: "아무 때나" }],
 ];
+
+/** An operating member — the actions check that picked presenters exist. */
+const memberRow = (id: string, name: string, department = "수리과학부") => ({
+  id,
+  name,
+  department,
+  joinedAt: null,
+  status: "regular" as const,
+  statusChangedAt: nowKstIso(),
+  withdrawal: null,
+  isAlumni: false,
+  alumniRevoked: false,
+  roles: [],
+  isAdmin: false,
+  publicContact: null,
+  alumniRevocationReason: null,
+  project: null,
+  legacyMemberId: null,
+  sourceRequestId: null,
+});
 
 beforeEach(async () => {
   __reset();
   _resetDataLayerForTests({ backoffBaseMs: 1 });
   await invalidateCache("table_seminar-requests");
   await invalidateCache("table_members");
+  await invalidateCache("table_speakers");
+  await mutate("members", () => [
+    memberRow("m1", "회원"),
+    memberRow("m2", "다른 회원"),
+  ]);
   mail.sendSeminarApplicationNotification.mockClear();
 });
 
@@ -138,8 +163,14 @@ describe("seminar/apply", () => {
       url: new URL("http://localhost/seminar/apply"),
     } as never)) as { initialPresenters: unknown[] };
 
+    // 본인의 연락 이메일은 로그인 주소로 채워 둔다(고칠 수 있다)
     expect(data.initialPresenters).toEqual([
-      { id: MEMBER_ID, name: "회원", department: "수리과학부" },
+      {
+        id: MEMBER_ID,
+        name: "회원",
+        detail: "수리과학부",
+        email: "m1@snu.ac.kr",
+      },
     ]);
   });
 
@@ -210,7 +241,57 @@ describe("seminar/apply", () => {
       preferredTiming: valid.preferredTiming,
       attachmentUrl: valid.attachment,
       presenterIds: ["m1", "m2"],
+      presenterEmails: {},
+      externalSpeakers: [],
+      presenterNames: { m1: "", m2: "" },
     });
+  });
+
+  // D-000278: 외부 연사만 있는 신청도 받는다.
+  it("stores a request whose only speaker is an invited one", async () => {
+    const body = new FormData();
+    for (const [k, v] of Object.entries({ ...valid, presenterIds: "" }))
+      body.set(k, v);
+    body.append("externalSpeakerId", "");
+    body.append("externalSpeakerName", " 홍길동 ");
+    body.append("externalSpeakerAffiliation", "KAIST");
+    body.append("externalSpeakerBio", "");
+    body.append("externalSpeakerEmail", "hong@kaist.ac.kr");
+    const result = await apply.default({
+      request: new Request("http://localhost/seminar", {
+        method: "POST",
+        body,
+      }),
+      locals,
+      params: {},
+      url: new URL("http://localhost/seminar"),
+    } as never);
+
+    expect(result).toMatchObject({ success: true });
+    const [row] = await getTable("seminar-requests");
+    expect(row.presenterIds).toEqual([]);
+    expect(row.externalSpeakers).toEqual([
+      {
+        speakerId: null,
+        name: "홍길동",
+        affiliation: "KAIST",
+        bio: "",
+        email: "hong@kaist.ac.kr",
+      },
+    ]);
+  });
+
+  // 폼 검사는 형식만 본다 — 실제 회원이 아닌 id는 action이 거절한다.
+  it("refuses a presenter id that is not an operating member", async () => {
+    const result = await apply.default(
+      post({ ...valid, presenterIds: "m1,nobody" }),
+    );
+
+    expect(result).toMatchObject({
+      status: 400,
+      data: { error: "VALIDATION_FAILED" },
+    });
+    expect(await getTable("seminar-requests")).toEqual([]);
   });
 
   it("reports every bad field at once, not the first one", async () => {
@@ -223,7 +304,7 @@ describe("seminar/apply", () => {
         duration: "",
         preferredTiming: "",
         attachment: "ftp://x",
-        speakerIds: "",
+        presenterIds: "",
       }),
     )) as unknown as Failure;
 

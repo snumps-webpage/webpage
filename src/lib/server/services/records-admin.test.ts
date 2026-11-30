@@ -124,7 +124,8 @@ describe("학기는 관리자의 결정이 최상위다", () => {
       semester: "26-2",
       note: "",
       presenterIds: [],
-      externalPresenters: "",
+      externalSpeakers: [],
+      presenterEmails: {},
     });
     await updateSeminar(s.id, { semesterPinned: false } as never); // 승인 흐름과 같은 상태로
     expect((await getTable("seminars"))[0].semesterPinned).toBe(false);
@@ -144,7 +145,8 @@ describe("학기는 관리자의 결정이 최상위다", () => {
       semester: "26-2",
       note: "",
       presenterIds: [],
-      externalPresenters: "",
+      externalSpeakers: [],
+      presenterEmails: {},
     });
     await updateSeminar(s.id, { semesterPinned: false } as never);
 
@@ -166,7 +168,8 @@ describe("관리자 파일 삭제 — 기록에서 빼는 것으로는 부족하
       semester: "26-2",
       note: "",
       presenterIds: [],
-      externalPresenters: "",
+      externalSpeakers: [],
+      presenterEmails: {},
     });
     __stage("pending/x-file.pdf", 10, "application/pdf");
     await promoteToAssets("pending/x-file.pdf", "seminars/s1/aa-file.pdf");
@@ -240,7 +243,8 @@ describe("삭제는 그 기록이 가진 파일만, 아무도 안 쓰는 것만"
       semester: "26-2",
       note: "",
       presenterIds: [],
-      externalPresenters: "",
+      externalSpeakers: [],
+      presenterEmails: {},
     });
     __stage("pending/x.pdf", 10, "application/pdf");
     await promoteToAssets("pending/x.pdf", key);
@@ -272,7 +276,8 @@ describe("삭제는 그 기록이 가진 파일만, 아무도 안 쓰는 것만"
       semester: "26-2",
       note: "",
       presenterIds: [],
-      externalPresenters: "",
+      externalSpeakers: [],
+      presenterEmails: {},
     });
     await setSeminarFiles(second.id, "materials", { add: key });
 
@@ -319,7 +324,8 @@ describe("포스터 교체", () => {
         semester: "26-2",
         note: "",
         presenterIds: [],
-        externalPresenters: "",
+        externalSpeakers: [],
+        presenterEmails: {},
       },
       "pending/seminar-poster/old-poster.png",
     );
@@ -356,7 +362,8 @@ describe("referential-integrity deletes", () => {
       semester: "26-2",
       note: "",
       presenterIds: [],
-      externalPresenters: "",
+      externalSpeakers: [],
+      presenterEmails: {},
     });
     await updateSeminar(s.id, { activityId: a.id });
 
@@ -388,7 +395,8 @@ describe("referential-integrity deletes", () => {
       semester: "26-2",
       note: "",
       presenterIds: [],
-      externalPresenters: "",
+      externalSpeakers: [],
+      presenterEmails: {},
     });
     await mutate("seminars", (rows) =>
       rows.map((r) =>
@@ -477,7 +485,8 @@ describe("referential-integrity deletes", () => {
       semester: "26-2",
       note: "",
       presenterIds: [],
-      externalPresenters: "",
+      externalSpeakers: [],
+      presenterEmails: {},
     });
     await mutate("seminars", (rows) =>
       rows.map((r) => (r.id === other.id ? { ...r, activityId } : r)),
@@ -516,6 +525,8 @@ describe("referential-integrity deletes", () => {
         preferredTiming: "",
         presenterIds: ["p1"],
         attachment: "",
+        externalSpeakers: [],
+        presenterEmails: {},
         posterKey: "",
         requesterId: "p1",
         status: "approved" as const,
@@ -637,7 +648,8 @@ describe("file-array editing (shared setFileArray)", () => {
       semester: "26-2",
       note: "",
       presenterIds: [],
-      externalPresenters: "",
+      externalSpeakers: [],
+      presenterEmails: {},
     });
     await setSeminarFiles(s.id, "materials", { add: "seminars/x/a.pdf" });
     await setSeminarFiles(s.id, "materials", { add: "seminars/x/a.pdf" });
@@ -775,7 +787,8 @@ describe("updateSeminar keeps a published seminar's copies in step", () => {
       semester: "26-2",
       note: "",
       presenterIds: ["m-a"],
-      externalPresenters: "",
+      externalSpeakers: [],
+      presenterEmails: {},
     });
     const a = await createActivity({
       title: "옛 제목",
@@ -882,7 +895,8 @@ describe("updateActivity leaves paired dates and titles to their owners", () => 
       semester: "26-2",
       note: "",
       presenterIds: [],
-      externalPresenters: "",
+      externalSpeakers: [],
+      presenterEmails: {},
     });
   const session = (activityId: string, studyId: string | null) =>
     mutate("events", (rows) => [

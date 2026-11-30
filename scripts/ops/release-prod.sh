@@ -88,6 +88,7 @@ readonly EXPECTED_MIGRATIONS=(
   20261103000000
   20261103000100
   20261104000000
+  20261201000000
 )
 readonly BACKFILLS=(
   supabase/migrations/20260928000100_seminar_publication_status.sql
@@ -98,6 +99,9 @@ readonly BACKFILLS=(
   supabase/migrations/20261103000100_seminar_series.sql
   # Older backfill files also replace SQL functions. Restore current guards last.
   supabase/migrations/20261104000000_audit_integrity.sql
+  # Re-applying 20261014/20261103 replaces flow_approve_seminar_request; this
+  # restores the speakers wrapper and the manager rule last.
+  supabase/migrations/20261201000000_external_speakers.sql
 )
 readonly PUBLIC_PAGES=(/ /about /archive /archive/seminars /archive/studies /archive/projects /login)
 readonly BACKUP_MAX_AGE_SECONDS=$((6 * 3600))

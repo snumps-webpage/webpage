@@ -3,8 +3,9 @@
  * (감사 C-12 / 부록 D).
  *
  * 노션 `세미나 기록`에는 `진행자 (비회원)` rich_text 속성이 있는데, 이주
- * 스크립트는 `externalPresenters: ""` 를 박아 넣었다(`20-export-tables.ts:437`).
- * 원본에 값이 남아 있으므로 복구 대상이다.
+ * 스크립트는 외부 발표자를 비워 두었다. 원본에 값이 남아 있으므로 복구
+ * 대상이다. 복구값은 외부 연사 목록(`externalSpeakers`, 20261201000000)의 한
+ * 항목으로 원문 그대로 넣는다 — 쉼표로 나누지 않는다.
  *
  * 링크는 속성이 아니라 **페이지 본문**에 있다 — `활동 내역` 아래의 활동 페이지
  * mention이 그것이다. 이주는 속성만 읽었으므로 이 링크를 한 번도 보지 못했고,
@@ -23,7 +24,7 @@
  * @typedef {{ title: string, startsAt: string }} NotionSession
  * @typedef {{ id?: string, title: string, semester: string, externalPresenters: string, sessions?: NotionSession[] }} NotionSeminar
  * @typedef {{ startsAt: string, startTime: string | null, endsAt: string | null, location: string }} Schedule
- * @typedef {{ id: string, title: string, semester: string, externalPresenters: string, description?: string, schedule?: Schedule | null, activityId?: string | null }} SeminarRow
+ * @typedef {{ id: string, title: string, semester: string, externalPresenters?: string, externalSpeakers?: { name: string }[], description?: string, schedule?: Schedule | null, activityId?: string | null }} SeminarRow
  * @typedef {{ id: string, title: string, semester: string, value: string }} Planned
  * @typedef {{ title: string, semester: string, reason: string }} Unmatched
  */
@@ -106,14 +107,32 @@ export function planExternalPresenterBackfill({ notionRows, seminars }) {
 
     const target = targets[0];
     // 이미 들어 있는 값은 운영진이 넣었을 수 있다 — 원본으로 덮지 않는다.
-    if ((target.externalPresenters ?? "").trim()) continue;
+    // (migration 전 행은 externalPresenters, 후 행은 externalSpeakers를 본다)
+    if (
+      (target.externalSpeakers ?? []).length > 0 ||
+      (target.externalPresenters ?? "").trim()
+    )
+      continue;
 
     fill.set(target.id, value);
     planned.push({ id: target.id, title, semester, value });
   }
 
   const rows = seminars.map((s) =>
-    fill.has(s.id) ? { ...s, externalPresenters: fill.get(s.id) ?? "" } : s,
+    fill.has(s.id)
+      ? {
+          ...s,
+          externalSpeakers: [
+            {
+              speakerId: null,
+              name: fill.get(s.id) ?? "",
+              affiliation: "",
+              bio: "",
+              email: "",
+            },
+          ],
+        }
+      : s,
   );
 
   return { rows, planned, unmatched, changed: planned.length > 0 };

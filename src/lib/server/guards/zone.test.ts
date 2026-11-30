@@ -91,6 +91,7 @@ const REGISTERED: Record<string, Zone> = {
   "/(admin)/admin/seminars": "(admin)",
   "/(admin)/admin/seminar-series": "(admin)",
   "/(admin)/admin/seminar-series/[id]": "(admin)",
+  "/(admin)/admin/speakers": "(admin)",
   "/(admin)/admin/studies": "(admin)",
   "/(admin)/admin/studies/[id]": "(admin)",
   "/(admin)/admin/gallery": "(admin)",
@@ -105,6 +106,7 @@ const REGISTERED: Record<string, Zone> = {
   "/api/cron/sync-events": "api",
   "/api/health": "api",
   "/api/uploads/presign": "api",
+  "/api/people/search": "api",
   "/api/version": "api",
 };
 

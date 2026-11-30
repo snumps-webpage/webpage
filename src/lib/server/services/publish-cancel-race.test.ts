@@ -34,17 +34,17 @@ import { toKstIso } from "$lib/server/core/time";
 import { approveSeminar, submitSeminarRequest } from "./seminar-requests";
 import { cancelSeminar, publishSeminar, scheduleSeminar } from "./seminars";
 import { getMemberVisibleEvents, hiddenActivityIds } from "./visibility";
-import { load as archiveLoad } from "../../../routes/(public)/archive/+layout.server";
+import { load as activitiesLoad } from "../../../routes/(public)/archive/activities/+page.server";
 
 const HOUR = 60 * 60 * 1000;
 const ADMIN = { memberId: "admin-1", isAdmin: true };
 
-/** The public calendar guests receive — the archive layout's snapshot. */
+/** The public calendar guests receive — the archive activities page load. */
 async function publicCalendar() {
-  const data = (await archiveLoad({} as never)) as {
-    archive: { activities: unknown[] };
+  const data = (await activitiesLoad({} as never)) as {
+    activities: unknown[];
   };
-  return data.archive.activities;
+  return data.activities;
 }
 
 async function scheduledSeminar() {

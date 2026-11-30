@@ -125,7 +125,8 @@ async function seedFixture() {
       note: "비고",
       description: "공개 상세의 개요",
       presenterIds: ["m1"],
-      externalPresenters: "",
+      externalSpeakers: [],
+      presenterEmails: {},
       materials: ["seminars/sem1/a.pdf"],
       photos: ["seminars/sem1/p.png"],
       posterKey: "",
@@ -272,7 +273,7 @@ describe("public payloads carry no PII or operational fields (BE-64)", () => {
     const seminar = await getPublicSeminar("sem1");
     expect(seminar).toMatchObject({
       prerequisites: "선형대수",
-      durationMinutes: 90,
+      duration: "90분",
     });
   });
 
@@ -329,6 +330,8 @@ describe("presenters who re-joined", () => {
       rows.map((s) => ({ ...s, presenterIds: ["L1"] })),
     );
 
-    expect((await getPublicSeminar("sem1"))?.presenters).toEqual(["김수학"]);
+    expect((await getPublicSeminar("sem1"))?.speakers.members).toEqual([
+      "김수학",
+    ]);
   });
 });

@@ -135,13 +135,13 @@ PGlite에는 Supabase의 `storage` 스키마가 없어서, 마이그레이션 �
 | 세미나 게시              | `flow_publish_seminar`             | `seminars.publishSeminar` (+ 커밋 뒤 공지)¹            |
 | 세미나 일정 변경         | `flow_update_seminar_schedule`     | `seminars.updateSeminarSchedule`²                      |
 | 세미나 기록 수정         | `flow_update_seminar_record`       | `records-admin.updateSeminar` (제목·발표자 사본 동기)³ |
-| 세미나 취소              | `flow_cancel_seminar`              | `seminars.cancelSeminar`                               |
+| 세미나 취소              | `flow_cancel_seminar`              | `seminars.cancelSeminar`⁴                              |
 | 체크인                   | `flow_check_in`                    | `events.checkIn`                                       |
 | 출석 승인·거절·삭제      | `flow_decide_attendance`           | `events.approve/reject/deleteAttendance…`              |
-| 발표자 출석 저장         | `flow_save_presenter_attendance`   | `events.savePresenterAttendance`                       |
+| 발표자 출석 저장         | `flow_save_presenter_attendance`   | `events.savePresenterAttendance`⁴                      |
 | 이벤트 삭제              | `flow_delete_event`                | `events.deleteEventChecked`                            |
 | 가입 승인                | `flow_approve_application`         | `membership.approveApplication`                        |
-| 세미나 신청 승인         | `flow_approve_seminar_request`     | `seminar-requests.approveSeminar`                      |
+| 세미나 신청 승인         | `flow_approve_seminar_request`     | `seminar-requests.approveSeminar`⁴                     |
 | 스터디 신청 승인         | `flow_approve_study_request`       | `studies.approveStudy`                                 |
 | 스터디 회차 생성·정정    | `flow_create/update_study_session` | `studies.createStudySession`, `updateSession`          |
 | 탈퇴 신청                | `flow_request_withdrawal`          | `withdrawal.requestWithdrawal`                         |
@@ -161,6 +161,15 @@ PGlite에는 Supabase의 `storage` 스키마가 없어서, 마이그레이션 �
    `attendeeIds`에서 빠지고(근거 = 그 활동의 어느 회차 큐든 승인된 체크인, 또는 회차의 발표자 — LA43-3의
    `flow_decide_attendance`와 같은 규칙), 새 발표자는 추가된다. 그 밖의 출석 인정은 건드리지 않는다. 옛
    발표자의 낡은 인정이 취소 뒤 `flow_delete_seminar`를 막던 경로가 사라졌다.
+
+계약 보충 (2026-12-01, 외부 연사 — migration `20261201000000`):
+
+4. 세미나의 관리자는 `app_seminar_managed_by`가 정한다: 회원 발표자가 있으면 그들, 없으면(외부 연사만)
+   신청한 회원, 신청 없이 관리자가 만든 기록은 없음. `flow_save_presenter_attendance`는 이벤트의 회원
+   발표자이거나 그 활동의 세미나를 관리하는 회원을, `flow_cancel_seminar`(비관리자)는 세미나 관리자를
+   허용한다. TS 쪽 같은 규칙은 `domain/speakers.ts`의 `seminarManagerIds`다. 승인은 같은 transaction에서
+   외부 연사를 `speakers` 명단에 등록·갱신하고(명단 id가 있으면 신청의 빈 이메일·약력을 명단 값으로 채운다),
+   세미나에 명단 id가 붙은 사본과 `presenterEmails`를 적는다. 새 명단 행의 id는 호출자가 `speakerIds`로 넘긴다.
 
 이전으로 사라진 TS: `ensureCreated`(`data/idempotency.ts`), `deleteQueue`/`deleteQueueDoc`,
 `retireHiddenActivity`, 공개 도중 취소를 사후 수습하던 `cancelledDuringPublish` 경로.

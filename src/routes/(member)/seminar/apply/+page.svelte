@@ -20,10 +20,8 @@
 
   <SeminarRequestForm
     mode="create"
-    members={data.members}
     initialPresenters={data.initialPresenters}
     timingOptions={data.timingOptions}
-    memberDirectoryUnavailable={data.memberDirectoryUnavailable}
     {form}
   />
 </article>

@@ -67,17 +67,18 @@ it("detail creates a session under the URL parent and reloads its own record", a
     sessions: Array<{
       title: string;
       seriesId: string;
-      presenterNames: string[];
+      speakerLine: string;
     }>;
   };
   expect(page.sessions).toMatchObject([
-    { title: "첫 회차", seriesId: parent.id, presenterNames: ["관리자"] },
+    { title: "첫 회차", seriesId: parent.id, speakerLine: "관리자" },
   ]);
   expect(await getTable("activities")).toEqual([]);
 });
 it("missing parent rejects session creation without an orphan session", async () => {
   const data = new FormData();
   data.set("semester", "26-2");
+  data.append("presenterIds", "admin");
   const result = await actions.createSession({
     request: new Request("http://local", { method: "POST", body: data }),
     locals,

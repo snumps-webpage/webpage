@@ -18,9 +18,9 @@ import type { Member } from "$lib/server/data/schemas";
 import { actions, load } from "./+page.server";
 
 /**
- * 발표자 편집기(snumps-webpage/D-000048~49). 체크 목록이 운영 명단만 보여서
- * 이주된 발표자(legacy id)가 체크로 보이지 않았고, 다른 발표자를 체크해
- * 저장하면 빠졌다. 명단 밖의 기록된 발표자를 따로 내려 보존한다.
+ * 발표자 편집기(snumps-webpage/D-000048~49, D-000282). 기록된 발표자는
+ * 운영 명단 밖(이주된 legacy id)이어도 이름과 함께 내려 보존한다. 회원
+ * 명단 전체는 싣지 않는다 — 추가할 회원은 검색으로 찾는다.
  */
 
 const admin = {
@@ -104,23 +104,26 @@ beforeEach(async () => {
 });
 
 describe("presenter editor load", () => {
-  it("offers the roster with each member's old id", async () => {
-    const data = (await load({ locals: admin } as never)) as {
-      members: { id: string; legacyMemberId: string | null }[];
-    };
-    expect(data.members).toEqual([
-      expect.objectContaining({ id: "m1", legacyMemberId: null }),
-      expect.objectContaining({ id: "m2", legacyMemberId: "L2" }),
-    ]);
+  it("does not ship the member roster; members are searched on demand", async () => {
+    const data = (await load({ locals: admin } as never)) as Record<
+      string,
+      unknown
+    >;
+    expect(data).not.toHaveProperty("members");
   });
 
-  it("sends the recorded presenters the roster cannot show, named", async () => {
+  it("names every recorded presenter, old ids included, in recorded order", async () => {
     const data = (await load({ locals: admin } as never)) as {
-      records: { title: string; formerPresenters: unknown[] }[];
+      records: {
+        title: string;
+        presenters: { id: string; name: string; detail: string }[];
+      }[];
     };
     const record = data.records.find((r) => r.title === "이주된 세미나");
-    expect(record?.formerPresenters).toEqual([
-      { id: "L1", name: "옛발표자", department: "물리천문학부" },
+    expect(record?.presenters).toEqual([
+      { id: "L1", name: "옛발표자", detail: "물리천문학부", email: "" },
+      { id: "L2", name: "재가입", detail: "수리과학부", email: "" },
+      { id: "m1", name: "현재", detail: "수리과학부", email: "" },
     ]);
   });
 });

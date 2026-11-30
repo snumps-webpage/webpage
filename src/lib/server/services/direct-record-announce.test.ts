@@ -58,7 +58,8 @@ const direct = () =>
     semester: "26-2",
     note: "",
     presenterIds: ["m-a"],
-    externalPresenters: "",
+    externalSpeakers: [],
+    presenterEmails: {},
   });
 const seminar = async () => (await getTable("seminars"))[0];
 

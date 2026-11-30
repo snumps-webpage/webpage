@@ -5,13 +5,12 @@
   import { formatArchiveTerm } from "$lib/domain/public-content";
   import { thumbSrcset, thumbUrl } from "$lib/image";
   import { ARCHIVE_NAV } from "$lib/public-navigation";
+  import { externalLabel, speakerLine } from "$lib/domain/speakers";
 
   let { data } = $props();
   const seminar = $derived(data.seminar);
-  const presenterNames = $derived([
-    ...seminar.presenters,
-    ...(seminar.externalPresenters ? [seminar.externalPresenters] : []),
-  ]);
+  const speakers = $derived(speakerLine(seminar.speakers));
+  const invited = $derived(seminar.speakers.externals.filter((s) => s.bio));
   const files = $derived(
     seminar.materials.map((url) => {
       const name = decodeURIComponent(url.split("/").pop() ?? url);
@@ -85,7 +84,7 @@
       </div>
       <div>
         <dt>발표자</dt>
-        <dd>{presenterNames.join(", ")}</dd>
+        <dd>{speakers || "기록 없음"}</dd>
       </div>
       <div>
         <dt>일시</dt>
@@ -104,6 +103,15 @@
     <section class="record-section">
       <h2>1. 개요</h2>
       <p>{seminar.description}</p>
+      {#if invited.length}
+        <h3>초청 연사 소개</h3>
+        <dl class="speaker-bios">
+          {#each invited as speaker, i (i)}
+            <dt>{externalLabel(speaker)}</dt>
+            <dd>{speaker.bio}</dd>
+          {/each}
+        </dl>
+      {/if}
     </section>
     <section class="record-section">
       <h2>2. 공개 자료</h2>
@@ -155,6 +163,18 @@
 </article>
 
 <style>
+  .speaker-bios {
+    display: grid;
+    gap: 0.35rem;
+    margin: 0.4rem 0 0;
+  }
+  .speaker-bios dt {
+    font-weight: 600;
+  }
+  .speaker-bios dd {
+    margin: 0 0 0.6rem;
+    white-space: pre-line;
+  }
   .poster-figure {
     display: block;
     margin: 0 0 1.4rem;

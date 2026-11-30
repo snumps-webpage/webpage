@@ -3,6 +3,7 @@
   import AdminSectionNav from "$lib/components/admin/AdminSectionNav.svelte";
   import { pickerChoice, formerIds } from "$lib/domain/recorded-people";
   import { MANUSCRIPT } from "$lib/constants";
+  import SpeakerFields from "$lib/components/seminar/SpeakerFields.svelte";
   let { data, form } = $props();
   const labels: Record<string, string> = {
     unscheduled: "일정 미정",
@@ -66,18 +67,12 @@
       >
       <fieldset>
         <legend>발표자</legend>
-        <div class="people">
-          {#each data.members as member (member.id)}<label class="person"
-              ><input
-                type="checkbox"
-                name="presenterIds"
-                value={member.id}
-              /><span>{member.name} <small>{member.department}</small></span
-              ></label
-            >{/each}
-        </div>
+        <SpeakerFields
+          presenters={[]}
+          externals={[]}
+          issues={form?.scope === "session" ? (form.issues ?? {}) : {}}
+        />
       </fieldset>
-      <label>외부 발표자 <input name="externalPresenters" /></label>
       <p class="help">
         일정 미정 회차로 만듭니다. 이후 해당 회차의 일정·공개 화면에서
         운영하세요. 관리자 직접 추가 회차는 전 회원 자동 공지를 보내지 않습니다.
@@ -95,7 +90,7 @@
           ></summary
         >
         <p class="help">
-          발표자: {session.presenterNames.join(", ") || "미지정"}
+          발표자: {session.speakerLine || "미지정"}
         </p>
         <p>
           {session.schedule

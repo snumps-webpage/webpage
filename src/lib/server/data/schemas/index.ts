@@ -19,11 +19,12 @@ import { MailBroadcastSchema } from "./mail-broadcast";
 import { MailBroadcastDraftSchema } from "./mail-broadcast-draft";
 import { RoleTitleSchema } from "./role-title";
 import { ExecutiveProfileSchema } from "./executive-profile";
+import { SpeakerSchema } from "./speaker";
 
 /**
- * The table registry — the single source of truth for what lives in S3
- * and what shape it has (API-SPEC §2). The attendance queue is deliberately
- * NOT here: it is stored per event (see ./attendance-record).
+ * The table registry — which documents app_tables holds and what shape each
+ * has (API-SPEC §2). The attendance queue is not here: it is stored per event
+ * in app_queues (see ./attendance-record).
  */
 export const TABLES = {
   members: MemberSchema,
@@ -41,6 +42,8 @@ export const TABLES = {
   studies: StudySchema,
   seminars: SeminarSchema,
   "seminar-series": SeminarSeriesSchema,
+  // 외부 연사 명단 (승인 때 등록, 관리자 수정) — 연락처가 있어 공개 load 금지
+  speakers: SpeakerSchema,
   "gallery-dinner": GalleryDinnerSchema,
   // 자동 메일 템플릿 오버라이드 — 관리자 대시보드에서 편집 (기본값은 코드)
   "mail-templates": MailTemplateSchema,
@@ -93,3 +96,4 @@ export * from "./mail-broadcast";
 export * from "./mail-broadcast-draft";
 export * from "./role-title";
 export * from "./executive-profile";
+export * from "./speaker";

@@ -1,7 +1,6 @@
 import { ensureAdmin, handleAdminAction } from "$lib/server/auth-guards";
 import { fail } from "@sveltejs/kit";
 import { getTable } from "$lib/server/data/tables";
-import { recordPickers } from "$lib/server/data/repos";
 import {
   createSeminar,
   deleteSeminar,
@@ -17,8 +16,14 @@ import {
   contentFileFromKey,
   directorySummaryIndex,
   byCreatedAtAsc,
-  formerPeople,
 } from "$lib/server/data/admin-queue-views";
+import {
+  speakerContacts,
+  speakerDisplay,
+  speakerLine,
+  speakerSetFromFormData,
+  speakerSetSchema,
+} from "$lib/domain/speakers";
 import { validateSeminarScheduleForm } from "$lib/domain/admin-seminars";
 import { adminSeminarRecordSchema } from "$lib/domain/admin-records";
 import {
@@ -36,34 +41,41 @@ import type { PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ locals }) => {
   await ensureAdmin(locals, { silent: true });
-  // members(=recordPickers)는 발표자 지정용 운영 명단, summaries는 표시용
-  // 통합 디렉터리 — 이주된 세미나의 presenterIds는 legacy id다.
-  const [seminars, members, requests, events, summaries] = await Promise.all([
+  // summaries는 표시용 통합 디렉터리 — 이주된 세미나의 presenterIds는 legacy
+  // id일 수 있다. 발표자 검색은 /api/people/search가 맡는다.
+  const [seminars, requests, events, summaries] = await Promise.all([
     getTable("seminars"),
-    recordPickers(),
     getTable("seminar-requests"),
     getTable("events"),
     directorySummaryIndex(),
   ]);
   const requestById = new Map(requests.map((r) => [r.id, r]));
+  // 세미나마다 이벤트 전체를 훑지 않도록 연결 키별로 한 번 색인한다.
+  // 첫 이벤트가 이긴다(이전의 Array.find와 같은 선택).
+  const eventByRequest = new Map<string, (typeof events)[number]>();
+  const eventByActivity = new Map<string, (typeof events)[number]>();
+  for (const e of events) {
+    if (e.sourceRequestId && !eventByRequest.has(e.sourceRequestId))
+      eventByRequest.set(e.sourceRequestId, e);
+    if (!eventByActivity.has(e.activityId))
+      eventByActivity.set(e.activityId, e);
+  }
   const rows = [...seminars].reverse().map((s) => {
     const request = s.sourceRequestId
       ? requestById.get(s.sourceRequestId)
       : undefined;
     const event =
-      events.find(
-        (e) => s.sourceRequestId && e.sourceRequestId === s.sourceRequestId,
-      ) ??
-      (s.activityId
-        ? events.find((e) => e.activityId === s.activityId)
-        : undefined);
+      (s.sourceRequestId ? eventByRequest.get(s.sourceRequestId) : undefined) ??
+      (s.activityId ? eventByActivity.get(s.activityId) : undefined);
     return { s, request, event };
   });
-  const presenterOf = (id: string) =>
-    summaries.get(id) ?? { id, name: "알 수 없음", department: "" };
-  // 구분·소요 시간·선수지식은 세미나에 저장된 값이다 (#7, #12). 예전에는 구분을
-  // sourceRequestId 유무로 추측했고(신청 → 비정기), 소요 시간은 신청서의 자유
-  // 서술을 숫자로 읽다 실패하면 60분을 지어냈다.
+  const nameOf = (id: string) => summaries.get(id)?.name;
+  const speakerFieldsOf = (s: (typeof seminars)[number]) => ({
+    speakerLine: speakerLine(speakerDisplay(s, nameOf)),
+    contacts: speakerContacts(s, nameOf),
+  });
+  // 구분·소요 시간·선수지식은 세미나에 저장된 값이다 (#7, #12). 분이 없으면
+  // 신청서의 자유 서술을 그대로 보인다.
   const durationLabel = (
     minutes: number | null,
     requestText: string | undefined,
@@ -84,11 +96,9 @@ export const load: PageServerLoad = async ({ locals }) => {
         prerequisites: s.prerequisites,
         duration: durationLabel(s.durationMinutes, request?.duration),
         attachmentUrl: request?.attachment || null,
-        presenters: s.presenterIds.map(presenterOf),
-        // 저장된 상태가 권위다. 예전에는 `activityId` 유무로 추측해서, 승인만
-        // 된 세미나와 이주된 기록이 모두 "공개됨"으로 보였다.
+        ...speakerFieldsOf(s),
         publicationStatus: s.publicationStatus,
-        // 일정도 마찬가지 — 장소는 event에 없으므로 세미나 행에만 있다.
+        // 장소는 event에 없으므로 세미나 행에만 있다.
         schedule: s.schedule,
         activityId: s.activityId,
         eventId: event?.id ?? null,
@@ -126,10 +136,15 @@ export const load: PageServerLoad = async ({ locals }) => {
       durationMinutes: s.durationMinutes,
       preferredTiming: s.preferredTiming,
       videos: s.videos,
-      presenterIds: s.presenterIds,
-      presenterNames: s.presenterIds.map((id) => presenterOf(id).name),
-      // 이주된 발표자(legacy id) — 명단에 없어도 체크된 채 보존한다.
-      formerPresenters: formerPeople(s.presenterIds, members, summaries),
+      // 이주된 발표자(legacy id)도 기록된 id 그대로 — 지우기 전까지 보존한다.
+      presenters: s.presenterIds.map((id) => ({
+        id,
+        name: nameOf(id) ?? "알 수 없음",
+        detail: summaries.get(id)?.department ?? "",
+        email: s.presenterEmails[id] ?? "",
+      })),
+      externals: s.externalSpeakers,
+      speakerLine: speakerLine(speakerDisplay(s, nameOf)),
       scheduledAt: s.schedule?.startsAt ?? event?.date.start ?? null,
       endsAt: s.schedule?.endsAt ?? event?.date.end ?? null,
       location: s.schedule?.location ?? null,
@@ -140,30 +155,17 @@ export const load: PageServerLoad = async ({ locals }) => {
         ...s.photos.map((key) => contentFileFromKey(key, "image")),
       ],
     })),
-    members,
     currentTerm: currentTerm(),
   };
 };
 
 type Ctx = { request: Request; locals: App.Locals };
 
-const parseIds = (raw: string | null) =>
-  raw
-    ? [
-        ...new Set(
-          raw
-            .split(",")
-            .map((s) => s.trim())
-            .filter(Boolean),
-        ),
-      ]
-    : [];
-
 /**
  * The editor posts the public description. Older callers posting `note`
  * retain their note-only contract; an omitted field is never cleared.
  */
-function parseSeminarRecord(data: FormData) {
+function parseSeminarRecord(data: FormData, mode: "create" | "update") {
   const values = {
     title: formText(data, "title"),
     term: formText(data, "semester"),
@@ -171,25 +173,38 @@ function parseSeminarRecord(data: FormData) {
       data,
       data.has("description") ? "description" : "note",
     ),
-    externalPresenters: formText(data, "externalPresenters"),
     kind: formText(data, "kind"),
     durationMinutes: formText(data, "durationMinutes"),
     prerequisites: formText(data, "prerequisites"),
   };
   const parsed = adminSeminarRecordSchema.safeParse(values);
-  // 영상 칸은 편집기가 `videosSent`를 실어 보낼 때만 읽는다 — 없는 폼은 영상을
-  // 건드리지 않는다(다른 칸의 `sent` 규칙과 같다).
+  // 수정은 영상·연사 칸을 편집기가 `videosSent`·`speakersSent`를 실어 보낼 때만
+  // 읽는다 — 그 칸이 없는 폼은 저장값을 건드리지 않는다(아래 `sent` 규칙과
+  // 같다). 생성은 연사가 반드시 있어야 하므로 언제나 읽는다.
   const videos = data.has("videosSent") ? parseSeminarVideosForm(data) : null;
-  if (parsed.success && (videos === null || videos.success)) {
+  const speakerInput =
+    mode === "create" || data.has("speakersSent")
+      ? speakerSetFromFormData(data)
+      : null;
+  const speakers = speakerInput
+    ? speakerSetSchema.safeParse(speakerInput)
+    : null;
+  if (
+    parsed.success &&
+    (videos === null || videos.success) &&
+    (speakers === null || speakers.success)
+  ) {
     return {
       success: true as const,
-      data: { ...parsed.data, videos: videos?.data },
+      data: { ...parsed.data, videos: videos?.data, speakers: speakers?.data },
     };
   }
   const issues: Record<string, string> = parsed.success
     ? {}
     : fieldIssues(parsed.error);
   if (videos && !videos.success) issues.videos = videos.issue;
+  if (speakers && !speakers.success)
+    Object.assign(issues, fieldIssues(speakers.error));
   return {
     success: false as const,
     fail: (scope: "record-create" | "record-update", id?: string) =>
@@ -199,8 +214,18 @@ function parseSeminarRecord(data: FormData) {
         id,
         issues,
         values,
-        presenterIds: parseIds(data.get("presenterIds") as string),
-        // 편집기가 입력한 그대로 다시 보여 준다 — 영상 칸을 보낸 폼일 때만
+        // 편집기가 입력한 그대로 다시 보여 준다 — 그 칸을 보낸 폼일 때만
+        speakers: speakerInput
+          ? {
+              presenters: speakerInput.presenterIds.map((pid) => ({
+                id: pid,
+                name: formText(data, `presenterName:${pid}`) || pid,
+                detail: "",
+                email: speakerInput.presenterEmails[pid] ?? "",
+              })),
+              externals: speakerInput.externalSpeakers,
+            }
+          : undefined,
         videoRows: data.has("videosSent")
           ? readSeminarVideoRows(data)
           : undefined,
@@ -297,18 +322,17 @@ export const actions = {
   create: async ({ request, locals }: Ctx) => {
     const data = await request.formData();
     return handleAdminAction(locals, async () => {
-      const parsed = parseSeminarRecord(data);
+      const parsed = parseSeminarRecord(data, "create");
       if (!parsed.success) return parsed.fail("record-create");
-      const { title, term, description, externalPresenters, ...fields } =
-        parsed.data;
+      const { title, term, description, speakers, ...fields } = parsed.data;
+      if (!speakers) throw new AppError("VALIDATION_FAILED");
       await createSeminar(
         {
           title,
           semester: term,
           note: data.has("description") ? "" : description,
           description: data.has("description") ? description : undefined,
-          presenterIds: parseIds(data.get("presenterIds") as string),
-          externalPresenters,
+          ...speakers,
           kind: fields.kind,
           durationMinutes: fields.durationMinutes,
           prerequisites: fields.prerequisites,
@@ -324,26 +348,19 @@ export const actions = {
     const data = await request.formData();
     return handleAdminAction(locals, async () => {
       const id = data.get("id") as string;
-      const parsed = parseSeminarRecord(data);
+      const parsed = parseSeminarRecord(data, "update");
       if (!parsed.success) return parsed.fail("record-update", id);
-      const { title, term, description, externalPresenters, ...fields } =
-        parsed.data;
+      const { title, term, description, speakers, ...fields } = parsed.data;
       await updateSeminar(
         id,
         {
           title,
           semester: term,
           // 편집기가 보내지 않는 칸은 그대로 둔다 — 빈 값으로 지우지 않는다.
+          // 연사 칸을 보냈으면 회원 발표자 0명도 그대로 저장한다.
           note: sent(data, "note", description),
           description: sent(data, "description", description),
-          presenterIds: data.get("presenterIds")
-            ? parseIds(data.get("presenterIds") as string)
-            : undefined,
-          externalPresenters: sent(
-            data,
-            "externalPresenters",
-            externalPresenters,
-          ),
+          ...(speakers ?? {}),
           kind: sent(data, "kind", fields.kind),
           durationMinutes: sent(
             data,

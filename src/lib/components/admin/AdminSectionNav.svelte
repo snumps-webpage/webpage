@@ -4,6 +4,7 @@
   <a href="/admin/executives">임원진</a>
   <a href="/admin/activities">활동 기록</a>
   <a href="/admin/seminars">세미나</a>
+  <a href="/admin/speakers">외부 연사</a>
   <a href="/admin/studies">스터디</a>
   <a href="/admin/gallery">갤러리</a>
   <a href="/admin/events/new">이벤트 생성</a>

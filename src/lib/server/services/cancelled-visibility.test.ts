@@ -23,7 +23,9 @@ import { approveSeminar, submitSeminarRequest } from "./seminar-requests";
 import { deleteSeminar } from "./records-admin";
 import { getMemberVisibleEvents } from "./visibility";
 import { load as dashboardLoad } from "../../../routes/(public)/+page.server";
-import { load as archiveLoad } from "../../../routes/(public)/archive/+layout.server";
+import { load as seminarsLoad } from "../../../routes/(public)/archive/seminars/+page.server";
+import { load as activitiesLoad } from "../../../routes/(public)/archive/activities/+page.server";
+import { load as galleryLoad } from "../../../routes/(public)/archive/gallery/+page.server";
 
 /**
  * 취소된 세미나는 **회원과 게스트 양쪽에서 사라지고 관리자에게만 남는다**.
@@ -98,14 +100,24 @@ beforeEach(async () => {
  * 없다(감사 LB16-5). 그래서 공개 면의 단언은 모두 실제 로드의 반환값을 본다.
  */
 async function archiveSnapshot() {
-  const data = (await archiveLoad({} as never)) as {
-    archive: {
-      seminars: unknown[];
-      activities: unknown[];
-      gallery: unknown[];
-    };
+  const [seminars, activities, gallery] = (await Promise.all([
+    seminarsLoad({} as never),
+    activitiesLoad({} as never),
+    galleryLoad({} as never),
+  ])) as [
+    { seminars: unknown[] },
+    { activities: unknown[] },
+    { gallery: unknown[] },
+  ];
+  const archive = {
+    seminars: seminars.seminars,
+    activities: activities.activities,
+    gallery: gallery.gallery,
   };
-  return { archive: data.archive, payload: JSON.stringify(data) };
+  return {
+    archive,
+    payload: JSON.stringify([seminars, activities, gallery]),
+  };
 }
 
 describe("공개 면", () => {

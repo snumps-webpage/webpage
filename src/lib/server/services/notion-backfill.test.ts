@@ -3,8 +3,8 @@ import { planExternalPresenterBackfill } from "../../../../scripts/ops/ops-notio
 
 /**
  * 노션 `세미나 기록`에는 **`진행자 (비회원)`** 이라는 rich_text 속성이 있는데,
- * 이주 스크립트는 `externalPresenters: ""` 를 박아 넣었다
- * (`20-export-tables.ts:437`). 값이 원본에 남아 있으므로 되살릴 수 있다.
+ * 이주 스크립트는 외부 발표자를 비워 두었다. 값이 원본에 남아 있으므로 외부
+ * 연사 한 항목(externalSpeakers)으로 되살릴 수 있다.
  *
  * 짝짓기는 제목+학기다 — 노션 세미나에는 id도, 활동과의 relation도 없다.
  * 그래서 **모호하면 건드리지 않는다**: 같은 제목·학기가 둘이면 어느 쪽 값인지
@@ -22,18 +22,23 @@ const seminar = (over = {}) => ({
   id: "s1",
   title: "정수론 입문",
   semester: "24-2",
-  externalPresenters: "",
+  externalSpeakers: [],
+  presenterEmails: {},
   ...over,
 });
 
 const plan = (input: Record<string, unknown>) =>
   planExternalPresenterBackfill({ notionRows: [], seminars: [], ...input });
 
+/** 외부 연사 이름 목록 (복구는 원문을 한 항목으로 넣는다) */
+const names = (row: { externalSpeakers?: { name: string }[] }) =>
+  (row.externalSpeakers ?? []).map((s) => s.name);
+
 describe("planExternalPresenterBackfill", () => {
   it("비어 있던 외부 발표자를 원본 값으로 채운다", () => {
     const result = plan({ notionRows: [notion()], seminars: [seminar()] });
 
-    expect(result.rows[0].externalPresenters).toBe("김철수");
+    expect(names(result.rows[0])).toEqual(["김철수"]);
     expect(result.planned).toEqual([
       { id: "s1", title: "정수론 입문", semester: "24-2", value: "김철수" },
     ]);
@@ -43,10 +48,12 @@ describe("planExternalPresenterBackfill", () => {
   it("이미 값이 있는 행은 덮지 않는다", () => {
     const result = plan({
       notionRows: [notion()],
-      seminars: [seminar({ externalPresenters: "이영희" })],
+      seminars: [
+        seminar({ externalSpeakers: [{ speakerId: null, name: "이영희" }] }),
+      ],
     });
 
-    expect(result.rows[0].externalPresenters).toBe("이영희");
+    expect(names(result.rows[0])).toEqual(["이영희"]);
     expect(result.planned).toEqual([]);
   });
 
@@ -66,7 +73,7 @@ describe("planExternalPresenterBackfill", () => {
       seminars: [seminar()],
     });
 
-    expect(result.rows[0].externalPresenters).toBe("");
+    expect(names(result.rows[0])).toEqual([]);
     expect(result.unmatched[0].reason).toBe("짝 없음");
   });
 
@@ -77,7 +84,7 @@ describe("planExternalPresenterBackfill", () => {
       seminars: [seminar(), seminar({ id: "s2" })],
     });
 
-    expect(result.rows.every((r) => r.externalPresenters === "")).toBe(true);
+    expect(result.rows.every((r) => names(r).length === 0)).toBe(true);
     expect(result.unmatched[0].reason).toBe("제목·학기 중복");
   });
 
@@ -99,6 +106,6 @@ describe("planExternalPresenterBackfill", () => {
       seminars: [seminar()],
     });
 
-    expect(result.rows[0].externalPresenters).toBe("김철수, 이영희");
+    expect(names(result.rows[0])).toEqual(["김철수, 이영희"]);
   });
 });

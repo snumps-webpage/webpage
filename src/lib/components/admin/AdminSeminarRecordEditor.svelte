@@ -4,7 +4,11 @@
   import PosterUploadField from "$lib/components/poster/PosterUploadField.svelte";
   import SeminarVideoRows from "$lib/components/admin/SeminarVideoRows.svelte";
   import { uploadLimitMb } from "$lib/domain/uploads";
-  import { pickerChoice, type PickerMember } from "$lib/domain/recorded-people";
+  import SpeakerFields, {
+    type PresenterChip,
+  } from "$lib/components/seminar/SpeakerFields.svelte";
+  import type { ExternalSpeaker } from "$lib/domain/speakers";
+  import { SvelteSet } from "svelte/reactivity";
 
   export interface SeminarRecordFormState {
     success?: boolean;
@@ -14,40 +18,46 @@
     error?: string;
     issues?: Record<string, string>;
     values?: Record<string, string>;
-    presenterIds?: string[];
+    speakers?: { presenters: PresenterChip[]; externals: ExternalSpeaker[] };
     videoRows?: { url: string; title: string }[];
   }
 
-  type MemberOption = PickerMember;
-
   let {
     records,
-    members,
     currentTerm,
     form = null,
   }: {
     records: AdminSeminarRecord[];
-    members: MemberOption[];
     currentTerm: string;
     form?: SeminarRecordFormState | null;
   } = $props();
 
   let query = $state("");
+  /** 한 번이라도 펼친 레코드 — 그 레코드의 편집 폼만 만든다. */
+  const opened = new SvelteSet<string>();
   let posterUploading = $state(false);
+  // 검색 문자열은 레코드가 바뀔 때만 만든다 — 입력할 때마다 모든 레코드의 모든
+  // 칸을 다시 소문자로 바꾸지 않는다.
+  const searchable = $derived(
+    records.map((record) => ({
+      record,
+      text: [
+        record.title,
+        record.term,
+        kindText(record.kind),
+        record.speakerLine,
+      ]
+        .join("\n")
+        .toLocaleLowerCase("ko-KR"),
+    })),
+  );
   const filtered = $derived.by(() => {
     const normalized = query.trim().toLocaleLowerCase("ko-KR");
-    return records.filter(
-      (record) =>
-        !normalized ||
-        [
-          record.title,
-          record.term,
-          kindText(record.kind),
-          ...record.presenterNames,
-        ].some((value) =>
-          value.toLocaleLowerCase("ko-KR").includes(normalized),
-        ),
-    );
+    return normalized
+      ? searchable
+          .filter((r) => r.text.includes(normalized))
+          .map((r) => r.record)
+      : records;
   });
   const issuesFor = (scope: string, id?: string) =>
     form?.scope === scope && (id === undefined || form.id === id)
@@ -71,7 +81,8 @@
         durationMinutes: record.durationMinutes ?? "",
         description: record.description,
         prerequisites: record.prerequisites,
-        presenterIds: record.presenterIds,
+        presenters: record.presenters,
+        externals: record.externals,
         videos: record.videos,
       };
     }
@@ -83,7 +94,8 @@
       durationMinutes: v.durationMinutes ?? record.durationMinutes ?? "",
       description: v.description ?? record.description,
       prerequisites: v.prerequisites ?? record.prerequisites,
-      presenterIds: refused.presenterIds ?? record.presenterIds,
+      presenters: refused.speakers?.presenters ?? record.presenters,
+      externals: refused.speakers?.externals ?? record.externals,
       videos: refused.videoRows ?? record.videos,
     };
   }
@@ -99,13 +111,6 @@
   /** null = not known (migrated rows) — shown as such, never guessed. */
   const kindText = (kind: AdminSeminarRecord["kind"]) =>
     kind ? kindLabel[kind] : "구분 미상";
-
-  /** The backend action reads one comma-separated `presenterIds` field. */
-  function joinPresenterIds(event: FormDataEvent) {
-    const ids = event.formData.getAll("presenterIds").map(String);
-    event.formData.delete("presenterIds");
-    event.formData.set("presenterIds", ids.join(","));
-  }
 
   function scheduleLabel(value: string | null) {
     if (!value) return "일정 미정";
@@ -144,7 +149,6 @@
       method="POST"
       action="?/create"
       class="record-form"
-      onformdata={joinPresenterIds}
       onsubmit={(event) => {
         if (posterUploading) event.preventDefault();
       }}
@@ -222,21 +226,15 @@
       <SeminarVideoRows issue={createIssues.videos} />
       <fieldset class="member-picker">
         <legend>발표자</legend>
-        <div>
-          {#each members as member (member.id)}<label
-              ><input
-                type="checkbox"
-                name="presenterIds"
-                value={member.id}
-                checked={form?.scope === "record-create" &&
-                  form.presenterIds?.includes(member.id)}
-              /><span>{member.name}<small>{member.department}</small></span
-              ></label
-            >{/each}
-        </div>
-        {#if createIssues.presenterIds}<small class="field-error"
-            >{createIssues.presenterIds}</small
-          >{/if}
+        <SpeakerFields
+          presenters={form?.scope === "record-create"
+            ? (form.speakers?.presenters ?? [])
+            : []}
+          externals={form?.scope === "record-create"
+            ? (form.speakers?.externals ?? [])
+            : []}
+          issues={createIssues}
+        />
       </fieldset>
       <div class="poster-field">
         <span class="paper-label">포스터 (선택 · PNG/JPEG)</span>
@@ -267,10 +265,15 @@
       {@const shown = shownFor(record)}
       {@const fileIssues = issuesFor("record-file", record.id)}
       <!-- 수정이 거절되면 그 레코드를 펼친 채로 — 접혀 있으면 칸 옆 오류가 보이지 않는다 -->
+      {@const refusedHere =
+        form?.scope === "record-update" && form?.id === record.id}
       <details
         id={`seminar-record-${record.id}`}
         class="record-card"
-        open={form?.scope === "record-update" && form?.id === record.id}
+        open={refusedHere}
+        ontoggle={(event) => {
+          if (event.currentTarget.open) opened.add(record.id);
+        }}
       >
         <summary
           ><div>
@@ -281,187 +284,172 @@
             ><strong>{record.title}</strong>
           </div>
           <small
-            >{record.presenterNames.join(", ")} · 파일 {record.files
+            >{record.speakerLine || "발표자 미지정"} · 파일 {record.files
               .length}개</small
           ></summary
         >
-        <div class="record-body">
-          <form
-            method="POST"
-            action="?/update"
-            class="record-form"
-            onformdata={joinPresenterIds}
-          >
-            <input type="hidden" name="id" value={record.id} />
-            <div class="field-grid">
-              <label class="title-field"
-                ><span class="paper-label">제목</span><input
-                  name="title"
-                  value={shown.title}
-                  aria-invalid={!!updateIssues.title}
-                />{#if updateIssues.title}<small>{updateIssues.title}</small
-                  >{/if}</label
-              ><label
-                ><span class="paper-label">학기</span><input
-                  name="semester"
-                  value={shown.term}
-                  aria-invalid={!!updateIssues.term}
-                />{#if updateIssues.term}<small>{updateIssues.term}</small
-                  >{/if}</label
-              ><label
-                ><span class="paper-label">구분</span><select
-                  name="kind"
-                  aria-invalid={!!updateIssues.kind}
-                  ><option value="regular" selected={shown.kind === "regular"}
-                    >정기</option
-                  ><option
-                    value="irregular"
-                    selected={shown.kind === "irregular"}>비정기</option
-                  ><option value="" selected={shown.kind === ""}>미상</option
-                  ></select
-                >{#if updateIssues.kind}<small>{updateIssues.kind}</small
-                  >{/if}</label
-              ><label
-                ><span class="paper-label">소요 시간(분)</span><input
-                  type="number"
-                  name="durationMinutes"
-                  min="10"
-                  max="600"
-                  placeholder="미상"
-                  value={shown.durationMinutes}
-                  aria-invalid={!!updateIssues.durationMinutes}
-                />{#if updateIssues.durationMinutes}<small
-                    >{updateIssues.durationMinutes}</small
-                  >{/if}</label
-              ><label
-                ><span class="paper-label">선호 시점 (신청자 제출)</span><input
-                  value={record.preferredTiming || "미선택"}
-                  readonly
-                /></label
-              ><label class="wide"
-                ><span class="paper-label">설명</span><textarea
-                  name="description"
-                  rows="3"
-                  aria-invalid={!!updateIssues.description}
-                  >{shown.description}</textarea
-                >{#if updateIssues.description}<small
-                    >{updateIssues.description}</small
-                  >{/if}</label
-              ><label class="wide"
-                ><span class="paper-label">선수지식</span><input
-                  name="prerequisites"
-                  value={shown.prerequisites}
-                  aria-invalid={!!updateIssues.prerequisites}
-                />{#if updateIssues.prerequisites}<small
-                    >{updateIssues.prerequisites}</small
-                  >{/if}</label
-              >
-            </div>
-            <SeminarVideoRows
-              videos={shown.videos}
-              issue={updateIssues.videos}
-            />
-            <fieldset class="member-picker">
-              <legend>발표자</legend>
-              <div>
-                {#each record.formerPresenters as person (person.id)}<label
-                    ><input
-                      type="checkbox"
-                      name="presenterIds"
-                      value={person.id}
-                      checked={shown.presenterIds.includes(person.id)}
-                    /><span>{person.name}<small>이전 회원</small></span></label
-                  >{/each}
-                {#each members as member (member.id)}{@const choice =
-                    pickerChoice(member, shown.presenterIds)}<label
-                    ><input
-                      type="checkbox"
-                      name="presenterIds"
-                      value={choice.value}
-                      checked={choice.checked}
-                    /><span
-                      >{member.name}<small>{member.department}</small></span
-                    ></label
-                  >{/each}
+        <!-- 편집 폼은 처음 펼칠 때 만든다 — 닫힌 레코드마다 폼 전체를 그리면
+             레코드 수만큼 화면이 무거워진다 -->
+        {#if refusedHere || opened.has(record.id)}
+          <div class="record-body">
+            <form method="POST" action="?/update" class="record-form">
+              <input type="hidden" name="id" value={record.id} />
+              <div class="field-grid">
+                <label class="title-field"
+                  ><span class="paper-label">제목</span><input
+                    name="title"
+                    value={shown.title}
+                    aria-invalid={!!updateIssues.title}
+                  />{#if updateIssues.title}<small>{updateIssues.title}</small
+                    >{/if}</label
+                ><label
+                  ><span class="paper-label">학기</span><input
+                    name="semester"
+                    value={shown.term}
+                    aria-invalid={!!updateIssues.term}
+                  />{#if updateIssues.term}<small>{updateIssues.term}</small
+                    >{/if}</label
+                ><label
+                  ><span class="paper-label">구분</span><select
+                    name="kind"
+                    aria-invalid={!!updateIssues.kind}
+                    ><option value="regular" selected={shown.kind === "regular"}
+                      >정기</option
+                    ><option
+                      value="irregular"
+                      selected={shown.kind === "irregular"}>비정기</option
+                    ><option value="" selected={shown.kind === ""}>미상</option
+                    ></select
+                  >{#if updateIssues.kind}<small>{updateIssues.kind}</small
+                    >{/if}</label
+                ><label
+                  ><span class="paper-label">소요 시간(분)</span><input
+                    type="number"
+                    name="durationMinutes"
+                    min="10"
+                    max="600"
+                    placeholder="미상"
+                    value={shown.durationMinutes}
+                    aria-invalid={!!updateIssues.durationMinutes}
+                  />{#if updateIssues.durationMinutes}<small
+                      >{updateIssues.durationMinutes}</small
+                    >{/if}</label
+                ><label
+                  ><span class="paper-label">선호 시점 (신청자 제출)</span
+                  ><input
+                    value={record.preferredTiming || "미선택"}
+                    readonly
+                  /></label
+                ><label class="wide"
+                  ><span class="paper-label">설명</span><textarea
+                    name="description"
+                    rows="3"
+                    aria-invalid={!!updateIssues.description}
+                    >{shown.description}</textarea
+                  >{#if updateIssues.description}<small
+                      >{updateIssues.description}</small
+                    >{/if}</label
+                ><label class="wide"
+                  ><span class="paper-label">선수지식</span><input
+                    name="prerequisites"
+                    value={shown.prerequisites}
+                    aria-invalid={!!updateIssues.prerequisites}
+                  />{#if updateIssues.prerequisites}<small
+                      >{updateIssues.prerequisites}</small
+                    >{/if}</label
+                >
               </div>
-              {#if updateIssues.presenterIds}<small class="field-error"
-                  >{updateIssues.presenterIds}</small
-                >{/if}
-            </fieldset>
-            <button class="paper-btn" type="submit">기본 정보 수정</button>
-          </form>
+              <SeminarVideoRows
+                videos={shown.videos}
+                issue={updateIssues.videos}
+              />
+              <fieldset class="member-picker">
+                <legend>발표자</legend>
+                <SpeakerFields
+                  presenters={shown.presenters}
+                  externals={shown.externals}
+                  issues={updateIssues}
+                />
+              </fieldset>
+              <button class="paper-btn" type="submit">기본 정보 수정</button>
+            </form>
 
-          <section class="file-section">
-            <h3>강의 자료·사진</h3>
-            {#if record.files.length}<ul>
-                {#each record.files as file (file.id)}<li>
-                    <div>
-                      <strong>{file.name}</strong><span
-                        >{file.kind}{#if file.size !== null}
-                          · {(file.size / 1024).toFixed(1)} KB{/if}</span
-                      >
-                    </div>
-                    <form
-                      method="POST"
-                      action="?/removeFile"
-                      onsubmit={(event) => {
-                        if (
-                          !confirm(
-                            "이 파일을 삭제합니다. 기록에서 빠지고 저장소에서도 지워집니다. (백업 사본은 남습니다)",
+            <section class="file-section">
+              <h3>강의 자료·사진</h3>
+              {#if record.files.length}<ul>
+                  {#each record.files as file (file.id)}<li>
+                      <div>
+                        <strong>{file.name}</strong><span
+                          >{file.kind}{#if file.size !== null}
+                            · {(file.size / 1024).toFixed(1)} KB{/if}</span
+                        >
+                      </div>
+                      <form
+                        method="POST"
+                        action="?/removeFile"
+                        onsubmit={(event) => {
+                          if (
+                            !confirm(
+                              "이 파일을 삭제합니다. 기록에서 빠지고 저장소에서도 지워집니다. (백업 사본은 남습니다)",
+                            )
                           )
-                        )
-                          event.preventDefault();
-                      }}
-                    >
-                      <input type="hidden" name="id" value={record.id} /><input
-                        type="hidden"
-                        name="s3Key"
-                        value={file.id}
-                      /><input
-                        type="hidden"
-                        name="field"
-                        value={file.kind === "pdf" ? "materials" : "photos"}
-                      /><button class="paper-btn small" type="submit"
-                        >제거</button
+                            event.preventDefault();
+                        }}
                       >
-                    </form>
-                  </li>{/each}
-              </ul>{/if}
-            <AdminDirectUploadForm
-              recordId={record.id}
-              action="?/addFile"
-              inputName="file"
-              label="PDF {uploadLimitMb(
-                'seminar-material',
-              )}MB 이하 · 이미지 {uploadLimitMb('seminar-photo')}MB 이하"
-              imagePurpose="seminar-photo"
-              documentPurpose="seminar-material"
-              issue={fileIssues.file}
-              buttonLabel="파일 등록"
-            />
-          </section>
+                        <input
+                          type="hidden"
+                          name="id"
+                          value={record.id}
+                        /><input
+                          type="hidden"
+                          name="s3Key"
+                          value={file.id}
+                        /><input
+                          type="hidden"
+                          name="field"
+                          value={file.kind === "pdf" ? "materials" : "photos"}
+                        /><button class="paper-btn small" type="submit"
+                          >제거</button
+                        >
+                      </form>
+                    </li>{/each}
+                </ul>{/if}
+              <AdminDirectUploadForm
+                recordId={record.id}
+                action="?/addFile"
+                inputName="file"
+                label="PDF {uploadLimitMb(
+                  'seminar-material',
+                )}MB 이하 · 이미지 {uploadLimitMb('seminar-photo')}MB 이하"
+                imagePurpose="seminar-photo"
+                documentPurpose="seminar-material"
+                issue={fileIssues.file}
+                buttonLabel="파일 등록"
+              />
+            </section>
 
-          <form
-            method="POST"
-            action="?/delete"
-            class="delete-row"
-            onsubmit={(event) => {
-              if (!confirm(`'${record.title}' 세미나 레코드를 삭제할까요?`))
-                event.preventDefault();
-            }}
-          >
-            <input type="hidden" name="id" value={record.id} /><span
-              >{record.activityId || record.eventId
-                ? "연결된 활동·이벤트가 있어 삭제 불가"
-                : "삭제 시 공개 아카이브에서도 제거"}</span
-            ><button
-              class="paper-btn small"
-              type="submit"
-              disabled={!!record.activityId || !!record.eventId}
-              >레코드 삭제</button
+            <form
+              method="POST"
+              action="?/delete"
+              class="delete-row"
+              onsubmit={(event) => {
+                if (!confirm(`'${record.title}' 세미나 레코드를 삭제할까요?`))
+                  event.preventDefault();
+              }}
             >
-          </form>
-        </div>
+              <input type="hidden" name="id" value={record.id} /><span
+                >{record.activityId || record.eventId
+                  ? "연결된 활동·이벤트가 있어 삭제 불가"
+                  : "삭제 시 공개 아카이브에서도 제거"}</span
+              ><button
+                class="paper-btn small"
+                type="submit"
+                disabled={!!record.activityId || !!record.eventId}
+                >레코드 삭제</button
+              >
+            </form>
+          </div>
+        {/if}
       </details>
     {:else}<p class="empty">
         검색 조건에 맞는 세미나 레코드가 없습니다.
@@ -541,8 +529,7 @@
     width: 100%;
     padding: 0.55rem 0.65rem;
   }
-  .field-grid small,
-  .field-error {
+  .field-grid small {
     display: block;
     margin-top: 0.2rem;
     color: var(--color-danger-text);
@@ -558,29 +545,6 @@
     font-family: var(--font-mono);
     font-size: 0.6rem;
     font-weight: 700;
-  }
-  .member-picker > div {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.35rem;
-  }
-  .member-picker label {
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-    padding: 0.35rem;
-    border: 1px solid color-mix(in srgb, var(--latex-rule) 28%, transparent);
-  }
-  .member-picker input {
-    margin: 0;
-  }
-  .member-picker span {
-    display: grid;
-    font-size: 0.7rem;
-  }
-  .member-picker span small {
-    color: var(--latex-muted);
-    font-size: 0.55rem;
   }
   .record-tools {
     display: flex;
@@ -675,9 +639,6 @@
     .field-grid .wide {
       grid-column: 1 / -1;
     }
-    .member-picker > div {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
   }
   @media (max-width: 520px) {
     .field-grid {
@@ -686,9 +647,6 @@
     .field-grid .title-field,
     .field-grid .wide {
       grid-column: auto;
-    }
-    .member-picker > div {
-      grid-template-columns: 1fr;
     }
     .record-card > summary,
     .delete-row {

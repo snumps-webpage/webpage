@@ -303,7 +303,6 @@
 
   <AdminSeminarRecordEditor
     {records}
-    members={data.members}
     currentTerm={data.currentTerm}
     form={form as SeminarRecordFormState | null}
   />

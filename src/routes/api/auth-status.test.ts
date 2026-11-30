@@ -96,6 +96,8 @@ describe("queue order (W-6 · FRONTEND-DECISIONS §3-5)", () => {
       preferredTiming: "",
       presenterIds: [],
       attachment: "",
+      externalSpeakers: [],
+      presenterEmails: {},
       posterKey: "",
       requesterId: newId(),
       status: "pending" as const,

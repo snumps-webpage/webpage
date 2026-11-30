@@ -16,6 +16,8 @@ describe("seminarRequestInputSchema", () => {
       preferredTiming: "9월 중반",
       attachmentUrl: "https://drive.google.com/example",
       presenterIds: ["member-1"],
+      externalSpeakers: [],
+      presenterEmails: {},
     });
 
     expect(result.success).toBe(true);
@@ -31,6 +33,8 @@ describe("seminarRequestInputSchema", () => {
       preferredTiming: "",
       attachmentUrl: "http://example.com/notes.pdf",
       presenterIds: ["member-1"],
+      externalSpeakers: [],
+      presenterEmails: {},
     });
 
     expect(result.success).toBe(false);
@@ -49,6 +53,8 @@ describe("seminarRequestInputSchema", () => {
       preferredTiming: "",
       attachmentUrl: "not-a-url",
       presenterIds: ["member-1"],
+      externalSpeakers: [],
+      presenterEmails: {},
     };
 
     expect(() => seminarRequestInputSchema.safeParse(input)).not.toThrow();
@@ -69,7 +75,7 @@ describe("validateSeminarRequestForm", () => {
     formData.set("description", "");
     formData.set("duration", "");
     formData.set("attachment", "");
-    formData.set("speakerIds", "");
+    formData.set("presenterIds", "");
 
     const result = validateSeminarRequestForm(formData);
 
@@ -89,7 +95,7 @@ describe("validateSeminarRequestForm", () => {
   it("reads the form's own wire names and de-duplicates presenters", () => {
     const formData = new FormData();
     formData.set("attachment", "https://example.com/a.pdf");
-    formData.set("speakerIds", " m1, m2 ,m1,, ");
+    formData.set("presenterIds", " m1, m2 ,m1,, ");
 
     const result = validateSeminarRequestForm(formData);
 

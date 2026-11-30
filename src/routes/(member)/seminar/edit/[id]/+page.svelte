@@ -20,20 +20,18 @@
 
   <SeminarRequestForm
     mode="edit"
-    members={data.members}
     timingOptions={data.timingOptions}
-    memberDirectoryUnavailable={data.memberDirectoryUnavailable}
     initialValues={{
       title: data.request.title,
       description: data.request.description,
       prerequisites: data.request.prerequisites,
       duration: data.request.duration,
       attachmentUrl: data.request.attachment,
-      presenterIds: data.request.speakerIds,
       preferredTiming: data.request.preferredTiming,
       kind: data.request.kind ?? "",
     }}
-    initialPresenters={data.request.initialSpeakers}
+    initialPresenters={data.presenters}
+    initialExternals={data.externals}
     {form}
   />
 

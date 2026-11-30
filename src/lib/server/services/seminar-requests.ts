@@ -7,6 +7,7 @@ import { getTableFresh, mutate } from "$lib/server/data/tables";
 import { removeStaged } from "$lib/server/data/storage";
 import { callFlow, type FlowResult } from "$lib/server/data/flows";
 import { promoteSeminarPoster } from "$lib/server/services/uploads";
+import { SPEAKER_LIMITS } from "$lib/domain/speakers";
 import {
   SEMINAR_TIMING_OPTIONS,
   SeminarRequestSchema,
@@ -69,16 +70,25 @@ export async function submitSeminarRequest(input: {
   duration: string;
   preferredTiming: string;
   presenterIds: string[];
+  externalSpeakers?: SeminarRequest["externalSpeakers"];
+  presenterEmails?: SeminarRequest["presenterEmails"];
   attachment: string;
   kind?: SeminarRequest["kind"];
   posterPendingKey?: string;
   requesterId: string;
 }): Promise<SeminarRequest> {
-  const { posterPendingKey = "", ...rest } = input;
+  const {
+    posterPendingKey = "",
+    externalSpeakers = [],
+    presenterEmails = {},
+    ...rest
+  } = input;
   return saveWithPoster(posterPendingKey, async (posterKey) => {
     const row: SeminarRequest = {
       id: newId(),
       ...rest,
+      externalSpeakers,
+      presenterEmails,
       preferredTiming: normalizeTiming(input.preferredTiming),
       posterKey,
       status: "pending",
@@ -103,6 +113,8 @@ export async function updateSeminarRequest(
       | "duration"
       | "preferredTiming"
       | "presenterIds"
+      | "externalSpeakers"
+      | "presenterEmails"
       | "attachment"
       | "kind"
     >
@@ -166,18 +178,22 @@ export async function withdrawSeminarRequest(
 /**
  * §7-2 ?/approveSeminar — 신청을 승인해 **일정 미정 세미나**를 만든다.
  *
- * activity·event·전 회원 공지는 여기서 만들지 않는다 (FRONTEND-DECISIONS §3-1):
- * 실제 일정은 조율 뒤에 정해지고, 공개 시점에 services/seminars.ts가 만든다.
- * 예전에는 승인이 셋을 한 번에 만들면서 **승인을 누른 시각**을 세미나 시작
- * 시각으로 박았고, 그 결과 신청이 즉시 닫히고 당일 자정에 만료됐다.
+ * activity·event·전 회원 공지는 공개 시점에 services/seminars.ts가 만든다
+ * (FRONTEND-DECISIONS §3-1). 세미나 생성, 신청 상태 변경, 외부 연사의 명단
+ * 등록이 한 transaction이다(flow_approve_seminar_request). 학기는 공개 때
+ * 실제 일정으로 다시 정해진다.
  */
 export async function approveSeminar(id: string): Promise<SeminarRequest> {
-  // The archive record and the request's flip in one transaction, judged on
-  // the request as it is now (flow_approve_seminar_request). The seminar
-  // starts unscheduled; its term is provisional until publication.
   const { request } = await callFlow<FlowResult & { request: unknown }>(
     "flow_approve_seminar_request",
-    { id, seminarId: newId(), term: currentTerm() },
+    {
+      id,
+      seminarId: newId(),
+      term: currentTerm(),
+      // 새 명단 행의 id 후보 — flow는 명단에 없는 외부 연사 수만큼 쓴다
+      speakerIds: Array.from({ length: SPEAKER_LIMITS.externals }, newId),
+      now: nowKstIso(),
+    },
   );
   return SeminarRequestSchema.parse(request);
 }

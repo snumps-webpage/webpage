@@ -14,7 +14,7 @@ const seminar: PublicSeminarRecord = {
   description: "존재성 증명의 기본 아이디어",
   prerequisites: "이산수학",
   durationMinutes: 90,
-  presenterNames: ["김수학"],
+  speakerLine: "김수학",
   scheduledAt: "2026-09-08T18:30:00+09:00",
   location: "27동 220호",
   files: [],
