@@ -694,8 +694,8 @@ if run_step 1; then
   command -v vercel > /dev/null || die "vercel CLI가 없다 — 배포에 필요하다."
   [ -f .vercel/project.json ] || die ".vercel/project.json 이 없다 — vercel link 로 이 폴더를 프로젝트에 연결할 것."
   vc whoami > /dev/null 2>&1 || die "vercel 로그인 필요: vercel login"
-  node -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 22 ? 0 : 1)' ||
-    die "Node 22 이상이 필요하다."
+  node -e 'process.exit(Number(process.versions.node.split(".")[0]) === 24 ? 0 : 1)' ||
+    die "Node 24가 필요하다 (package.json engines)."
   [ "$(git rev-parse --abbrev-ref HEAD)" = "$RELEASE_BRANCH" ] ||
     die "브랜치가 $RELEASE_BRANCH 가 아니다."
   [ -z "$(git status --porcelain)" ] || die "작업 트리가 깨끗하지 않다 — 커밋되지 않은 것은 배포되지 않는다."
