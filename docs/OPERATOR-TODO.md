@@ -15,12 +15,12 @@
 | 2   | Supabase 프로젝트 2개 생성 (prod/dev) + SQL 실행 + sb_secret 키 발급    | ✅ 완료 (CLI, 2026-08-30) — org 공용화(1절)만 잔여                                                            | 데이터 계층·자산·이주 전부          |
 | 3   | Vercel env 등록                                                         | 🟡 CLI로 10종 등록 완료 (2026-08-30) — `HEALTHCHECKS_PING_URL`(5절)·`GITHUB_BACKUP_TOKEN`(6절)만 발급 후 추가 | 런타임 동작 전부                    |
 | 4   | cron-job.org 잡 3개 등록 + 알림 설정                                    | ⬜ 미완 (3 선행)                                                                                              | 만료 처리·keep-alive·주간 백업      |
-| 5   | Healthchecks.io 체크 생성                                               | ⬜ 미완 (1·3 선행)                                                                                            | 크론 침묵 감지 (dead-man's switch)  |
+| 5   | Healthchecks.io 체크 생성                                               | ➖ 사용 안 함 (2026-12-01, D-000299)                                                                          | 크론 침묵 감지 (dead-man's switch)  |
 | 6   | 백업 repo (`snumps-backups`) + fine-grained PAT                         | 🟡 repo 생성 완료 (2026-08-30) — **PAT 발급·등록만 남음**                                                     | off-platform 백업 (B2)              |
 | 7   | 🔴 pause 런북 숙지                                                      | 상시                                                                                                          | — (장애 시 대응 속도)               |
 | 8   | 복구 절차 숙지                                                          | 상시                                                                                                          | —                                   |
 | 9   | 정기 수칙 (학기말·분기)                                                 | 🔁 반복                                                                                                       | —                                   |
-| 10  | Gmail 발신 계정 확인                                                    | ✅ Workspace 계정 확인 (2026-12-01, 일 2,000명 한도)                                                         | 전 회원 공지 메일 (M4)              |
+| 10  | Gmail 발신 계정 확인                                                    | ✅ Workspace 계정 확인 (2026-12-01, 일 2,000명 한도)                                                          | 전 회원 공지 메일 (M4)              |
 | 11  | 🔴 원자적 흐름 마이그레이션 적용 (dev → prod, **코드 배포 전**) — 2-2절 | ⬜ 미완 (dev 프로젝트 일시정지 중)                                                                            | `chore/code-audit-v2` 배포 전부     |
 | 12  | 배포 전 확인 3건 (프리뷰 배포) — 2-2절                                  | ⬜ 미완                                                                                                       | 운영 배포                           |
 
@@ -300,6 +300,10 @@ node scripts/ops/ops-assets-private.mjs --apply   # 비공개로 전환 + 확인
    Vercel 환경변수와 3절의 값을 대조할 것.
 
 ## 5. Healthchecks.io
+
+> **2026-12-01 결정(D-000299): 사용하지 않는다.** `HEALTHCHECKS_PING_URL`은 비워 두며 코드는 ping을
+> 건너뛴다. 남는 공백: 크론이 **아예 실행되지 않는** 경우는 cron-job.org의 자동 비활성 알림과 Supabase의
+> 일시정지 예고 메일 밖에서는 감지하지 못한다. 아래 절차는 다시 쓰기로 할 때를 위해 남긴다.
 
 **왜**: cron-job.org의 알림은 "실행했는데 실패"만 잡는다. **"아예 아무도 실행하지 않았음"**(스케줄러 전멸·
 배포 사고·프로젝트 pause — 모든 침묵 모드)은 dead-man's switch가 잡는다 (S1). 크론 핸들러가 성공할 때마다
