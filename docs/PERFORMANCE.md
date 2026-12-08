@@ -60,6 +60,35 @@
 
 - ~~공개 페이지 응답 ISR/캐시~~ → **후보에서 제외.** 2026-09-01 교차 유출 사고로 ISR이 제거됐고
   (`9035cad`), 결정 C-17로 프리렌더도 제거됐다. HTTP 캐시 재도입은 유출 원인의 플랫폼 측 규명
-  이후에만 검토한다 (`API-SPEC` §1-4 v0.8). 대신 남은 지렛대는 **아카이브 레이아웃의 로드 분해** —
-  공지 페이지까지 테이블 9회를 읽는 구조다 (감사 `ZR-5`)
-- 대시보드 로드의 테이블 조회 병렬화·프로젝션 축소
+  이후에만 검토한다 (`API-SPEC` §1-4 v0.8).
+- ~~아카이브 레이아웃 로드 분해~~ → **적용 완료** (`archive-lists.ts`로 페이지별 필요 테이블만 조회).
+- ~~대시보드 로드 병렬화·프로젝션 축소~~ → **적용 완료** (2절).
+
+## 2. 서버·DB·캐시·프론트엔드 효율화 (2026-12-08)
+
+### 적용 항목
+
+- **요청/캐시 계층**:
+  - `hooks.server.ts`: `memoizeAuthHandle`로 요청당 `locals.auth()` 중복 JWT 복호화 제거, `cacheShield` 최선두 배치.
+  - `data/tables.ts`: 콜드 스타트 `fetchRows`에서 중복 `readVersion` RTT 제거(직접 `readDoc`), `versionCache` 200건 LRU 상한, `getTableFresh`의 조건부 버전 재사용, `PII_TABLES`의 `localOnly` 격리.
+  - `cache.ts`: `deepFreeze` 이미 동결된 객체 조기 탈출, L1 우선 히트, Redis HIT 시 `localTtlMs` 보존, 세대 토큰 기반 스테일 덮어쓰기 방지.
+- **서버 핫패스 & 알고리즘**:
+  - `+layout.server.ts` / `public/archive.ts`: 루트 레이아웃 병렬화 및 `getCurrentPublicExecutives()` 도입(최신 학기만 직렬화, 탈퇴 임원 없을 시 `executive-profiles` 미로드).
+  - `domain/member-activity.ts`: `createMemberActivityLookup` 단일 패스 역인덱스로 회원 명단·자동 승급 집계를 $O(M \times (A+S+St))$에서 $O(A+S+St + \text{참여수})$로 단축.
+  - `services/seminar-series.ts`: 읽기 경로에서 미연결 세미나가 있을 때만 `linkStandaloneSeminars()` 호출.
+  - `services/executive-profiles.ts`: `Map` 인덱싱 적용, `hasExecutiveHistory`를 5표 → 2표 읽기로 축소.
+  - `(public)/+page.server.ts`, `(admin)/admin/+page.server.ts`, `admin/{activities,studies,members}/+page.server.ts`: 워터폴 `Promise.all` 병렬화, 중복 큐·디렉터리 조회 제거, $O(N^2)$ 탐색을 `Map`으로 치환.
+  - `mail/broadcast/send.ts`: `previewBroadcast` 중복 HTML 정화 제거 및 `signPreviewImages` 병렬화.
+  - `data/storage.ts`: `readStagedHead`가 `subarray` 대신 `slice`를 반환해 대용량 `ArrayBuffer` 즉시 GC 허용.
+- **SQL 계층 (`20261208000000_efficiency_and_atomicity.sql`)**:
+  - `flow_link_seminar_series` 및 `app_preserve_seminar_session_metadata` 트리거의 $O(N^2)$ `app_find` 루프를 `jsonb_object_agg` 기반 $O(N)$ 조회로 교체, no-op 시 `touched: []` 반환.
+  - `flow_study_mutation` 중복 `app_require_actor` 제거 및 no-op `app_put` 생략, `flow_admin_study_session` 출석 배열 순서 결정화, `flow_create_event_with_activity`로 활동+이벤트 생성 원자화.
+- **프론트엔드 렌더링**:
+  - `admin/activities/+page.svelte`: 닫힌 `<details>` 카드의 전체 명부 체크박스 지연 마운트 + `Map` 파생 조회.
+  - `admin/seminars/+page.svelte`: 상태별 10회 반복 필터를 단일 `$derived` 그룹화로 통합.
+  - `archive/activities/+page.svelte`, `AdminStudyParticipantEditor.svelte`, `DashboardActivityLedger.svelte`: 검색 인덱스·날짜 포맷터 호이스팅 및 중복 상태 계산 제거.
+
+### 롤백 방법
+
+- TS/Svelte 변경은 해당 커밋 단위로 `git revert` 가능.
+- SQL 마이그레이션 `20261208000000`은 기존 함수의 시그니처와 반환 계약을 유지(단 `flow_create_event_with_activity` 신규 추가)하므로, 롤백 시 이전 마이그레이션 함수 정의를 재적용하고 `events.ts`의 `createEventWithActivity`를 되돌리면 된다.

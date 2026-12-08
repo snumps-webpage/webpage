@@ -6,19 +6,16 @@
 
 ## 1. 공용 (`src/lib/components/`)
 
-| 컴포넌트            | 역할                                                                     |
-| ------------------- | ------------------------------------------------------------------------ |
-| `ManuscriptHeader`  | 논문형 페이지 머리 (제목·부제·`Figure X-n`, 캡션은 `MANUSCRIPT.FIGURES`) |
-| `SymbolBackground`  | 저대비 수학 기호 배경 (장식, `aria-hidden`)                              |
-| `ExecutiveContacts` | 현 회장단 연락처 — 표지(cover)·푸터(footer) 두 변형                      |
-| `StatusBadge`       | 상태 배지                                                                |
-| `SuccessScreen`     | 제출 완료 화면                                                           |
-| `Skeleton`          | 로딩 자리표시                                                            |
-| `CopyButton`        | 클립보드 복사 (출석 링크 등)                                             |
-| `Toasts`            | 전역 토스트 — `$lib/toasts`의 store를 구독, 루트 레이아웃에 포함         |
-
-사용처가 없는 컴포넌트: `ActionButton`, `ApplicationDetails`, `Pagination`, `SectionHeader`.
-새로 쓰기 전에 되살릴지 지울지 먼저 정한다.
+| 컴포넌트            | 역할                                                                           |
+| ------------------- | ------------------------------------------------------------------------------ |
+| `ManuscriptHeader`  | 논문형 페이지 머리 (제목·부제·`Figure X-n`, 캡션은 `MANUSCRIPT.FIGURES`)       |
+| `SymbolBackground`  | 저대비 수학 기호 배경 (장식, `aria-hidden`)                                    |
+| `ExecutiveContacts` | 현 회장단 연락처 — 표지(cover)·푸터(footer) 두 변형                            |
+| `StatusBadge`       | 상태 배지                                                                      |
+| `SuccessScreen`     | 제출 완료 화면                                                                 |
+| `Skeleton`          | 로딩 자리표시                                                                  |
+| `CopyButton`        | 클립보드 복사 (출석 링크 등)                                                   |
+| `Toasts`            | 전역 토스트 — `$lib/toasts`의 Svelte 5 runes 상태를 구독, 루트 레이아웃에 포함 |
 
 ## 2. 영역별
 

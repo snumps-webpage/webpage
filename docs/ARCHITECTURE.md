@@ -40,13 +40,14 @@ supabase/migrations/         # 문서 테이블 + flow_* 함수 — 운영과 PG
 
 ## 🔁 Request Lifecycle
 
-`handle = sequence(cacheShield, authHandle, devPreviewHandle, zoneGuard)`
+`handle = sequence(cacheShield, previewBypassGuard, authHandle, memoizeAuthHandle, devPreviewHandle, zoneGuard)`
 
-1. **cacheShield** — 모든 SSR 응답에 `private, no-store` + Vercel/CDN no-store. 2026-09-01 엣지가
+1. **cacheShield** — 최선두에서 모든 SSR 응답(500/503 예외 포함)에 `private, no-store` + Vercel/CDN no-store. 2026-09-01 엣지가
    개인화 페이지를 다른 사용자에게 재생한 사고 이후의 규칙이다. ISR·프리렌더는 쓰지 않는다.
-2. **authHandle** — Auth.js. DB 어댑터 없는 JWT 세션.
-3. **devPreviewHandle** — `dev`에서만. `?dev_preview=member|admin`으로 가짜 회원 컨텍스트.
-4. **zoneGuard** — 라우트 그룹이 곧 접근 존이다 (`guards/zone.ts`의 `decide()`).
+2. **previewBypassGuard** — 프리뷰 환경의 비허용 경로 접근 차단.
+3. **authHandle + memoizeAuthHandle** — Auth.js(DB 어댑터 없는 JWT 세션). 요청당 `locals.auth()` 결과를 메모이제이션해 중복 JWT 복호화를 막는다.
+4. **devPreviewHandle** — `dev`에서만. `?dev_preview=member|admin`으로 가짜 회원 컨텍스트.
+5. **zoneGuard** — 라우트 그룹이 곧 접근 존이다 (`guards/zone.ts`의 `decide()`).
 
 | 존             | 규칙                                                                                                                                                     |
 | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -78,11 +79,9 @@ throw한 오류는 Kit의 치명 오류 경로로 나가 cacheShield를 건너�
 | 미등록 + 비동문 | 없음 — 재가입 신청 필요                            |
 
 - 관리자 권한의 유일한 원천은 `members.isAdmin` (결정 D4). `ADMINS_EMAILS`는 회원 행이 생기기 전
-  부트스트랩, 승인 때의 `isAdmin` 스탬프, 운영 알림 수신에 쓴다.
-- **스탬프는 재등록마다 다시 찍힌다** — `flow_approve_application`은 기존 회원의 학기 재등록 승인에서도
-  명단에 있는 사람의 `isAdmin`을 `true`로 쓴다(내리지는 않는다). 그래서 env에 남은 관리자를 회원 관리
-  화면에서 해제하면 다음 재등록 승인 때 되살아난다. **관리자를 회수하려면 화면에서 해제하고
-  `ADMINS_EMAILS`에서도 그 주소를 뺀다** (결정 #17, audit LA01-3 — 문서로 정한 계약, 코드는 그대로).
+  부트스트랩, 최초 가입 승인 때의 `isAdmin` 스탬프, 운영 알림 수신에 쓴다.
+- **최초 회원 생성 시에만 스탬프한다 (결정 D-000272)** — `flow_approve_application`은 기존 회원의 학기
+  재등록 승인에서는 저장된 `isAdmin`을 그대로 보존하며, 회수된 관리자 권한을 되살리지 않는다.
 - Notion 이주분은 `legacy-members`·`legacy-private-info`(읽기 전용)에 있고 로그인에 쓰지 않는다.
   재가입 회원은 `legacyMemberId`로 과거 기록과 이어진다 (`data/directory.ts`).
 
@@ -144,7 +143,7 @@ throw한 오류는 Kit의 치명 오류 경로로 나가 cacheShield를 건너�
 | `/api/cron/maintenance` | cron-job.org 매일 04:00 KST              | keep-alive, 오래된 staging 삭제, 일요일 백업(버킷 + GitHub)                                                               |
 | `/api/health`           | cron-job.org 매일 09:00 KST              | Bearer 인증 + DB SELECT                                                                                                   |
 
-모든 단계가 성공했을 때만 200과 Healthchecks 핑을 보낸다. 실패는 500.
+모든 단계가 성공했을 때만 200과 Healthchecks 핑을 보낸다. `/api/health` DB 프로브 실패는 503, 크론 단계 실패는 500.
 
 ## ✉️ Mail
 
