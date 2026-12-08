@@ -124,7 +124,9 @@ mutate<T>(name: TableName, fn: (rows: T[]) => T[]): Promise<T[]>
 
 - **HTTP 캐시: 전면 금지 (v0.8).** 공개 페이지를 포함한 **모든 SSR 응답**에 최외곽 훅이
   `cache-control: private, no-store` + `vercel-cdn-cache-control: no-store`를 부여한다
-  (`hooks.server.ts` cacheShield). 따라서 회원 편집은 **다음 요청에 즉시 반영**된다 — 지연 없음.
+  (`hooks.server.ts` cacheShield). 이 설정은 HTTP 응답 재사용을 막으며 서버의 테이블 cache 최신성을 보장하지 않는다.
+  실행용 회원·로그인 연결·등록 해석은 fresh 조회를 사용한다. 관리자 권한 변경·로그인 이메일 변경·탈퇴·스터디의
+  보강된 쓰기는 DB transaction 안에서 현재 actor와 대상 상태를 다시 검증한다. 일반 표시 데이터의 cache와 구분한다.
 
   |                        | 이전 규약                           | 현재     | 근거                                                                                                         |
   | ---------------------- | ----------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------ |
@@ -158,7 +160,9 @@ mutate<T>(name: TableName, fn: (rows: T[]) => T[]): Promise<T[]>
   로그에는 `{ hasReason: true }`만 남긴다(결정 #18, audit LA30-1). **이 변경 전에 쓰인 `member.revoke-alumni` 행은
   `{ reason }`을 그대로 갖는다** — `audit_log`는 불변이라 고쳐 쓰지 않고, 그 회원 행의 사유는 `null`로 남는다
 - 탈퇴 수명주기 항목(`withdrawal.*`)은 파기 증거라 **상태 변경과 같은 트랜잭션**에서 흐름 함수가 삽입한다
-  (`app_audit`) — 감사 실패는 액션 실패다. 그 밖의 항목은 TS `audit()`가 변경 뒤에 남긴다
+  (`app_audit`) — 감사 실패는 액션 실패다. `member.set-admin`도 권한 변경과 감사 INSERT를 같은
+  transaction에서 수행하고 실패하면 함께 rollback한다(D-000273). 지위·이력·일반 개인정보 편집은 기존처럼
+  TS `audit()`가 변경 뒤에 남기며 감사 실패가 변경을 취소하지 않는다.
 - **비대상**: 본인이 본인 개인정보를 읽고 고치는 경로(§4), 세션 훅의 회원 매칭 조회 —
   매 요청 발생하는 조회는 감사 대상에서 명시적으로 제외
 - 열람: 별도 UI 없음(1차). SQL로 조회 (Supabase SQL Editor). 필요 시 `/admin/audit` 추후 신설
@@ -516,7 +520,8 @@ datetime → term 변환은 이 규칙의 단일 유틸만 사용 — `$lib/doma
     빼고 비교·200자 이하), 흐름 함수가 저장된 회원 행으로 한 번 더 검증한다
   - 주최 중인(종료되지 않은) 스터디가 있으면 `CONFLICT` — 화면은 로드가 다시 읽은 `organizedStudies`를 보여 준다
 - 처리 — `flow_request_withdrawal` 한 트랜잭션 (스터디는 공유 잠금으로 읽어, 그 사이 수락된 인계가 끼어들지 못한다):
-  1. `members`: `status: withdrawn`,
+  1. `members`: `status: withdrawn`, `isAdmin: false`(D-000267). 마지막 비탈퇴 관리자는 먼저 다른 관리자를
+     지정해야 하며 탈퇴를 `CONFLICT`로 거부한다(D-000270).
      `withdrawal: { requestedAt: now, previousStatus: <직전 status>, holdBy: null, holdAt: null }`
   2. 감사 로그 (본인 행위지만 파기 트리거이므로 기록 ✅) — 1과 **같은 트랜잭션** (§1-5)
   3. 커밋 뒤 **현 회장단 통지 메일** — 최신 term 회장·부회장의 **`private-info.email`** 대상 + 관리자 대시보드 표시(§7-1)
@@ -525,7 +530,7 @@ datetime → term 변환은 이 규칙의 단일 유틸만 사용 — `$lib/doma
 - **`GET /withdraw/pending` + `POST ?/cancelWithdrawal`** — 본인 철회 (확정):
   - 가드: `ensureSession` + 본인 status `withdrawn` ∧ 미익명화
   - GET: 탈퇴 처리 중 안내 + 삭제 예정일 + **하단 철회 버튼**
-  - POST: `withdrawal.previousStatus`로 status 복원, `withdrawal: null` → 303 `/`
+  - POST: `withdrawal.previousStatus`로 status 복원, `withdrawal: null`, `isAdmin: false` 유지 → 303 `/`(D-000271)
     (`flow_member_withdrawal`의 `cancel` — 변경과 감사 로그가 한 트랜잭션)
   - 에러: `NOT_FOUND`(유예 종료·익명화 완료 — 재가입은 `/signup`)
 
