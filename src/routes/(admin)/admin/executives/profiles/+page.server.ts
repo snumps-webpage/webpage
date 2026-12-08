@@ -20,18 +20,22 @@ import type { PageServerLoad } from "./$types";
  */
 export const load: PageServerLoad = async ({ locals, url }) => {
   await ensureAdmin(locals, { silent: true });
-  const candidates = await listExecutiveProfileCandidates();
   const selected = url.searchParams.get("member");
-  let editor = null;
-  if (selected) {
-    try {
-      editor = await getProfileEditor(selected);
-    } catch (e) {
-      // 목록 밖의 id(오타, 이력 없는 회원)는 편집기 없이 목록만 보여 준다.
-      if (!(e instanceof AppError)) throw e;
-      if (e.code !== "NOT_FOUND" && e.code !== "FORBIDDEN") throw e;
-    }
-  }
+  const [candidates, editor] = await Promise.all([
+    listExecutiveProfileCandidates(),
+    selected
+      ? getProfileEditor(selected).catch((e) => {
+          // 목록 밖의 id(오타, 이력 없는 회원)는 편집기 없이 목록만 보여 준다.
+          if (
+            e instanceof AppError &&
+            (e.code === "NOT_FOUND" || e.code === "FORBIDDEN")
+          ) {
+            return null;
+          }
+          throw e;
+        })
+      : Promise.resolve(null),
+  ]);
   return { candidates, editor, selected };
 };
 

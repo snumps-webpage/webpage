@@ -35,17 +35,26 @@ export const load: PageServerLoad = async ({ locals }) => {
     directorySummaryIndex(),
     getTable("studies"),
   ]);
-  const activityRows = [...activities].reverse().map((a) => ({
-    ...a,
-    // Referential-integrity hint for the delete row (deleteActivity CONFLICTs).
-    linkedEventIds: events
-      .filter((e) => e.activityId === a.id)
-      .map((e) => e.id),
-    // 스터디 회차 활동은 그 회차의 스터디에 고정 — 연결 선택 칸을 숨긴다(D-000088).
-    sessionStudyId: sessionStudyOf(a.id, events),
-    // 이주된 출석(legacy id)·탈퇴 회원 — 명단에 없어도 체크된 채 보존한다.
-    formerAttendees: formerPeople(a.attendeeIds, members, summaries),
-  }));
+  const eventsByActivity = new Map<string, (typeof events)[number][]>();
+  for (const e of events) {
+    const list = eventsByActivity.get(e.activityId);
+    if (list) list.push(e);
+    else eventsByActivity.set(e.activityId, [e]);
+  }
+  const studyById = new Map(studies.map((s) => [s.id, s]));
+
+  const activityRows = [...activities].reverse().map((a) => {
+    const linkedEvents = eventsByActivity.get(a.id) ?? [];
+    return {
+      ...a,
+      // Referential-integrity hint for the delete row (deleteActivity CONFLICTs).
+      linkedEventIds: linkedEvents.map((e) => e.id),
+      // 스터디 회차 활동은 그 회차의 스터디에 고정 — 연결 선택 칸을 숨긴다(D-000088).
+      sessionStudyId: sessionStudyOf(a.id, linkedEvents),
+      // 이주된 출석(legacy id)·탈퇴 회원 — 명단에 없어도 체크된 채 보존한다.
+      formerAttendees: formerPeople(a.attendeeIds, members, summaries),
+    };
+  });
   const studyOptions = studies
     .map((s) => ({ id: s.id, title: s.title, semester: s.semester }))
     .sort(
@@ -56,8 +65,7 @@ export const load: PageServerLoad = async ({ locals }) => {
   const grouped = groupStudyActivities(
     studyOptions.map((s) => ({
       ...s,
-      participantCount: studies.find((row) => row.id === s.id)!.participantIds
-        .length,
+      participantCount: studyById.get(s.id)!.participantIds.length,
     })),
     activityRows,
     events,

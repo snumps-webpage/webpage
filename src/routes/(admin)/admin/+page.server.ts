@@ -51,126 +51,95 @@ import { kstInputToIso } from "$lib/server/core/time";
 import { mutate } from "$lib/server/data/tables";
 import type { PageServerLoad } from "./$types";
 
-/**
- * Settles a map of in-flight queries, keeping them parallel. Load data must not
- * carry promises (W-21): Kit streams any response whose data holds one, and its
- * streaming branch builds a Response without a status, so the fourteen actions
- * on this page would report every failure as 200.
- */
-async function settle<T extends Record<string, Promise<unknown>>>(
-  pending: T,
-): Promise<{ [K in keyof T]: Awaited<T[K]> }> {
-  const entries = await Promise.all(
-    Object.entries(pending).map(
-      async ([key, value]) => [key, await value] as const,
-    ),
-  );
-  return Object.fromEntries(entries) as { [K in keyof T]: Awaited<T[K]> };
-}
-
 export const load: PageServerLoad = async (event) => {
   await ensureAdmin(event.locals, { silent: true });
 
+  // Fetch every table and queue ONCE in parallel (settled before returning so
+  // Kit never streams the response and drops action error statuses — W-21).
+  const [
+    apps,
+    events,
+    pendingAttendance,
+    privateInfos,
+    withdrawnPendingRaw,
+    members,
+    seminarRequestsRaw,
+    studyRequestsRaw,
+    summaries,
+  ] = await Promise.all([
+    getTable("applications"),
+    getTable("events"),
+    getPendingAttendance(),
+    getTable("private-info"),
+    getWithdrawnPending(),
+    getTable("members"),
+    getTable("seminar-requests"),
+    getTable("study-requests"),
+    directorySummaryIndex(),
+  ]);
+
+  const pendingCount = new Map<string, number>();
+  for (const row of pendingAttendance) {
+    pendingCount.set(row.eventId, (pendingCount.get(row.eventId) ?? 0) + 1);
+  }
+  const now = new Date();
+  const eventById = new Map(events.map((e) => [e.id, e]));
+  const emailByMember = new Map(privateInfos.map((p) => [p.memberId, p.email]));
+  const memberById = new Map(members.map((m) => [m.id, m]));
+
   return {
     generatedAt: nowKstIso(),
-    streamed: await settle({
-      applications: (async () => {
-        const apps = await getTable("applications");
-        return [...apps].sort(byCreatedAtAsc).map(adminApplicationItem);
-      })(),
-      events: (async () => {
-        const [events, pending] = await Promise.all([
-          getTable("events"),
-          getPendingAttendance(),
-        ]);
-        const pendingCount = new Map<string, number>();
-        for (const row of pending) {
-          pendingCount.set(
-            row.eventId,
-            (pendingCount.get(row.eventId) ?? 0) + 1,
-          );
-        }
-        const now = new Date();
-        return [...events].reverse().map((e) => {
-          const status = effectiveStatus(e, now);
-          const count = pendingCount.get(e.id) ?? 0;
-          return {
-            id: e.id,
-            activityId: e.activityId,
-            title: e.title,
-            type: e.type,
-            startsAt: e.date.start,
-            endsAt: e.date.end,
-            status,
-            attendancePath: `/events/${e.pathId}/${e.attendCode}`,
-            pendingAttendanceCount: count,
-            ...adminEventCapabilities(status, count, expiryOf(e) < now),
-          };
-        });
-      })(),
-      attendanceQueue: (async () => {
-        const [rows, events, privateInfos] = await Promise.all([
-          getPendingAttendance(),
-          getTable("events"),
-          getTable("private-info"),
-        ]);
-        const eventById = new Map(events.map((e) => [e.id, e]));
-        const emailByMember = new Map(
-          privateInfos.map((p) => [p.memberId, p.email]),
-        );
-        return rows.map((r) => ({
-          id: r.id,
-          eventId: r.eventId,
-          eventTitle: r.eventTitle,
-          activityId: eventById.get(r.eventId)?.activityId ?? "",
-          member: {
-            id: r.memberId,
-            name: r.userName,
-            department: r.userDept,
-            email: emailByMember.get(r.memberId) ?? "",
-          },
-          startTime: r.startTime,
-          endTime: r.endTime ?? r.startTime,
-          status: r.status,
-          createdAt: r.startTime,
-          ...adminAttendanceCapabilities(r.status),
-        }));
-      })(),
-      withdrawnPending: (async () => {
-        const [pending, members] = await Promise.all([
-          getWithdrawnPending(),
-          getTable("members"),
-        ]);
-        const byId = new Map(members.map((m) => [m.id, m]));
-        return pending.map((w) => ({
-          memberId: w.id,
-          name: w.name,
-          requestedAt: w.requestedAt,
-          graceEndsAt: w.deleteAfter,
-          holdBy: byId.get(w.id)?.withdrawal?.holdBy ?? null,
-        }));
-      })(),
-      seminarRequests: (async () => {
-        const [requests, summaries] = await Promise.all([
-          getTable("seminar-requests"),
-          directorySummaryIndex(),
-        ]);
-        return requests
-          .filter((r) => r.status === "pending")
-          .sort(byCreatedAtAsc)
-          .map((r) => adminSeminarRequestItem(r, summaries));
-      })(),
-      studyRequests: (async () => {
-        const [requests, summaries] = await Promise.all([
-          getTable("study-requests"),
-          directorySummaryIndex(),
-        ]);
-        return requests
-          .filter((r) => r.status === "pending")
-          .sort(byCreatedAtAsc)
-          .map((r) => adminStudyRequestItem(r, summaries));
-      })(),
-    }),
+    streamed: {
+      applications: [...apps].sort(byCreatedAtAsc).map(adminApplicationItem),
+      events: [...events].reverse().map((e) => {
+        const status = effectiveStatus(e, now);
+        const count = pendingCount.get(e.id) ?? 0;
+        return {
+          id: e.id,
+          activityId: e.activityId,
+          title: e.title,
+          type: e.type,
+          startsAt: e.date.start,
+          endsAt: e.date.end,
+          status,
+          attendancePath: `/events/${e.pathId}/${e.attendCode}`,
+          pendingAttendanceCount: count,
+          ...adminEventCapabilities(status, count, expiryOf(e) < now),
+        };
+      }),
+      attendanceQueue: pendingAttendance.map((r) => ({
+        id: r.id,
+        eventId: r.eventId,
+        eventTitle: r.eventTitle,
+        activityId: eventById.get(r.eventId)?.activityId ?? "",
+        member: {
+          id: r.memberId,
+          name: r.userName,
+          department: r.userDept,
+          email: emailByMember.get(r.memberId) ?? "",
+        },
+        startTime: r.startTime,
+        endTime: r.endTime ?? r.startTime,
+        status: r.status,
+        createdAt: r.startTime,
+        ...adminAttendanceCapabilities(r.status),
+      })),
+      withdrawnPending: withdrawnPendingRaw.map((w) => ({
+        memberId: w.id,
+        name: w.name,
+        requestedAt: w.requestedAt,
+        graceEndsAt: w.deleteAfter,
+        holdBy: memberById.get(w.id)?.withdrawal?.holdBy ?? null,
+      })),
+      seminarRequests: seminarRequestsRaw
+        .filter((r) => r.status === "pending")
+        .sort(byCreatedAtAsc)
+        .map((r) => adminSeminarRequestItem(r, summaries)),
+      studyRequests: studyRequestsRaw
+        .filter((r) => r.status === "pending")
+        .sort(byCreatedAtAsc)
+        .map((r) => adminStudyRequestItem(r, summaries)),
+    },
   };
 };
 
@@ -188,10 +157,11 @@ async function notifyMember(
 ): Promise<{ mailFailed: boolean }> {
   const sent = { mailFailed: false };
   if (!memberId) return sent;
-  const member = await getMemberById(memberId);
-  if (!member) return sent;
-  const info = await getPrivateInfoOf(member.id);
-  if (!info?.email) return sent;
+  const [member, info] = await Promise.all([
+    getMemberById(memberId),
+    getPrivateInfoOf(memberId),
+  ]);
+  if (!member || !info?.email) return sent;
   const send =
     kind === "seminar"
       ? sendSeminarStatusNotification

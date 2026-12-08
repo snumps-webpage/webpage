@@ -7,11 +7,9 @@ import { CAPABILITIES, hasCapability } from "$lib/server/core/capabilities";
 import { resolveDevPreviewRole } from "$lib/server/dev-preview";
 import { getTable, mutate } from "$lib/server/data/tables";
 import { getMemberVisibleEvents } from "$lib/server/services/visibility";
-import {
-  getActivitiesBetween,
-  getActivitiesOf,
-  getPrivateInfoOf,
-} from "$lib/server/data/repos";
+import { getPrivateInfoOf } from "$lib/server/data/repos";
+import { hiddenActivityIdsOf } from "$lib/domain/activity-visibility";
+import { compareSemesters } from "$lib/domain/semester-order";
 import {
   applyToEvent,
   cancelEventApplication,
@@ -283,42 +281,47 @@ export const load: PageServerLoad = async (event) => {
     if (!member) return null;
 
     try {
-      const range = termRange(currentTerm());
-      // S9: 재가입 회원의 과거(legacy) 기록 연결 — 본인 행의 legacyMemberId
-      const legacyId =
-        (await getTable("members")).find((m) => m.id === member.memberId)
-          ?.legacyMemberId ?? null;
-      const myIds = new Set([member.memberId, ...(legacyId ? [legacyId] : [])]);
+      const range = termRange(term);
       const [
-        currentRaw,
-        attendedRaw,
+        allMembers,
+        directory,
+        rawActivities,
         allRequests,
         privateInfo,
         allSeminars,
+        rawEvents,
         allEvents,
         allStudies,
-        allMembers,
       ] = await Promise.all([
-        getActivitiesBetween(range.start, range.end),
-        getActivitiesOf(member.memberId, legacyId),
+        getTable("members"),
+        getDirectoryIndex(),
+        getTable("activities"),
         getTable("seminar-requests"),
         getPrivateInfoOf(member.memberId),
         getTable("seminars"),
+        getTable("events"),
         // 취소된 세미나는 회원 화면에서 사라진다 (services/visibility.ts).
         getMemberVisibleEvents(),
         getTable("studies"),
-        getTable("members"),
       ]);
+      // S9: 재가입 회원의 과거(legacy) 기록 연결 — 본인 행의 legacyMemberId
+      const memberRow =
+        allMembers.find((m) => m.id === member.memberId) ?? null;
+      const legacyId = memberRow?.legacyMemberId ?? null;
+      const myIds = new Set([member.memberId, ...(legacyId ? [legacyId] : [])]);
+
+      const hiddenActivityIds = hiddenActivityIdsOf(allSeminars, rawEvents);
+      const currentRaw: Activity[] = [];
+      const attendedRaw: Activity[] = [];
+      for (const a of rawActivities) {
+        if (hiddenActivityIds.has(a.id)) continue;
+        const d = new Date(a.date.start);
+        if (d >= range.start && d < range.end) currentRaw.push(a);
+        if (a.attendeeIds.some((id) => myIds.has(id))) attendedRaw.push(a);
+      }
       const eventByActivityId = new Map(
         allEvents.map((e) => [e.activityId, e]),
       );
-      const directory = await getDirectoryIndex();
-      // S9: 과거 기록은 legacy id를 가리킨다 — 이름 해석은 통합 디렉터리로.
-      const memberNameById = new Map(
-        [...directory.entries()].map(([id, m]) => [id, m.name]),
-      );
-      const memberRow =
-        allMembers.find((m) => m.id === member.memberId) ?? null;
       const now = new Date();
 
       // 취소는 세미나 행만 뒤집는다 — 신청 행은 "승인됨"인 채로 남는다. 발표자
@@ -366,7 +369,7 @@ export const load: PageServerLoad = async (event) => {
         new Set(attendedRaw.map((a) => termOfDateString(a.date.start))),
       );
       if (!semesters.includes(semester.key)) semesters.push(semester.key);
-      semesters.sort().reverse();
+      semesters.sort((a, b) => compareSemesters(b, a));
 
       const pastAttended = attendedRaw
         .filter((a) => termOfDateString(a.date.start) !== semester.key)
@@ -385,9 +388,9 @@ export const load: PageServerLoad = async (event) => {
         myStudies: allStudies
           .filter(
             (s) =>
-              s.organizerIds.includes(member.memberId) ||
-              s.participantIds.includes(member.memberId) ||
-              s.pendingParticipantIds.includes(member.memberId),
+              s.organizerIds.some((id) => myIds.has(id)) ||
+              s.participantIds.some((id) => myIds.has(id)) ||
+              s.pendingParticipantIds.some((id) => myIds.has(id)),
           )
           .map((s) => ({
             id: s.id,
@@ -407,7 +410,7 @@ export const load: PageServerLoad = async (event) => {
             studyId: s.id,
             title: s.title,
             // STU invariant: exactly one organizer — transfers always come from them.
-            fromMemberName: memberNameById.get(s.organizerIds[0]) ?? "주최자",
+            fromMemberName: directory.get(s.organizerIds[0])?.name ?? "주최자",
             requestedAt: s.pendingTransfer?.requestedAt ?? "",
           })),
         myAttendanceStats: {

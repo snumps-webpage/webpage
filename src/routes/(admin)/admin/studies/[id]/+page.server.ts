@@ -73,6 +73,7 @@ export const load = (async (ctx) => {
     linkedActivityCount: linked.length,
     files: [],
   };
+  const activityById = new Map(activities.map((a) => [a.id, a]));
   return {
     record,
     members,
@@ -82,8 +83,7 @@ export const load = (async (ctx) => {
       .map((e) => ({
         ...e,
         effectiveStatus: effectiveStatus(e),
-        attendeeIds:
-          activities.find((a) => a.id === e.activityId)?.attendeeIds ?? [],
+        attendeeIds: activityById.get(e.activityId)?.attendeeIds ?? [],
       })),
   };
 }) satisfies PageServerLoad;

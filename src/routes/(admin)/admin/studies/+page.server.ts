@@ -47,17 +47,33 @@ export const load: PageServerLoad = async ({ locals }) => {
   const nameOf = (id: string) => summaries.get(id)?.name ?? "알 수 없음";
   const personOf = (id: string) =>
     summaries.get(id) ?? { id, name: "알 수 없음", department: "" };
-  /**
-   * '출석자에서 채우기' 후보 — 연결된 '스터디' 종류 활동의 출석자, 처음 나온
-   * 순서로 한 번씩. 연결된 회식의 출석자는 넣지 않는다(D-000137).
-   */
-  const attendeesOf = (studyId: string) => [
-    ...new Set(
-      activities
-        .filter((a) => a.studyId === studyId && a.type === "스터디")
-        .flatMap((a) => a.attendeeIds),
-    ),
-  ];
+  const sessionCountByStudy = new Map<string, number>();
+  for (const e of events) {
+    if (!e.studyId) continue;
+    sessionCountByStudy.set(
+      e.studyId,
+      (sessionCountByStudy.get(e.studyId) ?? 0) + 1,
+    );
+  }
+  const linkedCountByStudy = new Map<string, number>();
+  const attendeesByStudy = new Map<string, Set<string>>();
+  for (const a of activities) {
+    if (!a.studyId) continue;
+    linkedCountByStudy.set(
+      a.studyId,
+      (linkedCountByStudy.get(a.studyId) ?? 0) + 1,
+    );
+    // '출석자에서 채우기' 후보 — 연결된 '스터디' 종류 활동의 출석자, 처음 나온
+    // 순서로 한 번씩. 연결된 회식의 출석자는 넣지 않는다(D-000137).
+    if (a.type === "스터디") {
+      let set = attendeesByStudy.get(a.studyId);
+      if (!set) {
+        set = new Set();
+        attendeesByStudy.set(a.studyId, set);
+      }
+      for (const uid of a.attendeeIds) set.add(uid);
+    }
+  }
   return {
     requests: requests
       .filter((r) => r.status === "pending")
@@ -76,7 +92,7 @@ export const load: PageServerLoad = async ({ locals }) => {
       organizerNames: s.organizerIds.map(nameOf),
       participantIds: s.participantIds,
       participantPeople: s.participantIds.map(personOf),
-      attendeeCandidates: attendeesOf(s.id),
+      attendeeCandidates: [...(attendeesByStudy.get(s.id) ?? [])],
       pendingTransfer: s.pendingTransfer,
       transferHistory: s.transferHistory.map((t) => ({
         fromMemberId: t.from,
@@ -85,9 +101,9 @@ export const load: PageServerLoad = async ({ locals }) => {
         byAdmin: t.byAdmin,
       })),
       // gates the delete button — deleteStudy refuses while sessions exist
-      sessionCount: events.filter((e) => e.studyId === s.id).length,
+      sessionCount: sessionCountByStudy.get(s.id) ?? 0,
       // so does a linked activity (D-000059) — the admin unlinks it first
-      linkedActivityCount: activities.filter((a) => a.studyId === s.id).length,
+      linkedActivityCount: linkedCountByStudy.get(s.id) ?? 0,
       files: s.photos.map((key) => contentFileFromKey(key, "image")),
     })),
     members,

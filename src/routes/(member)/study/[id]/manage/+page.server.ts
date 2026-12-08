@@ -93,15 +93,24 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 type Ctx = { request: Request; locals: App.Locals; params: { id: string } };
 type Failure = ActionFailure<Record<string, unknown>>;
 
+type ManagedStudy = Awaited<ReturnType<typeof ensureOrganizer>>;
+
 /** The organizer guard runs first: a non-organizer never learns the rules. */
 function organizerAction(
-  logic: (data: FormData, ctx: Ctx) => Promise<void | Failure>,
+  logic: (
+    data: FormData,
+    ctx: Ctx,
+    study: ManagedStudy,
+  ) => Promise<void | Failure>,
 ): (ctx: Ctx) => Promise<unknown> {
   return async (ctx) => {
     const data = await ctx.request.formData();
     return handleUserAction(ctx.locals, async () => {
-      await ensureOrganizer(ctx.params.id, ctx.locals.member!.memberId);
-      return (await logic(data, ctx)) ?? {};
+      const study = await ensureOrganizer(
+        ctx.params.id,
+        ctx.locals.member!.memberId,
+      );
+      return (await logic(data, ctx, study)) ?? {};
     });
   };
 }
@@ -162,16 +171,12 @@ export const actions = {
     );
   }),
 
-  createSession: organizerAction(async (data, ctx) => {
+  createSession: organizerAction(async (data, ctx, study) => {
     const input = parse(studySessionCreateInputSchema, {
       startedAtLocal: formText(data, "date"),
       title: formText(data, "title"),
     });
     if (input.failure) return input.failure;
-    const study = await ensureOrganizer(
-      ctx.params.id,
-      ctx.locals.member!.memberId,
-    );
     await createStudySession(
       study,
       kstInputToIso(input.data.startedAtLocal),

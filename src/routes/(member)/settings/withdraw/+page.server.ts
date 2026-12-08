@@ -17,9 +17,10 @@ export const load: PageServerLoad = async ({ locals }) => {
   const memberId = locals.member!.memberId;
   // Mirrors the organizer check in flow_request_withdrawal so the UI can warn
   // upfront — including studies that list the member by their legacy id.
-  const [studies, members] = await Promise.all([
+  const [studies, members, executiveChoices] = await Promise.all([
     getTable("studies"),
     getTable("members"),
+    getWithdrawalChoices(memberId),
   ]);
   const legacyId = members.find((m) => m.id === memberId)?.legacyMemberId;
   const ids = new Set([memberId, ...(legacyId ? [legacyId] : [])]);
@@ -33,7 +34,7 @@ export const load: PageServerLoad = async ({ locals }) => {
     memberName: locals.member!.name,
     organizedStudies,
     // null: no 회장·부회장 history — the form has no seat section
-    executiveChoices: await getWithdrawalChoices(memberId),
+    executiveChoices,
   };
 };
 

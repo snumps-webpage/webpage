@@ -40,18 +40,20 @@ export const load: PageServerLoad = async ({ locals, params }) => {
   const member = (await getTable("members")).find((m) => m.id === params.id);
   if (!member) throw error(404, "Not Found");
 
-  const privateInfo = await getPrivateInfoOf(member.id);
-  await audit({
-    actorMemberId: locals.member!.memberId,
-    action: "private-info.read",
-    targetTable: "private-info",
-    targetId: member.id,
-  });
-
   // 활동 기록·회칙 기준 지위 — 목록은 전부 보이되 공개 면에서 빠지는 것(미게시
   // 세미나, 취소된 스터디, 숨김 활동)을 표시한다. 기록 수는 숨김 활동을 세지
   // 않는다 (snumps-webpage/D-000069·070·071·078).
-  const index = await memberActivityIndex({ publicOnly: false });
+  const [privateInfo, , index, roleTitleOptions] = await Promise.all([
+    getPrivateInfoOf(member.id),
+    audit({
+      actorMemberId: locals.member!.memberId,
+      action: "private-info.read",
+      targetTable: "private-info",
+      targetId: member.id,
+    }),
+    memberActivityIndex({ publicOnly: false }),
+    listRoleTitles(),
+  ]);
   const { activity, standing, registeredThisTerm } = index.of(member);
   const hidden = index.hiddenFromPublic;
 
@@ -97,7 +99,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
     },
     // The role suggestions are the executives page's options, not a list of
     // their own (audit LB22-3).
-    roleTitles: (await listRoleTitles()).map((o) => o.title),
+    roleTitles: roleTitleOptions.map((o) => o.title),
     viewerMemberId: locals.member!.memberId,
     currentTerm: currentTerm(),
   };

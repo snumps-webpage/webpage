@@ -120,9 +120,13 @@ export const actions = {
         (data.getAll("attendeeIds") as string[]).filter(Boolean),
       );
       // Echo the merged result so the UI can reconcile without a reload.
-      const event = (await getTable("events")).find((e) => e.id === eventId);
+      const [events, activities] = await Promise.all([
+        getTable("events"),
+        getTable("activities"),
+      ]);
+      const event = events.find((e) => e.id === eventId);
       const activity = event
-        ? (await getTable("activities")).find((a) => a.id === event.activityId)
+        ? activities.find((a) => a.id === event.activityId)
         : undefined;
       const pool = new Set(event?.applicantIds ?? []);
       const attendeeIds = activity?.attendeeIds ?? [];
