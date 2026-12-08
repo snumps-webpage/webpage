@@ -90,6 +90,7 @@ export type SeminarRequestField =
   | "description"
   | "prerequisites"
   | "duration"
+  | "preferredTiming"
   | "attachmentUrl"
   | "presenterIds"
   | "presenterEmails"
@@ -206,6 +207,7 @@ export function seminarFormIssues(error: z.ZodError): SeminarFormIssues {
     "description",
     "prerequisites",
     "duration",
+    "preferredTiming",
     "attachmentUrl",
     "presenterIds",
     "presenterEmails",

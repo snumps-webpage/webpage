@@ -11,9 +11,18 @@
   const seminar = $derived(data.seminar);
   const speakers = $derived(speakerLine(seminar.speakers));
   const invited = $derived(seminar.speakers.externals.filter((s) => s.bio));
+  function safeFileName(url: string): string {
+    const raw = url.split("/").pop() ?? url;
+    try {
+      return decodeURIComponent(raw);
+    } catch {
+      return raw;
+    }
+  }
+
   const files = $derived(
     seminar.materials.map((url) => {
-      const name = decodeURIComponent(url.split("/").pop() ?? url);
+      const name = safeFileName(url);
       const extension = name.includes(".")
         ? (name.split(".").pop() ?? "").toLowerCase()
         : "";
@@ -141,7 +150,7 @@
       <section class="record-section">
         <h2>3. 활동 사진</h2>
         <div class="photo-grid">
-          {#each seminar.photos as photo, i (photo)}
+          {#each seminar.photos as photo, i (i)}
             <a href={photo} target="_blank" rel="noopener noreferrer">
               <img
                 src={thumbUrl(photo, 960)}

@@ -1,7 +1,11 @@
 <script lang="ts">
   import { v7 as uuidv7 } from "uuid";
   import { uploadAdminFile } from "$lib/client/api";
-  import { uploadAccept, type UploadPurpose } from "$lib/domain/uploads";
+  import {
+    uploadAccept,
+    uploadFileProblem,
+    type UploadPurpose,
+  } from "$lib/domain/uploads";
 
   let {
     recordId,
@@ -38,16 +42,24 @@
   let clientError = $state<string | null>(null);
   let readyToRegister = false;
 
-  const addHidden = (form: HTMLFormElement, name: string, value: string) => {
-    const field = document.createElement("input");
-    field.type = "hidden";
-    field.name = name;
+  const setHidden = (form: HTMLFormElement, name: string, value: string) => {
+    let field = form.querySelector<HTMLInputElement>(
+      `input[type="hidden"][name="${name}"]`,
+    );
+    if (!field) {
+      field = document.createElement("input");
+      field.type = "hidden";
+      field.name = name;
+      form.append(field);
+    }
     field.value = value;
-    form.append(field);
   };
 
   async function submit(event: SubmitEvent) {
-    if (readyToRegister) return;
+    if (readyToRegister) {
+      readyToRegister = false;
+      return;
+    }
     event.preventDefault();
     const form = event.currentTarget as HTMLFormElement;
     const file = input?.files?.[0];
@@ -61,14 +73,22 @@
       clientError = "이 화면에서는 이미지 파일만 등록할 수 있습니다.";
       return;
     }
+    const problem = uploadFileProblem(purpose, {
+      type: file.type,
+      size: file.size,
+    });
+    if (problem) {
+      clientError = problem;
+      return;
+    }
     uploading = true;
     clientError = null;
     try {
       const uploaded = await uploadAdminFile(file, purpose, uuidv7());
       // Register the staged object with the editor action (?/addFile,
       // ?/addPhoto): it promotes `pendingKey` by purpose-derived field.
-      addHidden(form, "pendingKey", uploaded.s3Key);
-      addHidden(
+      setHidden(form, "pendingKey", uploaded.s3Key);
+      setHidden(
         form,
         "field",
         purpose === "seminar-material" ? "materials" : "photos",
@@ -77,6 +97,7 @@
       readyToRegister = true;
       form.requestSubmit();
     } catch (error) {
+      readyToRegister = false;
       clientError =
         error instanceof Error
           ? error.message

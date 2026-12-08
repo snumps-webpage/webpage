@@ -15,17 +15,19 @@
   import type { AdminStudyRequestItem } from "$lib/domain/studies";
 
   let { data } = $props();
-  // The backend load streams each queue as a promise — collect them into the
-  // dashboard view state as they resolve (and again after invalidation).
-  let dashboard = $state<AdminDashboardData>({
-    applications: [],
-    seminarRequests: [],
-    studyRequests: [],
-    events: [],
-    attendanceQueue: [],
-    withdrawals: [],
-    generatedAt: untrack(() => data.generatedAt),
-  });
+  // `streamed` is already settled on the server (streamed-loads.test.ts), so
+  // initialize directly for SSR instead of rendering 0 counts until hydration.
+  let dashboard = $state<AdminDashboardData>(
+    untrack(() => ({
+      applications: data.streamed.applications,
+      seminarRequests: data.streamed.seminarRequests,
+      studyRequests: data.streamed.studyRequests,
+      events: data.streamed.events,
+      attendanceQueue: data.streamed.attendanceQueue,
+      withdrawals: data.streamed.withdrawnPending,
+      generatedAt: data.generatedAt,
+    })),
+  );
   let notice = $state<{ tone: "success" | "error"; message: string } | null>(
     null,
   );
@@ -33,32 +35,15 @@
 
   $effect(() => {
     const { streamed, generatedAt } = data;
-    void (async () => {
-      const [
-        applications,
-        events,
-        attendanceQueue,
-        withdrawals,
-        seminarRequests,
-        studyRequests,
-      ] = await Promise.all([
-        streamed.applications,
-        streamed.events,
-        streamed.attendanceQueue,
-        streamed.withdrawnPending,
-        streamed.seminarRequests,
-        streamed.studyRequests,
-      ]);
-      dashboard = {
-        applications,
-        seminarRequests,
-        studyRequests,
-        events,
-        attendanceQueue,
-        withdrawals,
-        generatedAt,
-      };
-    })();
+    dashboard = {
+      applications: streamed.applications,
+      seminarRequests: streamed.seminarRequests,
+      studyRequests: streamed.studyRequests,
+      events: streamed.events,
+      attendanceQueue: streamed.attendanceQueue,
+      withdrawals: streamed.withdrawnPending,
+      generatedAt,
+    };
   });
 
   async function refreshReviewQueues() {

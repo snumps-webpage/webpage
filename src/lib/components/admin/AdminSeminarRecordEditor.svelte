@@ -180,8 +180,12 @@
             aria-invalid={!!createIssues.kind}
             ><option value="regular">정기</option><option
               value="irregular"
-              selected={form?.values?.kind === "irregular"}>비정기</option
-            ><option value="" selected={form?.values?.kind === ""}>미상</option
+              selected={form?.scope === "record-create" &&
+                form.values?.kind === "irregular"}>비정기</option
+            ><option
+              value=""
+              selected={form?.scope === "record-create" &&
+                form.values?.kind === ""}>미상</option
             ></select
           >{#if createIssues.kind}<small>{createIssues.kind}</small>{/if}</label
         >

@@ -11,6 +11,7 @@
 <script lang="ts">
   import { enhance } from "$app/forms";
   import { untrack } from "svelte";
+  import { withdrawalGraceEndsAt } from "$lib/domain/account";
   import type {
     ActiveMemberStatus,
     AdminMemberDetail,
@@ -126,12 +127,10 @@
   }
 
   function graceEndDate(requestedAt: string) {
-    const date = new Date(requestedAt);
-    return new Date(
-      date.getFullYear(),
-      date.getMonth() + 1,
-      date.getDate(),
-    ).toLocaleDateString("ko-KR");
+    return new Date(withdrawalGraceEndsAt(requestedAt)).toLocaleDateString(
+      "ko-KR",
+      { timeZone: "Asia/Seoul" },
+    );
   }
 </script>
 

@@ -6,7 +6,12 @@
   import { page, navigating } from "$app/state";
   import { onNavigate, afterNavigate } from "$app/navigation";
   import { signOut } from "@auth/sveltekit/client";
-  import { getInitialTheme, applyTheme, type Theme } from "$lib/theme";
+  import {
+    getInitialTheme,
+    applyTheme,
+    watchSystemTheme,
+    type Theme,
+  } from "$lib/theme";
   import ExecutiveContacts from "$lib/components/ExecutiveContacts.svelte";
   import Toasts from "$lib/components/Toasts.svelte";
   import { toExecutiveRoster } from "$lib/domain/executive-roster";
@@ -23,6 +28,8 @@
   $effect(() => {
     applyTheme(currentTheme);
   });
+
+  $effect(() => watchSystemTheme(() => currentTheme));
 
   $effect(() => {
     if (!browser) return;

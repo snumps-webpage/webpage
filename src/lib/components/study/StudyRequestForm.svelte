@@ -1,7 +1,7 @@
 <script lang="ts">
   import { enhance } from "$app/forms";
   import { actionErrorText } from "$lib/domain/api";
-  import { tick } from "svelte";
+  import { tick, untrack } from "svelte";
   import type { StudyRequestFormIssues } from "$lib/domain/studies";
 
   interface Props {
@@ -13,7 +13,7 @@
   let title = $state("");
   let textbook = $state("");
   let description = $state("");
-  let semester = $state("");
+  let semester = $state(untrack(() => defaultSemester));
   let issues = $state<StudyRequestFormIssues>({});
   let processing = $state(false);
   let formElement = $state<HTMLFormElement>();
@@ -24,10 +24,6 @@
     delete next[field];
     issues = next;
   }
-
-  $effect(() => {
-    if (!semester) semester = defaultSemester;
-  });
 </script>
 
 <form

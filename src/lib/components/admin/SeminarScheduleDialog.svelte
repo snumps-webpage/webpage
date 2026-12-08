@@ -47,6 +47,9 @@
 <dialog
   bind:this={dialog}
   class="schedule-dialog"
+  oncancel={(e) => {
+    if (processing) e.preventDefault();
+  }}
   onclose={() => {
     if (!processing) onClose();
   }}

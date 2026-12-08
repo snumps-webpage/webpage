@@ -57,7 +57,7 @@
   );
 
   function addRole() {
-    roles = [...roles, { term: "26-2", title: "" }];
+    roles = [...roles, { term: data.currentTerm, title: "" }];
     roleIssue = null;
   }
 
@@ -193,7 +193,9 @@
     </div>
   {/if}
 
-  <MemberRecordSections {member} onresult={handleSection} />
+  {#key member.id}
+    <MemberRecordSections {member} onresult={handleSection} />
+  {/key}
 
   <div class="authority-grid">
     <section class="authority-section roles-section">
@@ -282,7 +284,7 @@
         <button
           class="paper-btn"
           class:danger={member.isAdmin}
-          disabled={processing === "admin" || member.id === "dev-admin"}
+          disabled={processing === "admin" || member.id === data.viewerMemberId}
           onclick={(event) => {
             if (
               member.isAdmin &&
@@ -292,7 +294,7 @@
           }}>{member.isAdmin ? "관리자 권한 회수" : "관리자 권한 부여"}</button
         >
       </form>
-      {#if member.id === "dev-admin"}<p class="locked-note">
+      {#if member.id === data.viewerMemberId}<p class="locked-note">
           현재 로그인한 관리자의 자기 권한 회수는 차단됩니다.
         </p>{/if}
     </section>

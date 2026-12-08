@@ -1,8 +1,10 @@
 <script lang="ts">
+  import { enhance } from "$app/forms";
   import ManuscriptHeader from "$lib/components/ManuscriptHeader.svelte";
   import AccountSettingsNav from "$lib/components/account/AccountSettingsNav.svelte";
   import { MANUSCRIPT } from "$lib/constants";
   import type { WithdrawalFormFailure } from "$lib/domain/account";
+  import { actionErrorText } from "$lib/domain/api";
   import {
     cohortLabel,
     WITHDRAWN_FIELD_LABELS,
@@ -16,6 +18,7 @@
 
   type WithdrawalActionData = {
     error?: string;
+    message?: string;
     issues?: WithdrawalFormFailure["issues"];
     values?: WithdrawalFormFailure["values"];
   };
@@ -26,6 +29,9 @@
     ackInfo = actionForm.values.ackInfo;
     ackDataPolicy = actionForm.values.ackDataPolicy;
     confirmName = actionForm.values.confirmName;
+    if (actionForm.issues?.ackInfo) step = 1;
+    else if (actionForm.issues?.ackDataPolicy) step = 2;
+    else if (actionForm.issues?.confirmName) step = 3;
   });
 
   const hasOrganizerConflict = $derived(data.organizedStudies.length > 0);
@@ -50,8 +56,12 @@
     <li class:current={step === 3}>3. 본인 확인</li>
   </ol>
 
-  <!-- CONFLICT (services/withdrawal.ts): still organizes an unfinished study. -->
-  {#if actionForm?.error === "CONFLICT" || hasOrganizerConflict}
+  <!-- CONFLICT (services/withdrawal.ts): still organizes an unfinished study or last admin. -->
+  {#if actionForm?.error === "CONFLICT" && actionForm.message}
+    <aside class="conflict-note" role="alert">
+      <p>{actionForm.message}</p>
+    </aside>
+  {:else if actionForm?.error === "CONFLICT" || hasOrganizerConflict}
     <aside class="conflict-note" role="note">
       <strong>먼저 주최자를 전달해야 합니다.</strong>
       <p>진행 중인 스터디의 주최자는 바로 탈퇴할 수 없습니다.</p>
@@ -63,9 +73,22 @@
       </ul>
       <a class="paper-btn" href="/study">스터디 관리로 이동</a>
     </aside>
+  {:else if actionForm?.error && actionForm.error !== "VALIDATION_FAILED"}
+    <aside class="conflict-note" role="alert">
+      <p>{actionErrorText(actionForm, "탈퇴 요청을 처리하지 못했습니다.")}</p>
+    </aside>
+  {:else if actionForm?.issues?._form}
+    <aside class="conflict-note" role="alert">
+      <p>{actionForm.issues._form}</p>
+    </aside>
   {/if}
 
-  <form method="POST" action="?/requestWithdrawal" class="withdraw-form">
+  <form
+    method="POST"
+    action="?/requestWithdrawal"
+    class="withdraw-form"
+    use:enhance
+  >
     <section class:hidden={step !== 1} aria-labelledby="withdraw-step-1">
       <p class="section-index">01 · Access</p>
       <h1 id="withdraw-step-1">신청 즉시 회원 기능을 사용할 수 없습니다.</h1>

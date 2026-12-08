@@ -231,7 +231,6 @@
                 "data" in result
                   ? (result.data as { error?: string } | undefined)
                   : undefined;
-              stickyNotice = true;
               notice = {
                 tone: "error",
                 message:

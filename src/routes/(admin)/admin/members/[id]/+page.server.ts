@@ -4,6 +4,7 @@ import {
   handleAdminAction,
   requireActor,
 } from "$lib/server/auth-guards";
+import { currentTerm } from "$lib/server/core/semester";
 import { getTable } from "$lib/server/data/tables";
 import { getPrivateInfoOf } from "$lib/server/data/repos";
 import { audit } from "$lib/server/data/audit";
@@ -97,6 +98,8 @@ export const load: PageServerLoad = async ({ locals, params }) => {
     // The role suggestions are the executives page's options, not a list of
     // their own (audit LB22-3).
     roleTitles: (await listRoleTitles()).map((o) => o.title),
+    viewerMemberId: locals.member!.memberId,
+    currentTerm: currentTerm(),
   };
 };
 

@@ -69,7 +69,14 @@
               success = true;
             }
           } else if (result.type === "failure") {
-            toasts.error("처리 중 오류가 발생했습니다.");
+            const payload = result.data as
+              { message?: string; error?: string } | undefined;
+            toasts.error(
+              payload?.message ||
+                (payload?.error === "CONFLICT"
+                  ? "이미 출석하셨습니다."
+                  : "처리 중 오류가 발생했습니다."),
+            );
           } else if (result.type === "error") {
             toasts.error("서버 오류가 발생했습니다.");
           }

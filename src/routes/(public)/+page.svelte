@@ -83,6 +83,20 @@
           데이터 기준 {new Date(dashboard.generatedAt).toLocaleString("ko-KR")}
         </p>
       </article>
+    {:else if dashboard && "error" in dashboard}
+      <article class="paper-document dashboard-paper">
+        <ManuscriptHeader
+          title="활동 현황"
+          subtitle="Service Unavailable"
+          figure={MANUSCRIPT.FIGURES.DASHBOARD}
+        />
+        <p class="paper-status-note" role="alert">
+          {dashboard.error} 잠시 후 다시 시도해 주세요.
+        </p>
+        <div class="paper-actions">
+          <a class="paper-btn" href="/">새로고침</a>
+        </div>
+      </article>
     {:else}
       {#await page.data.executives}
         <GuestLanding

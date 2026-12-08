@@ -283,14 +283,14 @@
             if (result.type === "success") {
               await update({ reset: false });
               const payload = result.data as AdminSeminarOperationResult;
-              // 서버는 전 회원 메일 실패를 정직하게 보고한다 — 삼키면 관리자가
-              // 재발송이 필요하다는 사실을 알 길이 없다.
+              onTransition(payload);
+              // 서버는 전 회원 메일 실패를 정직하게 보고한다 — onTransition 뒤에
+              // 띄워야 성공 문구로 덮어쓰이지 않는다.
               if ("mailFailed" in payload && payload.mailFailed) {
                 onError(
-                  "세미나는 공개했지만 전 회원 공지 발송에 실패했습니다. 다시 공개를 눌러 재발송할 수 있습니다.",
+                  "세미나는 공개했지만 전 회원 공지 발송에 실패했습니다. 공지 재발송 버튼으로 다시 보낼 수 있습니다.",
                 );
               }
-              onTransition(payload);
             } else {
               onError("세미나를 공개하지 못했습니다.");
             }

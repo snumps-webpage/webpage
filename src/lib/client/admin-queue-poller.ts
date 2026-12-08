@@ -16,10 +16,12 @@ export function createAdminQueuePoller(
     document.visibilityState === "visible" && navigator.onLine;
 
   const refreshNow = async () => {
-    if (!canRefresh() || running) return;
+    if (!started || !canRefresh() || running) return;
     running = true;
     try {
       await refresh();
+    } catch (e) {
+      console.error("[admin-queue-poller] refresh failed:", e);
     } finally {
       running = false;
     }
