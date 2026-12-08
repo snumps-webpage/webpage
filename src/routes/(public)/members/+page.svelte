@@ -117,8 +117,8 @@
       <span>{filteredMembers.length} / {viewMembers.length}</span>
     </section>
 
-    <div class="member-table-wrap desktop-register">
-      <table>
+    <div class="member-table-wrap">
+      <table class="member-register">
         <thead>
           <tr>
             <th scope="col">No.</th>
@@ -134,8 +134,8 @@
         <tbody>
           {#each filteredMembers as member, index (member.id)}
             <tr>
-              <td>{String(index + 1).padStart(3, "0")}</td>
-              <th scope="row"
+              <td class="col-no">{String(index + 1).padStart(3, "0")}</td>
+              <th scope="row" class="col-name"
                 ><a
                   href={`/members/${encodeURIComponent(member.id)}`}
                   aria-haspopup="dialog"
@@ -143,18 +143,28 @@
                   >{member.name}</a
                 ></th
               >
-              <td>
+              <td class="col-standing">
                 <span
                   class="standing-chip"
                   class:current={inMemberView(member.standing, "current")}
                   >{MEMBER_STANDING_LABELS[member.standing]}</span
                 >
               </td>
-              <td>{member.department}</td>
-              <td>{joinedLabel(member.joinedAt)}</td>
-              <td class="count">{countLabel(member.hostedSeminars)}</td>
-              <td class="count">{countLabel(member.hostedStudies)}</td>
-              <td>
+              <td class="col-dept">{member.department}</td>
+              <td class="col-joined">
+                <time datetime={member.joinedAt ?? undefined}
+                  >{joinedLabel(member.joinedAt)}</time
+                >
+              </td>
+              <td
+                class="count col-hosted col-hosted-seminars"
+                data-label="주최 세미나">{countLabel(member.hostedSeminars)}</td
+              >
+              <td
+                class="count col-hosted col-hosted-studies"
+                data-label="주최 스터디">{countLabel(member.hostedStudies)}</td
+              >
+              <td class="col-roles">
                 {#each member.roles as role (`${role.term}-${role.title}`)}
                   <span class="role-chip">{role.term} {role.title}</span>
                 {:else}
@@ -163,7 +173,7 @@
               </td>
             </tr>
           {:else}
-            <tr
+            <tr class="empty-row"
               ><td colspan="8" class="empty-state">검색 결과가 없습니다.</td
               ></tr
             >
@@ -171,48 +181,6 @@
         </tbody>
       </table>
     </div>
-
-    <section class="mobile-register" aria-label="회원 명단">
-      {#each filteredMembers as member, index (member.id)}
-        <article class="member-card">
-          <header>
-            <span>{String(index + 1).padStart(3, "0")}</span>
-            <div>
-              <h2>
-                <a
-                  href={`/members/${encodeURIComponent(member.id)}`}
-                  aria-haspopup="dialog"
-                  onclick={(event) => openActivity(event, member)}
-                  >{member.name}</a
-                >
-                <span
-                  class="standing-chip"
-                  class:current={inMemberView(member.standing, "current")}
-                  >{MEMBER_STANDING_LABELS[member.standing]}</span
-                >
-              </h2>
-              <p>{member.department}</p>
-            </div>
-            <time datetime={member.joinedAt ?? undefined}
-              >{joinedLabel(member.joinedAt)}</time
-            >
-          </header>
-          <p class="mobile-hosted">
-            주최 세미나 {countLabel(member.hostedSeminars)} · 주최 스터디
-            {countLabel(member.hostedStudies)}
-          </p>
-          <div class="mobile-roles">
-            {#each member.roles as role (`${role.term}-${role.title}`)}
-              <span>{role.term} · {role.title}</span>
-            {:else}
-              <span class="muted">직책 이력 없음</span>
-            {/each}
-          </div>
-        </article>
-      {:else}
-        <p class="empty-state">검색 결과가 없습니다.</p>
-      {/each}
-    </section>
 
     <p class="freshness">
       조회 기준 {new Date(data.generatedAt).toLocaleString("ko-KR")}
@@ -344,9 +312,6 @@
   .muted {
     color: var(--latex-muted);
   }
-  .mobile-register {
-    display: none;
-  }
   .empty-state,
   .unavailable {
     margin: 0;
@@ -376,73 +341,83 @@
     .view-toggle .paper-btn {
       flex: 1;
     }
-    .desktop-register {
+    .member-table-wrap {
+      border: 0;
+      overflow: visible;
+    }
+    .member-register thead {
       display: none;
     }
-    .mobile-register {
+    .member-register,
+    .member-register tbody {
       display: grid;
       gap: 0.55rem;
     }
-    .member-card {
-      border: 1px solid var(--latex-rule);
-    }
-    .member-card header {
+    .member-register tbody tr:not(.empty-row) {
       display: grid;
       grid-template-columns: auto 1fr auto;
-      gap: 0.65rem;
-      align-items: start;
+      grid-template-areas:
+        "no name standing"
+        "dept dept joined"
+        "hosted1 hosted2 hosted2"
+        "roles roles roles";
+      gap: 0.35rem 0.6rem;
       padding: 0.7rem;
+      border: 1px solid var(--latex-rule);
+      align-items: baseline;
     }
-    .member-card header > span,
-    .member-card time {
+    .member-register tbody tr.empty-row,
+    .member-register tbody tr.empty-row td {
+      display: block;
+      border: 0;
+    }
+    .member-register tbody th,
+    .member-register tbody td {
+      padding: 0;
+      border: 0;
+    }
+    .col-no {
+      grid-area: no;
+    }
+    .col-name {
+      grid-area: name;
+      font-size: 0.98rem;
+    }
+    .col-standing {
+      grid-area: standing;
+      justify-self: end;
+    }
+    .col-dept {
+      grid-area: dept;
+      color: var(--latex-muted);
+      font-size: 0.72rem;
+    }
+    .col-joined {
+      grid-area: joined;
+      justify-self: end;
       color: var(--latex-muted);
       font-family: var(--font-mono);
-      font-size: 0.56rem;
+      font-size: 0.58rem;
     }
-    .member-card h2,
-    .member-card p {
-      margin: 0;
+    .col-hosted-seminars {
+      grid-area: hosted1;
     }
-    .member-card h2 {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 0.4rem;
-      font-size: 0.98rem;
-      font-weight: 570;
+    .col-hosted-studies {
+      grid-area: hosted2;
     }
-    .member-card h2 a {
-      color: var(--latex-text);
-    }
-    .mobile-hosted {
-      margin: 0;
-      padding: 0.5rem 0.7rem;
+    .col-hosted {
+      padding-top: 0.45rem;
       border-top: 1px solid var(--latex-rule);
       color: var(--latex-muted);
       font-size: 0.66rem;
     }
-    .member-card p {
-      margin-top: 0.12rem;
-      color: var(--latex-muted);
-      font-size: 0.7rem;
+    .col-hosted::before {
+      content: attr(data-label) " ";
     }
-    .mobile-roles {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.3rem;
-      padding: 0.6rem 0.7rem;
+    .col-roles {
+      grid-area: roles;
+      padding-top: 0.45rem;
       border-top: 1px solid var(--latex-rule);
-    }
-    .mobile-roles span {
-      font-size: 0.66rem;
-    }
-  }
-  @media (max-width: 440px) {
-    .member-card header {
-      grid-template-columns: auto 1fr;
-    }
-    .member-card time {
-      grid-column: 2;
     }
   }
 </style>
