@@ -5,7 +5,7 @@ import { nowKstIso } from "$lib/server/core/time";
 import { currentTerm } from "$lib/server/core/semester";
 import { getTableFresh, mutate } from "$lib/server/data/tables";
 import { callFlow, type FlowResult } from "$lib/server/data/flows";
-import { withPromotedSeminarPoster } from "$lib/server/services/uploads";
+import { withPromotedSeminarPoster } from "./seminar-poster";
 import { SPEAKER_LIMITS } from "$lib/domain/speakers";
 import {
   SEMINAR_TIMING_OPTIONS,

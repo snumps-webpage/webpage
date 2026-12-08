@@ -1,7 +1,6 @@
 <script lang="ts">
   import { adminActionErrorMessage } from "$lib/domain/admin-dashboard";
   import { enhance } from "$app/forms";
-  import { toasts } from "$lib/toasts";
   import type { SubmitFunction } from "@sveltejs/kit";
   import { RECORD_ACTIVITY_TYPES } from "$lib/constants";
   import type { AdminEventItem } from "$lib/domain/admin-dashboard";
@@ -60,12 +59,17 @@
     };
   }
 
-  async function copyPath(path: string) {
+  let copiedEventId = $state<string | null>(null);
+
+  async function copyPath(eventId: string, path: string) {
     try {
       await navigator.clipboard.writeText(`${window.location.origin}${path}`);
-      toasts.success("출석 링크를 복사했습니다.");
+      copiedEventId = eventId;
+      setTimeout(() => {
+        if (copiedEventId === eventId) copiedEventId = null;
+      }, 2000);
     } catch {
-      toasts.error("출석 링크 복사에 실패했습니다.");
+      onError("출석 링크 복사에 실패했습니다.");
     }
   }
 </script>
@@ -102,7 +106,8 @@
         <div class="row-actions">
           {#if event.status !== "draft"}<button
               class="paper-btn small"
-              onclick={() => copyPath(event.attendancePath)}>링크</button
+              onclick={() => copyPath(event.id, event.attendancePath)}
+              >{copiedEventId === event.id ? "복사됨" : "링크"}</button
             >{/if}
           {#if event.canActivate}
             <form

@@ -129,88 +129,86 @@
           · 스터디 {linkedStudy(activity)?.title ?? "알 수 없음"}{/if}</small
       ></summary
     >
-    {#if isExpanded}
-      <div class="record-body">
-        <form
-          method="POST"
-          action="?/update"
-          class="record-form"
-          onformdata={dateToStart(dateOf(activity))}
-        >
-          <input type="hidden" name="id" value={activity.id} /><label
-            ><span class="paper-label">활동명</span><input
-              name="title"
-              value={shown.title}
-            /></label
-          ><label
-            ><span class="paper-label">유형</span><select
-              name="type"
-              disabled={activity.sessionStudyId !== null &&
-                activity.type === "스터디"}
-              >{#each typeChoices(activity) as type (type)}<option
-                  value={type}
-                  selected={type === shown.type}>{type}</option
-                >{/each}</select
-            >{#if activity.sessionStudyId !== null && activity.type !== "스터디"}<small
-                class="field-note"
-                >스터디 회차 활동은 종류를 '스터디'로만 되돌릴 수 있습니다.</small
-              >{:else if activity.sessionStudyId !== null}<!-- 회차 활동은 종류를 잠근다 — 비활성 칸은 제출되지 않아 서버가 종류를 그대로 둔다(D-000129·138) --><small
-                class="field-note"
-                >스터디 회차 활동은 종류를 바꿀 수 없습니다.</small
-              >{:else if activity.studyId !== null}<small class="field-note"
-                >스터디에 연결된 활동은 종류를 '스터디'나 '회식'으로만 바꿀 수
-                있습니다. 다른 종류로 바꾸려면 먼저 스터디 연결을 해제해 주세요.</small
-              >{/if}</label
-          ><label
-            ><span class="paper-label">날짜</span><input
-              type="date"
-              name="date"
-              value={shown.date}
-            /></label
-          ><button class="paper-btn" type="submit">기본 정보 수정</button>
-        </form>
-        {#if activity.sessionStudyId}
-          <p class="study-link-fixed">
-            <span class="paper-label">연결 스터디</span>
-            {sessionStudyLabel(activity.sessionStudyId)}
-            <small
-              >스터디 회차 활동은 그 회차의 스터디에 고정되어 있어 연결을
-              바꾸거나 해제할 수 없습니다.</small
-            >
-          </p>
-        {:else if isStudyLinkType(activity.type)}
-          <form method="POST" action="?/setStudy" class="study-link-form">
-            <input type="hidden" name="id" value={activity.id} />
-            <label
-              ><span class="paper-label">연결 스터디</span><select
-                name="studyId"
-                ><option value="" selected={!activity.studyId}
-                  >연결 안 함</option
-                >{#if activity.studyId && !linkedStudy(activity)}<option
-                    value={activity.studyId}
-                    selected>알 수 없는 스터디</option
-                  >{/if}{#each data.studies as study (study.id)}<option
-                    value={study.id}
-                    selected={study.id === activity.studyId}
-                    >{studyLabel(study)}</option
-                  >{/each}</select
-              ></label
-            >
-            <button class="paper-btn" type="submit">스터디 연결 저장</button>
-          </form>
-        {/if}
-        <form
-          method="POST"
-          action="?/setAttendees"
-          class="attendee-form"
-          onsubmit={(event) => {
-            if (!confirm("현재 참석자 명단을 선택한 회원으로 전체 교체할까요?"))
-              event.preventDefault();
-          }}
-        >
+    <div class="record-body">
+      <form
+        method="POST"
+        action="?/update"
+        class="record-form"
+        onformdata={dateToStart(dateOf(activity))}
+      >
+        <input type="hidden" name="id" value={activity.id} /><label
+          ><span class="paper-label">활동명</span><input
+            name="title"
+            value={shown.title}
+          /></label
+        ><label
+          ><span class="paper-label">유형</span><select
+            name="type"
+            disabled={activity.sessionStudyId !== null &&
+              activity.type === "스터디"}
+            >{#each typeChoices(activity) as type (type)}<option
+                value={type}
+                selected={type === shown.type}>{type}</option
+              >{/each}</select
+          >{#if activity.sessionStudyId !== null && activity.type !== "스터디"}<small
+              class="field-note"
+              >스터디 회차 활동은 종류를 '스터디'로만 되돌릴 수 있습니다.</small
+            >{:else if activity.sessionStudyId !== null}<!-- 회차 활동은 종류를 잠근다 — 비활성 칸은 제출되지 않아 서버가 종류를 그대로 둔다(D-000129·138) --><small
+              class="field-note"
+              >스터디 회차 활동은 종류를 바꿀 수 없습니다.</small
+            >{:else if activity.studyId !== null}<small class="field-note"
+              >스터디에 연결된 활동은 종류를 '스터디'나 '회식'으로만 바꿀 수
+              있습니다. 다른 종류로 바꾸려면 먼저 스터디 연결을 해제해 주세요.</small
+            >{/if}</label
+        ><label
+          ><span class="paper-label">날짜</span><input
+            type="date"
+            name="date"
+            value={shown.date}
+          /></label
+        ><button class="paper-btn" type="submit">기본 정보 수정</button>
+      </form>
+      {#if activity.sessionStudyId}
+        <p class="study-link-fixed">
+          <span class="paper-label">연결 스터디</span>
+          {sessionStudyLabel(activity.sessionStudyId)}
+          <small
+            >스터디 회차 활동은 그 회차의 스터디에 고정되어 있어 연결을 바꾸거나
+            해제할 수 없습니다.</small
+          >
+        </p>
+      {:else if isStudyLinkType(activity.type)}
+        <form method="POST" action="?/setStudy" class="study-link-form">
           <input type="hidden" name="id" value={activity.id} />
-          <fieldset>
-            <legend>참석자 전체 교체</legend>
+          <label
+            ><span class="paper-label">연결 스터디</span><select name="studyId"
+              ><option value="" selected={!activity.studyId}>연결 안 함</option
+              >{#if activity.studyId && !linkedStudy(activity)}<option
+                  value={activity.studyId}
+                  selected>알 수 없는 스터디</option
+                >{/if}{#each data.studies as study (study.id)}<option
+                  value={study.id}
+                  selected={study.id === activity.studyId}
+                  >{studyLabel(study)}</option
+                >{/each}</select
+            ></label
+          >
+          <button class="paper-btn" type="submit">스터디 연결 저장</button>
+        </form>
+      {/if}
+      <form
+        method="POST"
+        action="?/setAttendees"
+        class="attendee-form"
+        onsubmit={(event) => {
+          if (!confirm("현재 참석자 명단을 선택한 회원으로 전체 교체할까요?"))
+            event.preventDefault();
+        }}
+      >
+        <input type="hidden" name="id" value={activity.id} />
+        <fieldset>
+          <legend>참석자 전체 교체</legend>
+          {#if isExpanded}
             <div class="member-picker">
               {#each activity.formerAttendees as person (person.id)}<label
                   ><input
@@ -231,30 +229,30 @@
                   ></label
                 >{/each}
             </div>
-          </fieldset>
-          <button class="paper-btn" type="submit">참석자 교체</button>
-        </form>
-        <form
-          method="POST"
-          action="?/delete"
-          class="delete-row"
-          onsubmit={(event) => {
-            if (!confirm(`'${activity.title}' 활동 기록을 삭제할까요?`))
-              event.preventDefault();
-          }}
+          {/if}
+        </fieldset>
+        <button class="paper-btn" type="submit">참석자 교체</button>
+      </form>
+      <form
+        method="POST"
+        action="?/delete"
+        class="delete-row"
+        onsubmit={(event) => {
+          if (!confirm(`'${activity.title}' 활동 기록을 삭제할까요?`))
+            event.preventDefault();
+        }}
+      >
+        <input type="hidden" name="id" value={activity.id} /><span
+          >{activity.linkedEventIds.length
+            ? "연결 이벤트가 있어 현재 삭제 불가"
+            : "삭제 후 복구는 백업에서만 가능"}</span
+        ><button
+          class="paper-btn small"
+          type="submit"
+          disabled={activity.linkedEventIds.length > 0}>기록 삭제</button
         >
-          <input type="hidden" name="id" value={activity.id} /><span
-            >{activity.linkedEventIds.length
-              ? "연결 이벤트가 있어 현재 삭제 불가"
-              : "삭제 후 복구는 백업에서만 가능"}</span
-          ><button
-            class="paper-btn small"
-            type="submit"
-            disabled={activity.linkedEventIds.length > 0}>기록 삭제</button
-          >
-        </form>
-      </div>
-    {/if}
+      </form>
+    </div>
   </details>
 {/snippet}
 

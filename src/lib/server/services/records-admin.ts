@@ -4,7 +4,7 @@ import { newId } from "$lib/server/core/id";
 import { getTable, mutate } from "$lib/server/data/tables";
 import { audit } from "$lib/server/data/audit";
 import { getDirectoryIndex } from "$lib/server/data/directory";
-import { withPromotedSeminarPoster } from "$lib/server/services/uploads";
+import { withPromotedSeminarPoster } from "./seminar-poster";
 import { forgetUnreferencedAssets } from "./asset-cleanup";
 import type { AuthenticatedActor } from "$lib/server/core/actor";
 import { callFlow, type FlowResult } from "$lib/server/data/flows";

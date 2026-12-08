@@ -223,7 +223,6 @@ export async function updateSeminarSchedule(
   let mailFailed = false;
   if (
     seminar.publicationStatus === "published" &&
-    seminar.announce &&
     out.changed &&
     new Date(schedule.startsAt).getTime() > Date.now()
   ) {
