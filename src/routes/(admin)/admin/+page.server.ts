@@ -384,14 +384,9 @@ export const actions = {
     return handleAdminAction(locals, async () => {
       const { ids, failure } = readIds(data, "id");
       if (failure) return failure;
-      // 승인은 이제 일정 미정 세미나만 만든다 — 전 회원 공지는 공개 시점이다.
+      // 일정 미정 세미나를 만든다. 결과 안내는 신청자에게, 전 회원 공지는 공개 때.
       const req = await approveSeminar(ids.id);
-      return notifyMember(
-        req.presenterIds[0],
-        "seminar",
-        req.title,
-        "approved",
-      );
+      return notifyMember(req.requesterId, "seminar", req.title, "approved");
     });
   },
 
@@ -401,12 +396,7 @@ export const actions = {
       const { ids, failure } = readIds(data, "id");
       if (failure) return failure;
       const req = await rejectSeminar(ids.id);
-      return notifyMember(
-        req.presenterIds[0],
-        "seminar",
-        req.title,
-        "rejected",
-      );
+      return notifyMember(req.requesterId, "seminar", req.title, "rejected");
     });
   },
 

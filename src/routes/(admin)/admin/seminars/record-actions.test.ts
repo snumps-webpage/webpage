@@ -93,7 +93,7 @@ describe("?/create", () => {
     ["title", { title: "가".repeat(161) }],
     ["term", { semester: "2026-2" }],
     ["description", { note: "가".repeat(2401) }],
-    ["externalPresenters", { externalPresenters: "가".repeat(501) }],
+    ["externalSpeakers", { externalSpeakerName: "가".repeat(81) }],
   ])(
     "refuses a bad %s with a field issue and writes nothing",
     async (field, over) => {
@@ -106,7 +106,16 @@ describe("?/create", () => {
           scope: "record-create",
           issues: { [field]: expect.any(String) },
           values: { term: expect.any(String) },
-          presenterIds: ["m1", "m2"],
+          speakers: {
+            presenters: [
+              expect.objectContaining({ id: "m1" }),
+              expect.objectContaining({ id: "m2" }),
+            ],
+            externals:
+              "externalSpeakerName" in over
+                ? [expect.objectContaining({ name: over.externalSpeakerName })]
+                : [],
+          },
         },
       });
       expect(await getTable("seminars")).toEqual([]);
@@ -178,7 +187,7 @@ describe("?/create", () => {
 
 describe("?/update", () => {
   beforeEach(async () => {
-    await actions.create(post({ ...valid, externalPresenters: "외부 연사" }));
+    await actions.create(post({ ...valid, externalSpeakerName: "외부 연사" }));
   });
   const id = async () => (await getTable("seminars"))[0].id;
 
@@ -192,7 +201,15 @@ describe("?/update", () => {
     expect(row).toMatchObject({
       title: "새 제목",
       note: "",
-      externalPresenters: "외부 연사",
+      externalSpeakers: [
+        {
+          speakerId: null,
+          name: "외부 연사",
+          affiliation: "",
+          bio: "",
+          email: "",
+        },
+      ],
     });
   });
 

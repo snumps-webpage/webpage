@@ -55,7 +55,8 @@ const newSeminar = async () =>
     semester: "26-2",
     note: "",
     presenterIds: [],
-    externalPresenters: "",
+    externalSpeakers: [],
+    presenterEmails: {},
   });
 
 type Patch = Partial<{
@@ -103,6 +104,8 @@ describe("deleteSeminar acts on the state it locked", () => {
         preferredTiming: "",
         presenterIds: [],
         attachment: "",
+        externalSpeakers: [],
+        presenterEmails: {},
         posterKey: "",
         requesterId: "p1",
         status: "approved" as const,
@@ -141,6 +144,8 @@ describe("deleteSeminar acts on the state it locked", () => {
         preferredTiming: "",
         presenterIds: [],
         attachment: "",
+        externalSpeakers: [],
+        presenterEmails: {},
         posterKey: "",
         requesterId: "p1",
         status: "approved" as const,

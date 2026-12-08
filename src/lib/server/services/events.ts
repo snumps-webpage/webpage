@@ -10,6 +10,7 @@ import {
 import { callFlow, type FlowResult } from "$lib/server/data/flows";
 import { getDirectoryIndex } from "$lib/server/data/directory";
 import { getMemberVisibleEvents } from "./visibility";
+import { seminarManagerIds } from "$lib/domain/speakers";
 import { newCronReport, runIsolated, type CronReport } from "./cron-status";
 import type {
   Activity,
@@ -38,17 +39,49 @@ export function effectiveStatus(
 }
 
 /**
- * "This member presents this event" — the single owner of that rule (PRES-03).
- * Both the managed-seminar list and the nav's presenter flag go through it, so
- * widening the definition (a second seminar type, external presenters) is one
- * edit rather than two.
+ * 회원 발표자 없이 외부 연사만 있는 세미나 중 이 회원이 신청한 것의 활동 id
+ * — 그 세미나는 신청자가 관리한다(domain/speakers.ts seminarManagerIds,
+ * SQL app_seminar_managed_by와 같은 규칙).
  */
-export function presentsEvent(event: Event, memberId: string): boolean {
-  return isSeminarType(event.type) && event.presenterIds.includes(memberId);
+export async function hostedActivityIds(
+  memberId: string,
+): Promise<Set<string>> {
+  const [seminars, requests] = await Promise.all([
+    getTable("seminars"),
+    getTable("seminar-requests"),
+  ]);
+  const requesterOf = new Map(requests.map((r) => [r.id, r.requesterId]));
+  const hosted = new Set<string>();
+  for (const s of seminars) {
+    if (!s.activityId) continue;
+    const requester = s.sourceRequestId
+      ? (requesterOf.get(s.sourceRequestId) ?? null)
+      : null;
+    if (seminarManagerIds(s, requester).includes(memberId))
+      hosted.add(s.activityId);
+  }
+  return hosted;
 }
 
 /**
- * PRES-03: does this member present anything at all?
+ * "This member manages this seminar event" — the single owner of that rule
+ * (PRES-03): a member presenter of the event, or the requester of an
+ * external-speakers-only seminar (`hosted`, from hostedActivityIds). The
+ * managed-seminar list and the nav's presenter flag both go through it.
+ */
+export function presentsEvent(
+  event: Event,
+  memberId: string,
+  hosted: ReadonlySet<string>,
+): boolean {
+  return (
+    isSeminarType(event.type) &&
+    (event.presenterIds.includes(memberId) || hosted.has(event.activityId))
+  );
+}
+
+/**
+ * PRES-03: does this member manage anything at all?
  *
  * The invariant is that the nav link is visible exactly when
  * `getManagedSeminars` has rows, so both use `presentsEvent` and nothing else.
@@ -60,8 +93,16 @@ export function presentsEvent(event: Event, memberId: string): boolean {
 export async function hasPresenterEvents(memberId: string): Promise<boolean> {
   // 취소된 세미나는 회원에게 존재하지 않는다 — 네비 플래그도 마찬가지다.
   const events = await getMemberVisibleEvents();
-  return events.some((e) => presentsEvent(e, memberId));
+  // 모든 요청에서 불리므로, 회원 발표자로 이미 답이 나오면 세미나·신청 표를
+  // 읽지 않는다.
+  if (events.some((e) => presentsEvent(e, memberId, NONE))) return true;
+  const hosted = await hostedActivityIds(memberId);
+  return (
+    hosted.size > 0 && events.some((e) => presentsEvent(e, memberId, hosted))
+  );
 }
+
+const NONE: ReadonlySet<string> = new Set();
 
 // ---- creation ---------------------------------------------------------------
 
@@ -245,17 +286,18 @@ export async function cancelEventApplication(
 
 /** Seminars the member presents, with resolved applicants and current checks. */
 export async function getManagedSeminars(memberId: string) {
-  const [events, activities, memberById] = await Promise.all([
+  const [events, activities, memberById, hosted] = await Promise.all([
     // 취소된 세미나는 목록에서 사라진다 — 네비 플래그(hasPresenterEvents)와
     // 같은 집합을 봐야 "링크는 있는데 페이지는 비었다"가 생기지 않는다.
     getMemberVisibleEvents(),
     getTable("activities"),
     getDirectoryIndex(), // 표시용 이름·학과 — 과거 기록의 legacy id도 해석
+    hostedActivityIds(memberId),
   ]);
   const activityById = new Map(activities.map((a) => [a.id, a]));
 
   return events
-    .filter((e) => presentsEvent(e, memberId))
+    .filter((e) => presentsEvent(e, memberId, hosted))
     .sort((a, b) => a.date.start.localeCompare(b.date.start))
     .map((e) => {
       const attendees = activityById.get(e.activityId)?.attendeeIds ?? [];

@@ -107,9 +107,18 @@
   </header>
 
   <p class="presenters">
-    {seminar.presenters.map((presenter) => presenter.name).join(", ")}
+    {seminar.speakerLine || "발표자 미지정"}
     <span>· {seminar.duration}</span>
   </p>
+  {#if seminar.contacts.length}
+    <p class="presenters">
+      <span
+        >연락처: {#each seminar.contacts as contact, i (i)}{#if i},
+          {/if}{contact.name}
+          &lt;{contact.email}&gt;{/each}</span
+      >
+    </p>
+  {/if}
 
   {#if seminar.schedule}
     <div class="schedule-sheet">

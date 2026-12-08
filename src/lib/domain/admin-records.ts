@@ -8,6 +8,7 @@ import {
   SEMINAR_KINDS,
   type SeminarKind,
 } from "$lib/domain/seminars";
+import type { ExternalSpeaker } from "$lib/domain/speakers";
 
 export interface AdminContentFile extends Omit<PublicFileReference, "url"> {
   url: string | null;
@@ -31,10 +32,11 @@ export interface AdminSeminarRecord {
   preferredTiming: string;
   /** 외부 영상 링크 — 제목은 비어 있을 수 있다 */
   videos: { url: string; title: string }[];
-  presenterIds: string[];
-  presenterNames: string[];
-  /** 운영 명단 밖의 기록된 발표자(옛 회원·탈퇴 회원) — 체크 목록에 따로 보인다 */
-  formerPresenters: { id: string; name: string; department: string }[];
+  /** 회원 발표자 — 옛 회원·탈퇴 회원의 기록된 id도 그대로 (지우기 전까지 보존) */
+  presenters: { id: string; name: string; detail: string; email: string }[];
+  externals: ExternalSpeaker[];
+  /** domain/speakers.ts speakerLine */
+  speakerLine: string;
   scheduledAt: string | null;
   endsAt: string | null;
   location: string | null;
@@ -151,10 +153,11 @@ export const adminGalleryRecordSchema = z.object({
 const { min: MIN_MINUTES, max: MAX_MINUTES } = SEMINAR_DURATION_MINUTES;
 
 /**
- * Fields: title, term (posted as `semester`), description (posted as `note`),
- * externalPresenters, kind, durationMinutes, prerequisites. An empty kind or
- * duration means "unknown" and parses to null — what migrated and approved
- * seminars hold (#7, #12). Duration is whole minutes within the stored range.
+ * Fields: title, term (posted as `semester`), description, kind,
+ * durationMinutes, prerequisites. Speakers are validated separately
+ * (domain/speakers.ts). An empty kind or duration means "unknown" and parses
+ * to null — what migrated and approved seminars hold (#7, #12). Duration is
+ * whole minutes within the stored range.
  */
 export const adminSeminarRecordSchema = z.object({
   title: z.string().trim().min(1, "세미나 제목을 입력해 주세요.").max(160),
@@ -163,10 +166,6 @@ export const adminSeminarRecordSchema = z.object({
     .string()
     .trim()
     .max(2400, "세미나 설명은 2400자 이하로 입력해 주세요."),
-  externalPresenters: z
-    .string()
-    .trim()
-    .max(500, "외부 발표자는 500자 이하로 입력해 주세요."),
   kind: z
     .string()
     .refine(

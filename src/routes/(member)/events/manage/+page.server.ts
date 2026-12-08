@@ -12,6 +12,7 @@ import {
   getManagedSeminars,
   savePresenterAttendance,
 } from "$lib/server/services/events";
+import { seminarManagerIds } from "$lib/domain/speakers";
 import type { PageServerLoad } from "./$types";
 
 /**
@@ -20,19 +21,22 @@ import type { PageServerLoad } from "./$types";
  * (non-presenters get an empty list); the nav link hides it, nothing more.
  */
 export const load: PageServerLoad = async ({ locals }) => {
-  const [seminars, events, activities, seminarRows] = await Promise.all([
-    getManagedSeminars(locals.member!.memberId),
-    getTable("events"),
-    getTable("activities"),
-    getTable("seminars"),
-  ]);
+  const memberId = locals.member!.memberId;
+  const [seminars, events, activities, seminarRows, requests] =
+    await Promise.all([
+      getManagedSeminars(memberId),
+      getTable("events"),
+      getTable("activities"),
+      getTable("seminars"),
+      getTable("seminar-requests"),
+    ]);
   const eventById = new Map(events.map((e) => [e.id, e]));
   const activityById = new Map(activities.map((a) => [a.id, a]));
+  const requesterOf = new Map(requests.map((r) => [r.id, r.requesterId]));
   // 이 화면이 쥔 것은 **이벤트 id**이고 취소는 **세미나 id**로 한다. 다리는
   // 공개 시 심은 앵커(`seminar:<id>`)이고, 앵커가 없는 이주분은 activityId로
   // 잇는다 — 둘 다 없으면 취소할 대상을 특정할 수 없으므로 버튼을 내린다.
-  // 색인을 한 번 만든다: 예전에는 이벤트 표 전체를 돌며 세미나 표를 매번
-  // 훑어서, 발표자 한 사람의 화면을 그리는 데 E×S번의 비교가 들었다.
+  // 이벤트마다 세미나 표를 훑지 않도록 두 키로 한 번 색인한다.
   const seminarByAnchor = new Map<string, (typeof seminarRows)[number]>(
     seminarRows.map((s) => [`seminar:${s.id}`, s]),
   );
@@ -62,12 +66,17 @@ export const load: PageServerLoad = async ({ locals }) => {
       return {
         ...seminar,
         seminarId: row?.id ?? null,
-        // 개설자는 **열리기 전까지만** 취소할 수 있다 (결정 6). 서버가 같은
-        // 판정을 독립적으로 하므로 이것은 화면을 맞추는 값이지 관문이 아니다.
+        // 세미나 관리자(회원 발표자, 외부 연사만이면 신청자)는 **열리기 전까지만**
+        // 취소할 수 있다 (결정 6). 서버(flow_cancel_seminar)가 같은 판정을
+        // 독립적으로 하므로 이것은 화면을 맞추는 값이지 관문이 아니다.
         canCancel:
           row !== undefined &&
           row.publicationStatus !== "cancelled" &&
-          row.presenterIds.includes(locals.member!.memberId) &&
+          seminarManagerIds(
+            row,
+            (row.sourceRequestId && requesterOf.get(row.sourceRequestId)) ||
+              null,
+          ).includes(memberId) &&
           !seminarHasStarted(row),
         endsAt: event?.date.end ?? null,
         nonApplicantAttendanceCount: (activity?.attendeeIds ?? []).filter(

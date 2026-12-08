@@ -20,6 +20,8 @@ const request = (kind: SeminarRequest["kind"]): SeminarRequest => ({
   preferredTiming: "",
   presenterIds: [],
   attachment: "",
+  externalSpeakers: [],
+  presenterEmails: {},
   posterKey: "",
   requesterId: "m1",
   status: "pending",

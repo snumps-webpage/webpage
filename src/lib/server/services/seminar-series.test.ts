@@ -25,7 +25,8 @@ it("direct admin records create a parent and first session atomically", async ()
     semester: "26-2",
     note: "",
     presenterIds: ["p"],
-    externalPresenters: "",
+    externalSpeakers: [],
+    presenterEmails: {},
   });
   const [stored] = await getTable("seminars");
   expect(stored).toMatchObject({
@@ -237,6 +238,8 @@ it("refuses a presenter outside the current non-withdrawn member list", async ()
     createSeminarSeriesSession("admin", "parent", {
       semester: "26-2",
       presenterIds: ["gone"],
+      externalSpeakers: [],
+      presenterEmails: {},
     }),
   ).rejects.toMatchObject({ code: "VALIDATION_FAILED" });
   const rows = await __sql<{ doc: { rows: unknown[] } }>(
@@ -268,10 +271,14 @@ it("publishing and recording attendance in one session leaves its sibling untouc
   const first = await createSeminarSeriesSession("admin", parent.id, {
     semester: "26-2",
     presenterIds: ["p1"],
+    externalSpeakers: [],
+    presenterEmails: {},
   });
   const second = await createSeminarSeriesSession("admin", parent.id, {
     semester: "26-2",
     presenterIds: ["p2"],
+    externalSpeakers: [],
+    presenterEmails: {},
   });
   await scheduleSeminar(first.id, {
     startsAt: "2031-11-03T19:00:00+09:00",
@@ -291,6 +298,8 @@ it("publishing and recording attendance in one session leaves its sibling untouc
     activityId: null,
     announcedAt: null,
     presenterIds: ["p2"],
+    externalSpeakers: [],
+    presenterEmails: {},
   });
   expect(await getTable("activities")).toMatchObject([
     {
@@ -348,7 +357,8 @@ it.each([
       semester: "26-2",
       note: "",
       presenterIds: [],
-      externalPresenters: "",
+      externalSpeakers: [],
+      presenterEmails: {},
     });
     await __putRawDoc("table", "seminars", {
       schemaVersion: 1,

@@ -1,13 +1,12 @@
 <script lang="ts">
   import SeminarPosterDownloadPanel from "./SeminarPosterDownloadPanel.svelte";
   import PosterUploadField from "./PosterUploadField.svelte";
-  import type { MemberPickerItem } from "$lib/domain/seminars";
-
   let {
     seminarTitle = "",
     seminarDescription = "",
     seminarPrerequisites = "",
-    selectedSpeakers = [] as MemberPickerItem[],
+    /** domain/speakers.ts speakerShortLine — 비어 있으면 "미정" */
+    speakerLabel = "",
     uploading = $bindable(false),
   } = $props();
 
@@ -28,11 +27,7 @@
   let posterPrerequisite = $derived(seminarPrerequisites.trim() || "없음");
   let posterDate = $derived(posterDateInput.trim() || "추후 공지");
   let posterPlace = $derived(posterPlaceInput.trim() || "추후 공지");
-  let posterSpeaker = $derived(
-    selectedSpeakers.length > 0
-      ? `발표: ${selectedSpeakers[0].name}${selectedSpeakers.length > 1 ? ` 외 ${selectedSpeakers.length - 1}명` : ""}`
-      : "발표: 미정",
-  );
+  let posterSpeaker = $derived(`발표: ${speakerLabel || "미정"}`);
 </script>
 
 <div class="poster-logic-container">

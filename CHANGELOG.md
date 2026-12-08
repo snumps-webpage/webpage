@@ -2,6 +2,44 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2026-12-01] — `feat/external-speakers`
+
+> Apply migration `20261201000000_external_speakers.sql` immediately before deploying this code
+> (it is also the last entry of the release script's backfill list). Design:
+> docs/specs/2026-11-30-external-speakers-design.md (snumps-webpage/D-000276~290).
+
+### Added
+
+- **Invited (external) speakers.** Seminar requests and records carry `externalSpeakers`
+  (name, affiliation, bio, email, list id) next to the member presenters. A seminar may have
+  invited speakers only; its requester then manages attendance and may cancel before it starts.
+  Approval registers invited speakers in the new `speakers` list; admins edit it at
+  `/admin/speakers`. Members search the list by name and affiliation only.
+- **Speaker contact emails** per seminar (optional), shown in the announcement mails and admin
+  screens, never on public pages.
+- `GET /api/people/search` — member and speaker search for the speaker fields.
+
+### Changed
+
+- One display rule for speakers (`domain/speakers.ts`) across the archive, poster, admin cards,
+  attendance page and mails: `김회원, 홍길동 (KAIST, 초청)`.
+- Seminar announcement mails (D-000288): subject carries the date; body lists speakers with
+  contact emails, duration and prerequisites when known, invited-speaker bios and the seminar's
+  page; the schedule-change mail shows previous → new; the cancellation mail shows the original
+  date and place. The announcement body now uses the seminar's description instead of its note.
+- The approval/rejection notice goes to the requester instead of the first presenter.
+- Each archive list page loads only its own list; the archive layout no longer ships every list
+  to every archive page. The seminar detail reads its tables once.
+- The request form no longer receives the whole member roster; the admin record editor builds a
+  record's edit form only when opened and no longer renders the roster per record.
+- Lookups that scanned one table per row of another now use maps (admin seminars, series
+  detail); the directory index is reused until the member tables change.
+
+### Removed
+
+- `seminars.externalPresenters` (free text) — migrated verbatim into one invited speaker.
+- `SpeakerSelector.svelte` and the `$effect` that cleared the presenter error.
+
 ## [2026-09-27] — `chore/code-audit-v2`
 
 > The first entry since the move from Notion to Supabase. Deploy order matters: apply the

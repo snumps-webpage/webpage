@@ -4,11 +4,7 @@ import {
   localDateTimeInput,
   localDateTimeMs,
 } from "$lib/domain/form-data";
-import type {
-  MemberPickerItem,
-  SeminarKind,
-  SeminarPublicationStatus,
-} from "./seminars";
+import type { SeminarKind, SeminarPublicationStatus } from "./seminars";
 
 // 정의는 domain/seminars.ts — 관리자 화면 계약이 저장 값의 원천이 되지 않게 한다.
 export {
@@ -34,7 +30,9 @@ export interface AdminSeminarRequestItem {
   attachmentUrl: string | null;
   /** 직접 업로드한 포스터 공개 URL (없으면 null — 자동 생성 포스터 사용) */
   posterUrl: string | null;
-  presenters: MemberPickerItem[];
+  // domain/speakers.ts speakerLine, and speakers with a contact email (admin only)
+  speakerLine: string;
+  contacts: { name: string; email: string }[];
   requester: SeminarRequesterSummary;
   createdAt: string;
   canApprove: boolean;
@@ -59,7 +57,9 @@ export interface AdminSeminarItem {
   prerequisites: string;
   duration: string;
   attachmentUrl: string | null;
-  presenters: MemberPickerItem[];
+  // domain/speakers.ts speakerLine, and speakers with a contact email (admin only)
+  speakerLine: string;
+  contacts: { name: string; email: string }[];
   publicationStatus: SeminarPublicationStatus;
   schedule: SeminarSchedule | null;
   activityId: string | null;

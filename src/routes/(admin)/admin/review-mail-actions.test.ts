@@ -19,8 +19,8 @@ vi.mock("$lib/server/services/membership", () => ({
   rejectApplication: async () => ({ name: "홍길동", email: "hong@snu.ac.kr" }),
 }));
 vi.mock("$lib/server/services/seminar-requests", () => ({
-  approveSeminar: async () => ({ presenterIds: ["m1"], title: "세미나" }),
-  rejectSeminar: async () => ({ presenterIds: ["m1"], title: "세미나" }),
+  approveSeminar: async () => ({ requesterId: "m1", title: "세미나" }),
+  rejectSeminar: async () => ({ requesterId: "m1", title: "세미나" }),
 }));
 vi.mock("$lib/server/services/studies", () => ({
   approveStudy: async () => ({ requesterId: "m1", title: "스터디" }),

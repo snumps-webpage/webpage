@@ -64,10 +64,18 @@
     </div>
     <div>
       <dt>발표자</dt>
-      <dd>
-        {request.presenters.map((presenter) => presenter.name).join(", ")}
-      </dd>
+      <dd>{request.speakerLine}</dd>
     </div>
+    {#if request.contacts.length}
+      <div>
+        <dt>연사 연락처</dt>
+        <dd>
+          {#each request.contacts as contact, i (i)}{#if i},
+            {/if}{contact.name}
+            &lt;{contact.email}&gt;{/each}
+        </dd>
+      </div>
+    {/if}
     <div>
       <dt>예상 시간</dt>
       <dd>{request.duration}</dd>

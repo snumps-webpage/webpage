@@ -1,7 +1,8 @@
 import { fail, redirect } from "@sveltejs/kit";
 import { ensureSession, handleUserAction } from "$lib/server/auth-guards";
 import { getTable } from "$lib/server/data/tables";
-import { memberPickers } from "$lib/server/data/repos";
+import { getDirectoryIndex } from "$lib/server/data/directory";
+import { assertSpeakerReferences } from "$lib/server/services/speakers";
 import {
   updateSeminarRequest,
   withdrawSeminarRequest,
@@ -33,33 +34,26 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
     throw redirect(302, "/");
   }
 
-  let memberDirectoryUnavailable = false;
-  let searchableMembers: { id: string; name: string; department: string }[] =
-    [];
-  try {
-    searchableMembers = await memberPickers();
-  } catch (error) {
-    memberDirectoryUnavailable = true;
-    console.error("[Seminar Edit] Failed to load member pickers.", error);
-  }
-
-  const initialSpeakers = request.presenterIds
-    .map((id) => searchableMembers.find((m) => m.id === id))
-    .filter((m) => !!m);
+  // 이 신청이 이미 고른 연사만 보낸다 — 회원 검색은 /api/people/search.
+  // 이메일·약력은 신청자가 이 신청에 직접 적은 값이다.
+  const directory = await getDirectoryIndex();
+  const presenters = request.presenterIds.map((id) => ({
+    id,
+    name: directory.get(id)?.name ?? "알 수 없음",
+    detail: directory.get(id)?.department ?? "",
+    email: request.presenterEmails[id] ?? "",
+  }));
 
   return {
     user: session.user,
     actualName: locals.member?.name || parseGoogleName(session.user.name).name,
-    members: searchableMembers,
-    memberDirectoryUnavailable,
     timingOptions: seminarTimingOptions(
       proposalTerm(new Date()),
       request.preferredTiming,
     ),
-    request: {
-      ...seminarRequestView(request),
-      initialSpeakers,
-    },
+    request: seminarRequestView(request),
+    presenters,
+    externals: request.externalSpeakers,
   };
 };
 
@@ -72,23 +66,17 @@ export const actions: Actions = {
       const data = await request.formData();
       const parsed = validateSeminarRequestForm(data);
       if (!parsed.success) return fail(400, parsed.failure);
-      const { title, description, prerequisites, duration } = parsed.data;
-      const { preferredTiming, presenterIds, attachmentUrl, kind } =
-        parsed.data;
+      const { attachmentUrl, ...fields } = parsed.data;
+      // 폼 검사는 형식만 본다 — 가리키는 회원·명단 연사가 실제로 있는지는 여기서.
+      await assertSpeakerReferences(
+        fields.presenterIds,
+        fields.externalSpeakers,
+      );
 
       await updateSeminarRequest(
         params.id,
         { memberId: member.memberId, isAdmin: member.isAdmin },
-        {
-          title,
-          description,
-          prerequisites,
-          duration,
-          preferredTiming,
-          presenterIds,
-          attachment: attachmentUrl,
-          kind,
-        },
+        { ...fields, attachment: attachmentUrl },
         formText(data, "posterPendingKey"),
       );
     });

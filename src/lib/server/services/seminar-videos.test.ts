@@ -60,7 +60,6 @@ const record = (id: string) => ({
   title: "영상 세미나",
   semester: currentTerm(),
   note: "",
-  externalPresenters: "",
   kind: "regular",
   durationMinutes: "",
   prerequisites: "",
@@ -72,7 +71,8 @@ async function seminar() {
     semester: currentTerm(),
     note: "",
     presenterIds: [],
-    externalPresenters: "",
+    externalSpeakers: [],
+    presenterEmails: {},
   });
 }
 const stored = async () => (await getTable("seminars"))[0];
@@ -236,7 +236,13 @@ describe("admin ?/create", () => {
   it("creates a record with its video rows", async () => {
     const { id: _id, ...fields } = record("");
     const result = await actions.create(
-      post({ ...fields, videosSent: "1", videoUrl: YT, videoTitle: "" }),
+      post({
+        ...fields,
+        presenterIds: "m-a",
+        videosSent: "1",
+        videoUrl: YT,
+        videoTitle: "",
+      }),
     );
     expect(result).toMatchObject({ success: true });
     expect((await stored()).videos).toEqual([{ url: YT, title: "" }]);

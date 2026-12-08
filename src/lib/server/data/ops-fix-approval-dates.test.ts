@@ -96,7 +96,8 @@ describe("targetsSql", () => {
       semester: "24-1",
       note: "",
       presenterIds: [],
-      externalPresenters: "",
+      externalSpeakers: [],
+      presenterEmails: {},
     });
 
     const rows = await __sql<Record<string, unknown>>(targetsSql());

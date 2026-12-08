@@ -1,5 +1,6 @@
 import { env } from "$env/dynamic/private";
 import { emitMailEvent } from "./dispatch";
+import { externalLabel, type ExternalSpeaker } from "$lib/domain/speakers";
 
 /**
  * S10 어댑터: 전 회원 공지·회장단 통지도 이벤트 emit으로 위임한다.
@@ -73,45 +74,110 @@ function scheduleVars(schedule: AnnouncedSchedule | null) {
     : { schedule: "추후 공지", location: "추후 공지" };
 }
 
-/**
- * SEM-04: announce an approved seminar to every opted-in member.
- * Bcc-only, batched; returns false on ANY batch failure (logged, never thrown).
- */
-/**
- * The all-member announcement. `sentAny` tells a failed send that reached
- * nobody (safe to retry) from one that reached some batches (a retry would
- * send those twice).
- */
-export async function sendSeminarAnnouncement(seminar: {
+/** 제목용 짧은 날짜 "12월 3일(수)" (KST). */
+function shortDate(iso: string): string {
+  const parts = new Intl.DateTimeFormat("ko-KR", {
+    timeZone: "Asia/Seoul",
+    month: "long",
+    day: "numeric",
+    weekday: "short",
+  }).formatToParts(new Date(iso));
+  const part = (type: string) => parts.find((p) => p.type === type)?.value;
+  return `${part("month")} ${part("day")}일(${part("weekday")})`;
+}
+
+/** 공지가 읽는 세미나 필드 (schemas/seminar.ts의 부분집합). */
+export interface AnnouncedSeminar {
+  id: string;
   title: string;
   description: string;
-  schedule?: AnnouncedSchedule | null;
-}): Promise<{ ok: boolean; sentAny: boolean }> {
+  prerequisites: string;
+  durationMinutes: number | null;
+  presenterIds: readonly string[];
+  presenterEmails: Readonly<Record<string, string>>;
+  externalSpeakers: readonly ExternalSpeaker[];
+  schedule: AnnouncedSchedule | null;
+}
+
+type NameOf = (id: string) => string | undefined;
+
+/**
+ * 연사 줄: 한 사람에 한 줄, "연사: " 뒤에 들여 맞춘다. 연락 이메일은 연사가
+ * 적은 경우에만 붙는다(D-000283) — 이 메일은 수신 동의한 전 회원에게 간다.
+ */
+function speakerLines(seminar: AnnouncedSeminar, nameOf: NameOf): string {
+  const lines = [
+    ...seminar.presenterIds.map((id) => ({
+      label: nameOf(id) ?? "알 수 없음",
+      email: seminar.presenterEmails[id] ?? "",
+    })),
+    ...seminar.externalSpeakers.map((s) => ({
+      label: externalLabel(s),
+      email: s.email,
+    })),
+  ].map(({ label, email }) => (email ? `${label} · ${email}` : label));
+  return lines.length ? lines.join("\n      ") : "추후 공지";
+}
+
+/** 템플릿 공통 변수. 비어 있는 선택 칸은 앞 줄바꿈까지 통째로 빠진다. */
+function seminarVars(seminar: AnnouncedSeminar, nameOf: NameOf) {
+  const details = [
+    seminar.durationMinutes !== null
+      ? `소요: ${seminar.durationMinutes}분`
+      : "",
+    seminar.prerequisites ? `선수지식: ${seminar.prerequisites}` : "",
+  ].filter(Boolean);
+  const bios = seminar.externalSpeakers.filter((s) => s.bio);
+  return {
+    title: seminar.title,
+    speakers: speakerLines(seminar, nameOf),
+    details: details.map((line) => `\n${line}`).join(""),
+    speakerBios: bios.length
+      ? `\n\n[초청 연사 소개]\n${bios.map((s) => `${s.name} — ${s.bio}`).join("\n")}`
+      : "",
+    seminarUrl: `${siteOrigin()}/archive/seminars/${encodeURIComponent(seminar.id)}`,
+    siteUrl: siteOrigin(),
+    optOutUrl: `${siteOrigin()}/settings/notifications`,
+  };
+}
+
+/**
+ * 전 회원 공개 공지 (Bcc 배치, 실패는 기록만 하고 던지지 않는다). `sentAny`는
+ * 아무에게도 가지 않은 실패(재시도 안전)와 일부 묶음만 간 실패(재시도하면
+ * 중복)를 가른다.
+ */
+export async function sendSeminarAnnouncement(
+  seminar: AnnouncedSeminar,
+  nameOf: NameOf,
+): Promise<{ ok: boolean; sentAny: boolean }> {
   const tally = { sent: 0, failed: 0 };
   const ok = await emitMailEvent(
     "seminar.published",
     {
-      title: seminar.title,
+      ...seminarVars(seminar, nameOf),
       description: seminar.description,
-      ...scheduleVars(seminar.schedule ?? null),
-      siteUrl: siteOrigin(),
-      optOutUrl: `${siteOrigin()}/settings/notifications`,
+      date: seminar.schedule
+        ? shortDate(seminar.schedule.startsAt)
+        : "일정 미정",
+      ...scheduleVars(seminar.schedule),
     },
     { tally },
   );
   return { ok, sentAny: tally.sent > 0 };
 }
 
-/** 공개된 세미나의 일정이 바뀌면 같은 수신자에게 변경을 알린다. */
-export async function sendSeminarScheduleChange(seminar: {
-  title: string;
-  schedule: AnnouncedSchedule;
-}): Promise<boolean> {
+/** 공개된 세미나의 일정이 바뀌면 같은 수신자에게 이전→변경을 알린다. */
+export async function sendSeminarScheduleChange(
+  seminar: AnnouncedSeminar & { schedule: AnnouncedSchedule },
+  previous: AnnouncedSchedule | null,
+  nameOf: NameOf,
+): Promise<boolean> {
+  const before = scheduleVars(previous);
   return emitMailEvent("seminar.schedule-changed", {
-    title: seminar.title,
+    ...seminarVars(seminar, nameOf),
     ...scheduleVars(seminar.schedule),
-    siteUrl: siteOrigin(),
-    optOutUrl: `${siteOrigin()}/settings/notifications`,
+    previousSchedule: before.schedule,
+    previousLocation: before.location,
   });
 }
 
@@ -119,13 +185,13 @@ export async function sendSeminarScheduleChange(seminar: {
  * 취소 공지 — **사실만** 싣는다. 사유를 담을 변수를 만들지 않는 것이 결정이다:
  * 자리를 만들면 그 자리가 채워지고, 발표자의 사정이 전 회원에게 나간다.
  */
-export async function sendSeminarCancellation(seminar: {
-  title: string;
-}): Promise<boolean> {
+export async function sendSeminarCancellation(
+  seminar: AnnouncedSeminar,
+  nameOf: NameOf,
+): Promise<boolean> {
   return emitMailEvent("seminar.cancelled", {
-    title: seminar.title,
-    siteUrl: siteOrigin(),
-    optOutUrl: `${siteOrigin()}/settings/notifications`,
+    ...seminarVars(seminar, nameOf),
+    ...scheduleVars(seminar.schedule),
   });
 }
 

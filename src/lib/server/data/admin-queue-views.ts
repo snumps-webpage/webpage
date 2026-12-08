@@ -9,7 +9,12 @@ import type { AdminSeminarRequestItem } from "$lib/domain/admin-seminars";
 import type { AdminStudyRequestItem } from "$lib/domain/studies";
 import { externalHref } from "$lib/domain/links";
 import { assetUrl } from "$lib/server/public/archive";
-import { getDirectoryIndex } from "./directory";
+import { getDirectorySummaries, type MemberSummary } from "./directory";
+import {
+  speakerContacts,
+  speakerDisplay,
+  speakerLine,
+} from "$lib/domain/speakers";
 import { formerIds, type PickerMember } from "$lib/domain/recorded-people";
 
 /**
@@ -18,7 +23,9 @@ import { formerIds, type PickerMember } from "$lib/domain/recorded-people";
  * queue so the three consumers can never drift apart.
  */
 
-export function memberSummaryById(members: Member[]) {
+export function memberSummaryById(
+  members: Member[],
+): Map<string, MemberSummary> {
   return new Map(
     members.map((m) => [
       m.id,
@@ -27,22 +34,14 @@ export function memberSummaryById(members: Member[]) {
   );
 }
 
-export type MemberSummaryMap = ReturnType<typeof memberSummaryById>;
+export type MemberSummaryMap = ReadonlyMap<string, MemberSummary>;
 
 /**
- * S9: 표시용 이름·학과 맵 — 이주된 요청(seminar-requests 등)의 requester/
- * presenter id는 legacy id라서, 운영 members가 아닌 통합 디렉터리 인덱스로
- * 해석한다. 키는 조회에 쓰인 id 그대로 유지한다(요청 행과의 1:1 대응).
+ * S9: 표시용 이름·학과 맵 — 이주된 요청의 requester/presenter id는 legacy
+ * id일 수 있어 통합 디렉터리로 해석한다(data/directory.ts, 표가 바뀌기
+ * 전까지 같은 Map을 재사용).
  */
-export async function directorySummaryIndex(): Promise<MemberSummaryMap> {
-  const index = await getDirectoryIndex();
-  return new Map(
-    [...index].map(([id, m]) => [
-      id,
-      { id, name: m.name, department: m.department },
-    ]),
-  );
-}
+export const directorySummaryIndex = getDirectorySummaries;
 
 const UNKNOWN_MEMBER = { id: "", name: "알 수 없음", department: "" };
 
@@ -109,9 +108,8 @@ export function adminSeminarRequestItem(
     preferredTiming: r.preferredTiming,
     attachmentUrl: externalHref(r.attachment),
     posterUrl: r.posterKey ? assetUrl(r.posterKey) : null,
-    presenters: r.presenterIds.map(
-      (id) => members.get(id) ?? { ...UNKNOWN_MEMBER, id },
-    ),
+    speakerLine: speakerLine(speakerDisplay(r, (id) => members.get(id)?.name)),
+    contacts: speakerContacts(r, (id) => members.get(id)?.name),
     requester: members.get(r.requesterId) ?? {
       ...UNKNOWN_MEMBER,
       id: r.requesterId,

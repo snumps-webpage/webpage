@@ -2,9 +2,9 @@ import type { Application, SeminarRequest, StudyRequest } from "./schemas";
 
 /**
  * Client-facing projections (IMPLEMENTATION-SPEC 부록 3: never return raw
- * rows). One picker per record type — every route boundary uses these, so the
- * legacy field names (speakerIds/submittedAt/notionPageId) live in exactly
- * one place and internal fields can never leak by spread (review M8).
+ * rows). One picker per record type — every route boundary uses these, so
+ * renamed fields (submittedAt) live in exactly one place and internal fields
+ * can never leak by spread (review M8).
  */
 
 export function seminarRequestView(r: SeminarRequest) {
@@ -18,7 +18,7 @@ export function seminarRequestView(r: SeminarRequest) {
     preferredTiming: r.preferredTiming,
     kind: r.kind,
     status: r.status,
-    speakerIds: r.presenterIds, // legacy UI name
+    presenterIds: r.presenterIds,
     submittedAt: r.createdAt,
   };
 }

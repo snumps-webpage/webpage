@@ -179,13 +179,16 @@ export const memberIdOf = async (/** @type {string} */ addr) =>
 
 /**
  * 세미나 신청 폼이 보내는 그대로 — 폼은 신청자를 발표자로 미리 골라 둔다.
- * 스키마가 kind·duration·발표자 1명 이상을 요구한다.
+ * 스키마가 kind·duration·발표자(회원·외부 합계) 1명 이상을 요구한다.
+ * 발표자 칸 이름은 2026-12-01에 `speakerIds` → `presenterIds`로 바뀌었다.
+ * 대조 서버(--ref)가 옛 코드여도 같은 시나리오가 돌도록 둘 다 보낸다.
  */
 export async function applySeminar(
   /** @type {string} */ title,
   /** @type {string} */ cookie,
   /** @type {string} */ requesterEmail,
 ) {
+  const presenter = (await memberIdOf(requesterEmail)) ?? "";
   return action(
     "/seminar/apply",
     null,
@@ -194,7 +197,8 @@ export async function applySeminar(
       title,
       description: "설명",
       duration: "60분",
-      speakerIds: (await memberIdOf(requesterEmail)) ?? "",
+      presenterIds: presenter,
+      speakerIds: presenter,
     },
     cookie,
   );

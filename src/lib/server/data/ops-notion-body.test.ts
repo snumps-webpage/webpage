@@ -149,7 +149,8 @@ describe("currentSql / patchSql", () => {
       semester: "25-1",
       note: "",
       presenterIds: [],
-      externalPresenters: "",
+      externalSpeakers: [],
+      presenterEmails: {},
     });
     const [row] = await __sql<Record<string, unknown>>(currentSql());
     expect(row).toEqual({

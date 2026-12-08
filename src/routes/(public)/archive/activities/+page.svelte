@@ -13,7 +13,7 @@
   let selectedType = $state<"all" | ActivityType>("all");
   const activities = $derived.by(() => {
     const normalized = query.trim().toLocaleLowerCase("ko-KR");
-    return [...data.archive.activities]
+    return [...data.activities]
       .sort((a, b) => b.date.localeCompare(a.date))
       .filter(
         (activity) => selectedType === "all" || activity.type === selectedType,
@@ -77,7 +77,7 @@
             >{/each}</select
         ></label
       >
-      <span>{activities.length} / {data.archive.activities.length}</span>
+      <span>{activities.length} / {data.activities.length}</span>
     </section>
 
     <div class="paper-table-container">

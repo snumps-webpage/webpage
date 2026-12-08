@@ -120,9 +120,14 @@ export const MAIL_EVENTS = lookupTable({
     description: "세미나가 일정과 함께 공개된 순간",
     variables: [
       "title",
-      "description",
+      "date",
+      "speakers",
       "schedule",
       "location",
+      "details",
+      "description",
+      "speakerBios",
+      "seminarUrl",
       "siteUrl",
       "optOutUrl",
     ],
@@ -134,7 +139,17 @@ export const MAIL_EVENTS = lookupTable({
   "seminar.schedule-changed": {
     name: "세미나 일정 변경",
     description: "공개된 세미나의 일시·장소가 바뀐 순간",
-    variables: ["title", "schedule", "location", "siteUrl", "optOutUrl"],
+    variables: [
+      "title",
+      "speakers",
+      "previousSchedule",
+      "schedule",
+      "previousLocation",
+      "location",
+      "seminarUrl",
+      "siteUrl",
+      "optOutUrl",
+    ],
     allowedRecipients: ["members-opted-in", "admins", "executives"],
     defaultRules: [
       {
@@ -146,7 +161,14 @@ export const MAIL_EVENTS = lookupTable({
   "seminar.cancelled": {
     name: "세미나 취소",
     description: "공지된 세미나가 취소된 순간 (사유는 싣지 않는다)",
-    variables: ["title", "siteUrl", "optOutUrl"],
+    variables: [
+      "title",
+      "speakers",
+      "schedule",
+      "location",
+      "siteUrl",
+      "optOutUrl",
+    ],
     allowedRecipients: ["members-opted-in", "admins", "executives"],
     defaultRules: [
       { templateKey: "seminar-cancelled", recipient: "members-opted-in" },

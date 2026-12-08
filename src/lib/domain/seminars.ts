@@ -1,5 +1,11 @@
 import { z } from "zod/v4";
 import { formText, fieldIssues } from "$lib/domain/form-data";
+import {
+  speakerFields,
+  speakerSetFromFormData,
+  withSpeakerRules,
+  type ExternalSpeaker,
+} from "$lib/domain/speakers";
 
 export const SEMINAR_KINDS = ["regular", "irregular"] as const;
 
@@ -86,21 +92,21 @@ export type SeminarRequestField =
   | "duration"
   | "attachmentUrl"
   | "presenterIds"
+  | "presenterEmails"
+  | "externalSpeakers"
   | "_form";
 
 export type SeminarFormIssues = Partial<Record<SeminarRequestField, string>>;
 
 const httpsUrl = z.url({ protocol: /^https$/ });
 
-/** Most presenters one request may name — a bound on the submitted list. */
-export const SEMINAR_MAX_PRESENTERS = 20;
-
 /**
  * Seminar request rules — the single source; the apply and edit actions
- * validate with this. The stored request keeps `kind` too (null on rows
- * written before the form asked it).
+ * validate with this. Speaker rules (members, external speakers, emails)
+ * come from domain/speakers.ts.
  */
-export const seminarRequestInputSchema = z.object({
+const seminarRequestFields = z.object({
+  ...speakerFields,
   kind: z.enum(SEMINAR_KINDS, {
     message: "정기 또는 비정기 세미나를 선택해 주세요.",
   }),
@@ -140,16 +146,11 @@ export const seminarRequestInputSchema = z.object({
       (v) => v === "" || httpsUrl.safeParse(v).success,
       "올바른 HTTPS 주소를 입력해 주세요.",
     ),
-  presenterIds: z
-    .array(z.string().trim().min(1).max(64))
-    .min(1, "발표자를 한 명 이상 선택해 주세요.")
-    .max(
-      SEMINAR_MAX_PRESENTERS,
-      `발표자는 ${SEMINAR_MAX_PRESENTERS}명까지 선택할 수 있습니다.`,
-    ),
 });
 
-export type SeminarRequestInput = z.infer<typeof seminarRequestInputSchema>;
+export const seminarRequestInputSchema = withSpeakerRules(seminarRequestFields);
+
+export type SeminarRequestInput = z.output<typeof seminarRequestInputSchema>;
 
 export interface SeminarRequestFormValues {
   kind: SeminarKind | "";
@@ -160,6 +161,10 @@ export interface SeminarRequestFormValues {
   preferredTiming: string;
   attachmentUrl: string;
   presenterIds: string[];
+  presenterEmails: Record<string, string>;
+  externalSpeakers: ExternalSpeaker[];
+  /** 거절된 제출을 다시 그릴 때만 쓰는 표시 이름 (저장하지 않는다) */
+  presenterNames: Record<string, string>;
 }
 
 export interface SeminarRequestFormFailure {
@@ -168,25 +173,14 @@ export interface SeminarRequestFormFailure {
   values: SeminarRequestFormValues;
 }
 
-/** The form posts the picked presenters as one comma-separated field. */
-function parsePresenterIds(value: string): string[] {
-  return [
-    ...new Set(
-      value
-        .split(",")
-        .map((id) => id.trim())
-        .filter(Boolean),
-    ),
-  ];
-}
-
 /**
- * Reads SeminarRequestForm's fields. The wire names are the form's own:
- * `attachment` (→ attachmentUrl) and `speakerIds` (→ presenterIds).
+ * Reads SeminarRequestForm's fields. `attachment` is posted for
+ * attachmentUrl; the speaker fields follow speakerSetFromFormData.
  */
 export function seminarRequestValuesFromFormData(
   formData: FormData,
 ): SeminarRequestFormValues {
+  const speakers = speakerSetFromFormData(formData);
   return {
     kind: formText(formData, "kind") as SeminarRequestFormValues["kind"],
     title: formText(formData, "title"),
@@ -195,13 +189,17 @@ export function seminarRequestValuesFromFormData(
     duration: formText(formData, "duration"),
     preferredTiming: formText(formData, "preferredTiming"),
     attachmentUrl: formText(formData, "attachment"),
-    presenterIds: parsePresenterIds(formText(formData, "speakerIds")),
+    ...speakers,
+    presenterNames: Object.fromEntries(
+      speakers.presenterIds.map((id) => [
+        id,
+        formText(formData, `presenterName:${id}`),
+      ]),
+    ),
   };
 }
 
-export function seminarFormIssues(
-  error: z.ZodError<SeminarRequestInput>,
-): SeminarFormIssues {
+export function seminarFormIssues(error: z.ZodError): SeminarFormIssues {
   return fieldIssues(error, [
     "kind",
     "title",
@@ -210,6 +208,8 @@ export function seminarFormIssues(
     "duration",
     "attachmentUrl",
     "presenterIds",
+    "presenterEmails",
+    "externalSpeakers",
   ] as const);
 }
 

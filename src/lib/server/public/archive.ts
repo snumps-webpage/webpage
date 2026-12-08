@@ -9,6 +9,7 @@ import { formatPhoneForDisplay } from "$lib/utils";
 import { PUBLIC_EXECUTIVE_TITLES } from "$lib/domain/executive-profile";
 import { publicExecutiveResolver } from "$lib/server/services/executive-profiles";
 import { memberActivityIndex } from "$lib/server/public/member-activity";
+import { speakerDisplay } from "$lib/domain/speakers";
 
 /**
  * Public-zone reads (API-SPEC §3 / BE-60·61). EVERYTHING here is guest-facing:
@@ -49,17 +50,6 @@ export function assetUrl(s3Key: string): string {
     return "";
   }
   return `${cdn.replace(/\/$/, "")}/${s3Key}`;
-}
-
-/**
- * id → name, legacy ids included. Migrated records name people by their
- * legacy id; the de-duplicated roster drops that row once its person re-joins,
- * so it cannot resolve them — the index maps the legacy id to the new row
- * (audit LB16-4).
- */
-async function memberNameMap(): Promise<Map<string, string>> {
-  const index = await getDirectoryIndex();
-  return new Map([...index].map(([id, m]) => [id, m.name]));
 }
 
 /**
@@ -212,33 +202,49 @@ async function executiveHolders() {
 
 /**
  * PUB-09 detail: one published seminar, files resolved to asset URLs.
- *
- * The archive lists (PUB-09~13) have no accessor here — the archive layout
- * (`routes/(public)/archive/+layout.server.ts`) builds them in one snapshot,
- * and its tests are the guest-payload contract (audit LB16-5).
+ * The lists live in server/public/archive-lists.ts.
  */
 export async function getPublicSeminar(id: string) {
-  const [seminars, names] = await Promise.all([
+  const [seminars, directory] = await Promise.all([
     getTable("seminars"),
-    memberNameMap(),
+    getDirectoryIndex(),
   ]);
   const s = seminars.find((row) => row.id === id);
   // 목록과 같은 규칙 — 공개되지 않은 세미나는 id를 알아도 없는 것이다.
   if (!s || s.publicationStatus !== "published") return null;
+  // 신청은 소개글·소요 시간의 대체값, 활동은 일정의 대체값만 준다 — 연결된
+  // 행이 있을 때만 그 표를 읽는다.
+  const [request, activity] = await Promise.all([
+    s.sourceRequestId
+      ? getTable("seminar-requests").then((rows) =>
+          rows.find((r) => r.id === s.sourceRequestId),
+        )
+      : undefined,
+    s.activityId && !s.schedule
+      ? getTable("activities").then((rows) =>
+          rows.find((a) => a.id === s.activityId),
+        )
+      : undefined,
+  ]);
   return {
     id: s.id,
     title: s.title,
     semester: s.semester,
-    note: s.note,
-    // 소개글은 세미나 자신의 것이다. 신청에서 오는 설명은 신청 흐름으로 만든
-    // 세미나에만 있고, 이주분에는 없다(원본에서는 페이지 본문에 있었다).
-    description: s.description,
-    // the seminar's own record (#7, #12); approval copies the request's
-    // prerequisites, and minutes exist only where an admin recorded them
+    // 세미나 자신의 소개글이 먼저 — 신청 설명은 신청 흐름으로 만든 세미나에만
+    // 있고, 비고는 설명이 아니라 덧붙이는 말이다.
+    description: s.description || request?.description || s.note,
+    // 선수지식·소요 시간은 세미나 자신의 기록이다 (#7, #12). 신청서는 분이
+    // 적히지 않았을 때의 자유 서술 소요 시간만 보탠다.
     prerequisites: s.prerequisites,
-    durationMinutes: s.durationMinutes,
-    presenters: s.presenterIds.map((pid) => names.get(pid) ?? "Unknown"),
-    externalPresenters: s.externalPresenters,
+    duration:
+      s.durationMinutes !== null
+        ? `${s.durationMinutes}분`
+        : (request?.duration ?? ""),
+    scheduledAt: s.schedule?.startsAt ?? activity?.date.start ?? null,
+    // 시각을 모르면(이주분, 활동 날짜로 떨어진 경우) 화면은 날짜만 보여 준다.
+    startTimeKnown: s.schedule ? s.schedule.startTime !== null : false,
+    // 이름·소속·약력만 — 연락 이메일은 공개하지 않는다(D-000283)
+    speakers: speakerDisplay(s, (pid) => directory.get(pid)?.name),
     materials: s.materials.map(assetUrl),
     photos: s.photos.map(assetUrl),
     posterUrl: s.posterKey ? assetUrl(s.posterKey) : null,

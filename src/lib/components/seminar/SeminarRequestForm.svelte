@@ -2,16 +2,18 @@
   import { enhance } from "$app/forms";
   import { tick, untrack } from "svelte";
   import SeminarPosterSection from "$lib/components/poster/SeminarPosterSection.svelte";
-  import SpeakerSelector from "$lib/components/poster/SpeakerSelector.svelte";
+  import SpeakerFields, {
+    type PresenterChip,
+  } from "$lib/components/seminar/SpeakerFields.svelte";
   import Skeleton from "$lib/components/Skeleton.svelte";
   import SuccessScreen from "$lib/components/SuccessScreen.svelte";
   import type {
-    MemberPickerItem,
     SeminarFormIssues,
     SeminarKind,
     SeminarRequestField,
     SeminarRequestFormValues,
   } from "$lib/domain/seminars";
+  import { speakerShortLine, type ExternalSpeaker } from "$lib/domain/speakers";
 
   interface ActionState {
     success?: boolean;
@@ -23,10 +25,9 @@
 
   interface Props {
     mode: "create" | "edit";
-    members: MemberPickerItem[];
-    memberDirectoryUnavailable?: boolean;
     initialValues?: Partial<SeminarRequestFormValues>;
-    initialPresenters?: MemberPickerItem[];
+    initialPresenters?: PresenterChip[];
+    initialExternals?: ExternalSpeaker[];
     /** 현재 학기 활동월 선택지 (서버 계산 — 방학 제외) */
     timingOptions?: string[];
     form?: ActionState | null;
@@ -34,27 +35,34 @@
 
   let {
     mode,
-    members,
-    memberDirectoryUnavailable = false,
     initialValues = {},
     initialPresenters = [],
+    initialExternals = [],
     timingOptions = [],
     form = null,
   }: Props = $props();
 
-  const { startingValues, startingPresenters } = untrack(() => {
-    const submittedValues = form?.values ?? {};
-    const values = { ...initialValues, ...submittedValues };
-    const submittedPresenterIds = new Set(values.presenterIds ?? []);
-
-    return {
-      startingValues: values,
-      startingPresenters:
-        submittedPresenterIds.size > 0
-          ? members.filter((member) => submittedPresenterIds.has(member.id))
+  // 첫 렌더의 값만 쓴다. 거절된 제출(JS 없이 다시 그린 페이지)이면 제출한
+  // 값이 저장값보다 앞선다. JS가 있으면 enhance가 이 컴포넌트를 유지하므로
+  // 화면 상태가 그대로 남는다.
+  const { startingValues, startingPresenters, startingExternals } = untrack(
+    () => {
+      const submitted = form?.values;
+      const values = { ...initialValues, ...(submitted ?? {}) };
+      return {
+        startingValues: values,
+        startingPresenters: submitted?.presenterIds
+          ? submitted.presenterIds.map((id) => ({
+              id,
+              name: submitted.presenterNames?.[id] ?? id,
+              detail: "",
+              email: submitted.presenterEmails?.[id] ?? "",
+            }))
           : initialPresenters,
-    };
-  });
+        startingExternals: submitted?.externalSpeakers ?? initialExternals,
+      };
+    },
+  );
 
   let kind = $state<SeminarKind | "">(startingValues.kind ?? "");
   let title = $state(startingValues.title ?? "");
@@ -63,8 +71,11 @@
   let duration = $state(startingValues.duration ?? "");
   let preferredTiming = $state(startingValues.preferredTiming ?? "");
   let attachmentUrl = $state(startingValues.attachmentUrl ?? "");
-  let selectedPresenters = $state<MemberPickerItem[]>(startingPresenters);
-  let showSearch = $state(false);
+  // 포스터 미리보기용 연사 이름 — 입력 상태는 SpeakerFields가 갖는다.
+  let posterSpeakers = $state({
+    members: startingPresenters.map((p) => p.name),
+    externals: startingExternals,
+  });
   let processing = $state(false);
   let posterUploading = $state(false);
   let formElement = $state<HTMLFormElement>();
@@ -78,9 +89,11 @@
     ) as SeminarFormIssues,
   );
 
-  $effect(() => {
-    if (selectedPresenters.length > 0) clearIssue("presenterIds");
-  });
+  function clearSpeakerIssues() {
+    clearIssue("presenterIds");
+    clearIssue("presenterEmails");
+    clearIssue("externalSpeakers");
+  }
 
   function clearIssue(field: keyof SeminarFormIssues) {
     if (!issues[field] || clearedIssueFields.includes(field)) return;
@@ -166,7 +179,7 @@
         await tick();
         formElement
           ?.querySelector<HTMLElement>(
-            '.kind-fieldset.invalid input, input[aria-invalid="true"], textarea[aria-invalid="true"], .add-speaker-btn.invalid',
+            '.kind-fieldset.invalid input, input[aria-invalid="true"], textarea[aria-invalid="true"], .speaker-fields.invalid input:not([type="hidden"])',
           )
           ?.focus();
       };
@@ -397,17 +410,21 @@
             <h2 class="paper-section-title">발표자</h2>
           </div>
         </div>
-        <SpeakerSelector
-          bind:selectedSpeakers={selectedPresenters}
-          {members}
-          {memberDirectoryUnavailable}
-          bind:showSearch
-          error={issues.presenterIds}
-        />
-        <input
-          type="hidden"
-          name="speakerIds"
-          value={selectedPresenters.map((presenter) => presenter.id).join(",")}
+        <SpeakerFields
+          presenters={startingPresenters}
+          externals={startingExternals}
+          issues={{
+            presenterIds: issues.presenterIds,
+            presenterEmails: issues.presenterEmails,
+            externalSpeakers: issues.externalSpeakers,
+          }}
+          onchange={({ presenters, externals }) => {
+            posterSpeakers = {
+              members: presenters.map((p) => p.name),
+              externals: externals.map((e) => ({ ...e })),
+            };
+            clearSpeakerIssues();
+          }}
         />
       </li>
 
@@ -423,7 +440,7 @@
           seminarTitle={title}
           seminarDescription={description}
           seminarPrerequisites={prerequisites}
-          selectedSpeakers={selectedPresenters}
+          speakerLabel={speakerShortLine(posterSpeakers)}
         />
       </li>
     </ol>

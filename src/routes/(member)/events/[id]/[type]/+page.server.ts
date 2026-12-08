@@ -2,7 +2,13 @@ import { error } from "@sveltejs/kit";
 import { ensureSession, handleUserAction } from "$lib/server/auth-guards";
 import { AppError } from "$lib/server/core/errors";
 import { getDirectoryIndex } from "$lib/server/data/directory";
-import { checkIn, effectiveStatus } from "$lib/server/services/events";
+import {
+  checkIn,
+  effectiveStatus,
+  isSeminarType,
+} from "$lib/server/services/events";
+import { getTable } from "$lib/server/data/tables";
+import { speakerDisplay, speakerLine } from "$lib/domain/speakers";
 import { getMemberVisibleEvents } from "$lib/server/services/visibility";
 import { parseGoogleName } from "$lib/utils";
 import type { PageServerLoad } from "./$types";
@@ -28,16 +34,22 @@ export const load: PageServerLoad = async ({ params, locals, url }) => {
   if (effectiveStatus(event) !== "active")
     throw error(403, "Event is not active");
 
-  // Supplementary context for the metadata sheet: presenters (seminars) and
-  // session number (auto-generated study sessions), resolved from the tables.
-  // 표시용 발표자 이름 — legacy id 발표자도 해석되도록 통합 디렉터리 사용.
-  const memberById = await getDirectoryIndex();
+  // 메타 정보: 세미나의 발표자(회원·초청 연사)와 스터디 회차 번호.
+  // 초청 연사는 세미나 행에만 있으므로 이벤트의 활동으로 세미나를 찾는다.
+  // 회원 이름은 legacy id도 풀리도록 통합 디렉터리로 해석한다.
+  const [memberById, seminars] = await Promise.all([
+    getDirectoryIndex(),
+    isSeminarType(event.type) ? getTable("seminars") : [],
+  ]);
+  const seminar = seminars.find((s) => s.activityId === event.activityId);
   const entries: { label: string; value: string }[] = [];
-  const presenterNames = event.presenterIds
-    .map((id) => memberById.get(id)?.name)
-    .filter(Boolean)
-    .join(", ");
-  if (presenterNames) entries.push({ label: "발표자", value: presenterNames });
+  const speakers = speakerLine(
+    speakerDisplay(
+      seminar ?? { presenterIds: event.presenterIds, externalSpeakers: [] },
+      (id) => memberById.get(id)?.name,
+    ),
+  );
+  if (speakers) entries.push({ label: "발표자", value: speakers });
   if (event.sessionNo !== null) {
     entries.push({ label: "회차", value: `${event.sessionNo}회차` });
   }

@@ -12,17 +12,19 @@ import { _resetDataLayerForTests, mutate } from "$lib/server/data/tables";
 import { invalidateCache } from "$lib/server/cache";
 import { newId } from "$lib/server/core/id";
 import { nowKstIso } from "$lib/server/core/time";
-import { load } from "./+layout.server";
+import { load as seminarsLoad } from "./seminars/+page.server";
+import { load as studiesLoad } from "./studies/+page.server";
+import { load as activitiesLoad } from "./activities/+page.server";
+import { load as galleryLoad } from "./gallery/+page.server";
+import { load as projectsLoad } from "./projects/+page.server";
 
 /**
  * BE-64 for the path that actually renders.
  *
- * The archive pages read `data.archive.*` from THIS layout — the child page
- * loads feed nothing, and there is no other accessor for these lists. So the
- * guest-payload contract for seminars, studies, the calendar, the gallery and
- * the project board is asserted here, on the load itself. (The per-list
- * `getPublic*` accessors that used to be audited instead were never rendered
- * and had drifted from this path; they are gone — audit LB16-5.)
+ * Each archive list page loads only its own list (server/public/archive-lists.ts).
+ * The guest-payload contract for seminars, studies, the calendar, the gallery
+ * and the project board is asserted here, on those page loads themselves —
+ * everything a load returns is serialized into the page (audit LB16-5).
  */
 
 const FORBIDDEN_KEYS = [
@@ -117,7 +119,8 @@ async function seedFixture() {
       note: "비고",
       description: "",
       presenterIds: ["m1"],
-      externalPresenters: "",
+      externalSpeakers: [],
+      presenterEmails: {},
       publicationStatus: "published",
       kind: "irregular",
       durationMinutes: 90,
@@ -146,6 +149,8 @@ async function seedFixture() {
       preferredTiming: "",
       presenterIds: ["m1"],
       attachment: "https://internal.example/draft",
+      externalSpeakers: [],
+      presenterEmails: {},
       posterKey: "",
       requesterId: "m1",
       status: "approved" as const,
@@ -205,20 +210,39 @@ const TABLES = [
 ];
 
 async function loadArchive() {
-  // The load reads nothing off the event — it is a pure snapshot builder.
-  return (await load({} as never)) as {
-    archive: {
+  // The loads read nothing off the event — they are pure list builders.
+  const event = {} as never;
+  const [seminars, studies, activities, gallery, projects] = (await Promise.all(
+    [
+      seminarsLoad(event),
+      studiesLoad(event),
+      activitiesLoad(event),
+      galleryLoad(event),
+      projectsLoad(event),
+    ],
+  )) as [
+    {
       seminars: {
         prerequisites: string;
         durationMinutes: number | null;
         description: string | null;
-        presenterNames: string[];
+        speakerLine: string;
         files: { url: string }[];
       }[];
-      activities: Record<string, unknown>[];
-      gallery: { thumbnailUrl: string; displayUrl: string }[];
-      projects: { memberId: string; memberName: string }[];
-    };
+    },
+    { studies: { title: string }[] },
+    { activities: Record<string, unknown>[] },
+    { gallery: { thumbnailUrl: string; displayUrl: string }[] },
+    { projects: { memberId: string; memberName: string }[] },
+  ];
+  return {
+    archive: {
+      seminars: seminars.seminars,
+      studies: studies.studies,
+      activities: activities.activities,
+      gallery: gallery.gallery,
+      projects: projects.projects,
+    },
   };
 }
 
@@ -229,7 +253,7 @@ beforeEach(async () => {
   await seedFixture();
 });
 
-describe("archive layout snapshot (BE-64, the rendered path)", () => {
+describe("archive list pages (BE-64, the rendered path)", () => {
   it("carries no PII or operational key", async () => {
     const data = await loadArchive();
     expect(forbiddenKeysIn(data.archive)).toEqual([]);
@@ -368,6 +392,31 @@ describe("presenters who re-joined", () => {
     );
 
     const { archive } = await loadArchive();
-    expect(archive.seminars[0].presenterNames).toEqual(["김수학"]);
+    expect(archive.seminars[0].speakerLine).toBe("김수학");
+  });
+});
+
+describe("invited speakers in the list", () => {
+  it("are named with their affiliation and never with a contact", async () => {
+    await mutate("seminars", (rows) =>
+      rows.map((s) => ({
+        ...s,
+        externalSpeakers: [
+          {
+            speakerId: null,
+            name: "홍길동",
+            affiliation: "KAIST",
+            bio: "약력",
+            email: "hong@kaist.ac.kr",
+          },
+        ],
+      })),
+    );
+
+    const { archive } = await loadArchive();
+    expect(archive.seminars[0].speakerLine).toBe(
+      "김수학, 홍길동 (KAIST, 초청)",
+    );
+    expect(JSON.stringify(archive)).not.toContain("hong@kaist.ac.kr");
   });
 });

@@ -222,7 +222,12 @@ export async function setAttendees(
 export async function createSeminar(
   input: Pick<
     Seminar,
-    "title" | "semester" | "note" | "presenterIds" | "externalPresenters"
+    | "title"
+    | "semester"
+    | "note"
+    | "presenterIds"
+    | "externalSpeakers"
+    | "presenterEmails"
   > &
     Partial<
       Pick<
@@ -249,8 +254,8 @@ export async function createSeminar(
     description,
     materials: [],
     photos: [],
-    // 이 경로에는 아직 일정 입력 칸이 없다(입력은 title·semester·note·발표자뿐).
-    // 일정 확정 흐름이 필요하면 승인 경로를 쓴다.
+    // 이 경로에는 일정 입력 칸이 없다. 일정은 관리자 세미나 화면의 공개 흐름에서
+    // 따로 정한다.
     publicationStatus: "published",
     // 아카이브 기록이지 알릴 행사가 아니다 — 나중에 앞날의 일정을 줘도 전 회원
     // 공지·일정 변경·취소 안내가 나가지 않는다 (#21, flow_publish_seminar).
@@ -282,7 +287,8 @@ export async function updateSeminar(
       | "note"
       | "description"
       | "presenterIds"
-      | "externalPresenters"
+      | "externalSpeakers"
+      | "presenterEmails"
       | "activityId"
       | "kind"
       | "durationMinutes"

@@ -157,25 +157,34 @@ export const MAIL_TEMPLATE_DEFAULTS: Record<string, MailTemplateDefault> =
     "seminar-announcement": {
       name: "새 세미나 전체 공지",
       description: "세미나 공개 시 수신 동의한 전 회원에게 (Bcc 배치)",
+      // speakers: 한 사람에 한 줄. details·speakerBios는 값이 있을 때만 앞
+      // 줄바꿈과 함께 채워진다(mail/announcements.ts seminarVars).
       variables: [
         "title",
-        "description",
+        "date",
+        "speakers",
         "schedule",
         "location",
+        "details",
+        "description",
+        "speakerBios",
+        "seminarUrl",
         "siteUrl",
         "optOutUrl",
       ],
-      subject: "[SNUMPS] 새 세미나 안내: {{title}}",
+      subject: "[SNUMPS] 세미나 안내: {{title}} ({{date}})",
       body: `안녕하세요, 서울대학교 수학문제연구회입니다.
 
-새 세미나가 개설되었습니다.
+새 세미나를 안내드립니다.
 
 제목: {{title}}
+연사: {{speakers}}
 일시: {{schedule}}
-장소: {{location}}
+장소: {{location}}{{details}}
 
-{{description}}
+{{description}}{{speakerBios}}
 
+세미나 안내: {{seminarUrl}}
 참가 신청은 홈페이지 대시보드에서 할 수 있습니다: {{siteUrl}}/
 
 ---
@@ -185,17 +194,27 @@ export const MAIL_TEMPLATE_DEFAULTS: Record<string, MailTemplateDefault> =
     "seminar-schedule-changed": {
       name: "세미나 일정 변경 공지",
       description: "공개된 세미나의 일시·장소가 바뀌면 수신 동의한 전 회원에게",
-      variables: ["title", "schedule", "location", "siteUrl", "optOutUrl"],
-      subject: "[SNUMPS] 세미나 일정 변경 안내: {{title}}",
+      variables: [
+        "title",
+        "speakers",
+        "previousSchedule",
+        "schedule",
+        "previousLocation",
+        "location",
+        "seminarUrl",
+        "optOutUrl",
+      ],
+      subject: "[SNUMPS] 세미나 일정 변경: {{title}}",
       body: `안녕하세요, 서울대학교 수학문제연구회입니다.
 
 아래 세미나의 일정이 변경되었습니다.
 
 제목: {{title}}
-변경된 일시: {{schedule}}
-장소: {{location}}
+연사: {{speakers}}
+일시: {{previousSchedule}} → {{schedule}}
+장소: {{previousLocation}} → {{location}}
 
-자세한 내용은 홈페이지에서 확인하실 수 있습니다: {{siteUrl}}/
+세미나 안내: {{seminarUrl}}
 
 ---
 이 공지 메일을 더 이상 받고 싶지 않으시면 아래에서 수신을 해제할 수 있습니다.
@@ -204,13 +223,23 @@ export const MAIL_TEMPLATE_DEFAULTS: Record<string, MailTemplateDefault> =
     "seminar-cancelled": {
       name: "세미나 취소 공지",
       description: "공지된 세미나가 취소되면 수신 동의한 전 회원에게",
-      variables: ["title", "siteUrl", "optOutUrl"],
-      subject: "[SNUMPS] 세미나 취소 안내: {{title}}",
+      variables: [
+        "title",
+        "speakers",
+        "schedule",
+        "location",
+        "siteUrl",
+        "optOutUrl",
+      ],
+      subject: "[SNUMPS] 세미나 취소: {{title}}",
       body: `안녕하세요, 서울대학교 수학문제연구회입니다.
 
 아래 세미나가 취소되었습니다.
 
 제목: {{title}}
+연사: {{speakers}}
+원래 일시: {{schedule}}
+원래 장소: {{location}}
 
 다른 일정은 홈페이지에서 확인하실 수 있습니다: {{siteUrl}}/
 

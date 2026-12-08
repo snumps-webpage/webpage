@@ -302,7 +302,8 @@ describe("seminar abstracts have a separate stored contract from notes", () => {
       note: "Internal historical note",
       description: "Public abstract",
       presenterIds: [],
-      externalPresenters: "",
+      externalSpeakers: [],
+      presenterEmails: {},
     });
     expect(seminar).toMatchObject({
       description: "Public abstract",
@@ -316,7 +317,8 @@ describe("seminar abstracts have a separate stored contract from notes", () => {
       semester: "26-2",
       note: "Internal historical note",
       presenterIds: [],
-      externalPresenters: "",
+      externalSpeakers: [],
+      presenterEmails: {},
     });
     await updateSeminar(seminar.id, {
       description: "Corrected public abstract",

@@ -50,6 +50,8 @@ const request: SeminarRequest = {
   preferredTiming: "",
   presenterIds: ["owner"],
   attachment: "",
+  externalSpeakers: [],
+  presenterEmails: {},
   posterKey: "",
   closedAs: null,
   kind: "regular",
@@ -127,6 +129,8 @@ it("retains a poster when creating a proposal fails before DB commit", async () 
     preferredTiming: "",
     presenterIds: ["owner"],
     attachment: "",
+    externalSpeakers: [],
+    presenterEmails: {},
     requesterId: "owner",
     posterPendingKey: pendingKey,
   };

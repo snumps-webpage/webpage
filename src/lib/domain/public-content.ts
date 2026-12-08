@@ -16,7 +16,8 @@ export interface PublicSeminarRecord {
   description: string;
   prerequisites: string;
   durationMinutes: number | null;
-  presenterNames: string[];
+  /** domain/speakers.ts speakerLine — 회원 발표자와 초청 연사 */
+  speakerLine: string;
   scheduledAt: string | null;
   location: string | null;
   files: PublicFileReference[];
@@ -56,14 +57,6 @@ export interface PublicProjectRecord {
   department: string;
   title: string;
   url: string | null;
-}
-
-export interface PublicArchiveSnapshot {
-  seminars: PublicSeminarRecord[];
-  studies: PublicStudyRecord[];
-  activities: PublicActivityRecord[];
-  gallery: PublicGalleryRecord[];
-  projects: PublicProjectRecord[];
 }
 
 export interface PublicIndexItem {
@@ -116,7 +109,7 @@ export function seminarIndexItems(
       eyebrow: formatArchiveTerm(seminar.term),
       description: seminar.description,
       metadata: [
-        seminar.presenterNames.join(", "),
+        seminar.speakerLine,
         seminar.prerequisites,
         seminar.location ?? "장소 기록 없음",
       ],

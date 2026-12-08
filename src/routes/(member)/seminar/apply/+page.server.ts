@@ -1,7 +1,8 @@
 import { fail } from "@sveltejs/kit";
 import { ensureSession, handleUserAction } from "$lib/server/auth-guards";
-import { memberPickers } from "$lib/server/data/repos";
 import { submitSeminarRequest } from "$lib/server/services/seminar-requests";
+import { getMemberById } from "$lib/server/data/repos";
+import { assertSpeakerReferences } from "$lib/server/services/speakers";
 import { AppError } from "$lib/server/core/errors";
 import { parseGoogleName } from "$lib/utils";
 import { proposalTerm } from "$lib/domain/term";
@@ -15,28 +16,24 @@ import { sendSeminarApplicationNotification } from "$lib/server/mail";
 
 export const load: PageServerLoad = async ({ locals, url }) => {
   const session = await ensureSession(locals, url);
-
-  let memberDirectoryUnavailable = false;
-  let searchableMembers: { id: string; name: string; department: string }[] =
-    [];
-
-  try {
-    searchableMembers = await memberPickers();
-  } catch (error) {
-    memberDirectoryUnavailable = true;
-    console.error("[Seminar Apply] Failed to load member pickers.", error);
-  }
+  const member = locals.member;
+  const self = member ? await getMemberById(member.memberId) : null;
 
   return {
     user: session.user,
-    actualName: locals.member?.name || parseGoogleName(session.user.name).name,
-    members: searchableMembers,
-    // The requester starts as the presenter (removable) — the schema needs
-    // at least one, and "the requester presents" is the usual case.
-    initialPresenters: searchableMembers.filter(
-      (m) => m.id === locals.member?.memberId,
-    ),
-    memberDirectoryUnavailable,
+    actualName: member?.name || parseGoogleName(session.user.name).name,
+    // 신청자가 기본 발표자다(지울 수 있다). 연락 이메일은 로그인 주소로
+    // 채워 두고 고치게 한다 — 다른 회원의 주소는 화면에 보내지 않는다.
+    initialPresenters: member
+      ? [
+          {
+            id: member.memberId,
+            name: member.name,
+            detail: self?.department ?? "",
+            email: session.user.email ?? "",
+          },
+        ]
+      : [],
     timingOptions: seminarTimingOptions(proposalTerm(new Date())),
   };
 };
@@ -50,24 +47,21 @@ export const actions: Actions = {
       const data = await request.formData();
       const parsed = validateSeminarRequestForm(data);
       if (!parsed.success) return fail(400, parsed.failure);
-      const { title, description, prerequisites, duration } = parsed.data;
-      const { preferredTiming, presenterIds, attachmentUrl, kind } =
-        parsed.data;
+      const { attachmentUrl, ...fields } = parsed.data;
+      // 폼 검사는 형식만 본다 — 가리키는 회원·명단 연사가 실제로 있는지는 여기서.
+      await assertSpeakerReferences(
+        fields.presenterIds,
+        fields.externalSpeakers,
+      );
 
       await submitSeminarRequest({
-        title,
-        description,
-        prerequisites,
-        duration,
-        preferredTiming,
-        presenterIds,
+        ...fields,
         attachment: attachmentUrl,
-        kind,
         posterPendingKey: formText(data, "posterPendingKey"),
         requesterId: member.memberId,
       });
 
-      await sendSeminarApplicationNotification(member.name, title);
+      await sendSeminarApplicationNotification(member.name, fields.title);
     });
   },
 };

@@ -81,7 +81,8 @@ export async function createSeminarSeriesSession(
     title?: string;
     semester: string;
     presenterIds: string[];
-    externalPresenters?: string;
+    externalSpeakers: Seminar["externalSpeakers"];
+    presenterEmails: Seminar["presenterEmails"];
   },
 ): Promise<Seminar> {
   if (!Id.safeParse(seriesId).success) throw new AppError("VALIDATION_FAILED");
@@ -90,7 +91,8 @@ export async function createSeminarSeriesSession(
     title: input.title?.trim() || "회차",
     semester: input.semester,
     presenterIds: [...new Set(input.presenterIds)],
-    externalPresenters: input.externalPresenters ?? "",
+    externalSpeakers: input.externalSpeakers,
+    presenterEmails: input.presenterEmails,
     description: "",
     note: "",
     materials: [],

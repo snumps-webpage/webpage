@@ -1,8 +1,9 @@
 import { AppError } from "$lib/server/core/errors";
 import { newId, randomToken } from "$lib/server/core/id";
 import { isKstInstant, nowKstIso } from "$lib/server/core/time";
-import { mutate } from "$lib/server/data/tables";
+import { getTableFresh, mutate } from "$lib/server/data/tables";
 import { callFlow, type FlowResult } from "$lib/server/data/flows";
+import { getDirectoryIndex } from "$lib/server/data/directory";
 import {
   SeminarSchema,
   SeminarScheduleSchema,
@@ -13,6 +14,7 @@ import {
   sendSeminarAnnouncement,
   sendSeminarScheduleChange,
   sendSeminarCancellation,
+  type AnnouncedSeminar,
 } from "$lib/server/mail/announcements";
 
 /**
@@ -32,13 +34,20 @@ export interface CancelActor {
  *   승인 → unscheduled → [일정 확정] → scheduled → [공개] → published
  *
  * 신청 자체의 수명주기(제출·수정·철회·승인·반려)는 seminar-requests.ts에 있다.
- * 여기는 **승인된 뒤**의 이야기다.
- *
- * 왜 나뉘어 있나: 예전에는 승인 한 번이 activity·event·전 회원 공지를 전부
- * 만들었고, 세미나의 시작 시각이 **승인을 누른 순간**이었다. 그래서 승인된
- * 세미나는 신청이 즉시 닫히고(`start <= now`) 그날 자정에 만료됐다. 실제
- * 일정은 관리자와 발표자가 운영 채널에서 조율한 뒤에야 정해진다.
+ * 여기는 **승인된 뒤**의 이야기다. activity·event·전 회원 공지는 공개 때
+ * 만든다 — 실제 일정은 승인 뒤 운영진과 발표자가 조율해 정한다.
  */
+
+/** 공지 메일이 읽는 모양 — 소개글이 비었으면 비고로 대신한다(공개 상세와 같다). */
+function announced(seminar: Seminar): AnnouncedSeminar {
+  return { ...seminar, description: seminar.description || seminar.note };
+}
+
+/** 공지의 연사 이름 — legacy id 발표자도 풀리도록 통합 디렉터리. */
+async function speakerNames() {
+  const directory = await getDirectoryIndex();
+  return (id: string) => directory.get(id)?.name;
+}
 
 /**
  * 이미 열린 세미나인가 — 취소 규칙이 갈리는 지점이라 판정은 한 곳에만 둔다.
@@ -141,12 +150,10 @@ export async function publishSeminar(id: string): Promise<{
  * 못 보낸" 상태가 된다. 반대쪽(중복 발송)보다 이쪽을 택했다.
  */
 async function announce(id: string, seminar: Seminar): Promise<boolean> {
-  const schedule = seminar.schedule!;
-  const { ok, sentAny } = await sendSeminarAnnouncement({
-    title: seminar.title,
-    description: seminar.note,
-    schedule,
-  });
+  const { ok, sentAny } = await sendSeminarAnnouncement(
+    announced(seminar),
+    await speakerNames(),
+  );
   if (ok) return false;
   if (sentAny) return true; // mailFailed, but the claim stays — no double send
 
@@ -196,6 +203,10 @@ export async function updateSeminarSchedule(
   // gate: a schedule the schema refuses would be committed and then make the
   // seminars table unreadable (audit LA26-2). Check it here, first.
   assertStorableSchedule(schedule);
+  // 변경 공지의 "이전 일정" — flow는 바뀐 뒤의 행만 돌려준다.
+  const previous =
+    (await getTableFresh("seminars")).find((s) => s.id === id)?.schedule ??
+    null;
   const out = await callFlow<
     FlowResult & { seminar: unknown; changed: boolean }
   >("flow_update_seminar_schedule", { id, schedule, now: nowKstIso() });
@@ -206,8 +217,8 @@ export async function updateSeminarSchedule(
   // 발송 결과를 버리면 실패가 조용해진다 — 같은 값을 다시 저장해도 `changed`가
   // false라 재시도되지 않으므로, 관리자가 모르면 그 공지는 영영 나가지 않는다.
   // 알린 적 없는 세미나(지난 일정으로 공개된 기록)가 앞으로의 날짜로 옮겨지면
-  // "변경"이 아니라 **첫 공지**가 맞다 — 공개 흐름을 다시 돌려 선점·발송한다.
-  // 예전에는 변경 메일이 나가고 공지는 영영 나가지 않았다(감사 LB30-1).
+  // "변경"이 아니라 **첫 공지**가 맞다 — 공개 흐름을 다시 돌려 선점·발송한다
+  // (감사 LB30-1).
   let mailFailed = false;
   if (
     seminar.publicationStatus === "published" &&
@@ -218,10 +229,11 @@ export async function updateSeminarSchedule(
       const published = await publishSeminar(id);
       return { seminar: published.seminar, mailFailed: published.mailFailed };
     }
-    mailFailed = !(await sendSeminarScheduleChange({
-      title: seminar.title,
-      schedule,
-    }));
+    mailFailed = !(await sendSeminarScheduleChange(
+      { ...announced(seminar), schedule },
+      previous,
+      await speakerNames(),
+    ));
   }
   return { seminar, mailFailed };
 }
@@ -264,7 +276,10 @@ export async function cancelSeminar(
   // 기록 정정이므로 역시 알리지 않는다.
   let mailFailed = false;
   if (out.flipped && out.wasAnnounced && !out.started) {
-    mailFailed = !(await sendSeminarCancellation({ title: seminar.title }));
+    mailFailed = !(await sendSeminarCancellation(
+      announced(seminar),
+      await speakerNames(),
+    ));
   }
   return { seminar, mailFailed };
 }

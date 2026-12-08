@@ -1,5 +1,9 @@
 import { z } from "zod";
 import { DateTime, Id } from "./common";
+import {
+  StoredExternalSpeakerSchema,
+  StoredPresenterEmailsSchema,
+} from "./speaker";
 
 export const RequestStatus = z.enum([
   "pending",
@@ -22,6 +26,8 @@ export const SeminarRequestSchema = z.object({
   // 선호 세미나 시점 — SEMINAR_TIMING_OPTIONS 중 하나 또는 빈 문자열(미선택)
   preferredTiming: z.string().default(""),
   presenterIds: z.array(Id),
+  externalSpeakers: z.array(StoredExternalSpeakerSchema).default([]),
+  presenterEmails: StoredPresenterEmailsSchema.default({}),
   attachment: z.string(), // external material link (upload path arrives with SYS-03)
   // 직접 업로드한 포스터의 assets 키 (없으면 빈 문자열 — 자동 생성 포스터 사용)
   posterKey: z.string().default(""),

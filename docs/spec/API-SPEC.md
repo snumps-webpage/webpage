@@ -311,6 +311,8 @@ datetime → term 변환은 이 규칙의 단일 유틸만 사용 — `$lib/doma
   "duration": "string",
   "preferredTiming": "string", // SEMINAR_TIMING_OPTIONS 중 하나 또는 "" (미선택)
   "presenterIds": ["ULID"], // 'speakerIds' 아님 — 발표자 명칭 전 테이블 통일
+  "externalSpeakers": [], // seminars와 같은 모양. 승인 때 명단 id가 붙는다
+  "presenterEmails": {},
   "attachment": "string", // 자료 외부 링크 (현행 기능 보존 — 업로드 경로는 SYS-03에서)
   "posterKey": "s3Key | \"\"", // 직접 업로드 포스터. 빈 값이면 자동 생성
   "kind": "regular | irregular | null", // 정기/비정기. 폼은 항상 묻는다. 저장 전 옛 행은 null
@@ -375,8 +377,18 @@ datetime → term 변환은 이 규칙의 단일 유틸만 사용 — `$lib/doma
   "title": "string",
   "semester": "25-2",
   "note": "string",
-  "presenterIds": ["ULID"],
-  "externalPresenters": "string",
+  "presenterIds": ["ULID"], // 회원 발표자. 외부 연사만 있으면 [] (D-000278)
+  // 외부 연사 사본. speakerId는 speakers 명단 id(승인 때 부여), 명단 밖이면 null (D-000276·285)
+  "externalSpeakers": [
+    {
+      "speakerId": "ULID | null",
+      "name": "string",
+      "affiliation": "string",
+      "bio": "string",
+      "email": "string",
+    },
+  ],
+  "presenterEmails": { "<memberId>": "email" }, // 회원 발표자의 세미나별 연락 이메일 (D-000283)
   // 결정 #7·#12(2026-09-28): 승인 시 신청의 구분·선수 지식을 복사, 기록 편집기에서 수정.
   // 이주분은 kind null. 소요 시간은 분 단위(10–600), 신청의 자유 텍스트는 옮기지 않는다.
   "kind": "regular | irregular | null",
@@ -558,12 +570,14 @@ datetime → term 변환은 이 규칙의 단일 유틸만 사용 — `$lib/doma
 ### 5-1. `GET /seminar/apply` + `POST` (default) — SEM-01
 
 - 가드: `ensureMember`
-- **GET: 발표자 피커용 회원 목록 반환** — `{ id, name, department }` 전체 (231행, 클라이언트 필터로 충분).
-  `initialPresenters`로 **신청자 본인이 처음부터 발표자로 선택된** 상태를 준다(뺄 수 있다)
+- **GET: 회원 명단을 보내지 않는다** — 발표자는 `GET /api/people/search?kind=member|speaker&q=`(참여 권한·관리자,
+  최대 8건, id·이름·학과 또는 소속만)로 찾는다(D-000282). `initialPresenters`로 **신청자 본인이 처음부터 발표자로
+  선택된** 상태를 준다(뺄 수 있다, 연락 이메일은 로그인 주소로 채움)
 - POST 입력 (폼의 필드명): `kind`(`regular`|`irregular`, 필수), `title`, `description`, `prerequisites`, `duration`(필수),
-  `preferredTiming`, `attachment`(HTTPS URL 또는 빈 값, 2,048자 이하), `speakerIds`(쉼표 구분 — 1명 이상 20명 이하),
-  `posterPendingKey`. 검증은 `validateSeminarRequestForm`(`seminarRequestInputSchema`, §1-2 실패 형식) — 발표자가
-  비어 있으면 `presenterIds` 항목으로 거부한다(예전처럼 신청자를 몰래 발표자로 넣지 않는다). 입력은 다듬어(trim) 저장
+  `preferredTiming`, `attachment`(HTTPS URL 또는 빈 값, 2,048자 이하), `presenterIds`(쉼표 구분 — 0~~20명),
+  `presenterEmail:<id>`, 같은 순번의 `externalSpeaker{Id,Name,Affiliation,Bio,Email}`(0~~10명), `posterPendingKey`.
+  검증은 `validateSeminarRequestForm`(`seminarRequestInputSchema`, §1-2 실패 형식) — 회원·외부 합계 0명이면
+  `presenterIds` 항목으로 거부한다. action은 회원 id가 운영 회원인지, 명단 id가 명단에 있는지 확인한다. 입력은 다듬어(trim) 저장
 - 처리: `mutate(seminar-requests)` 신규(pending, `kind` 저장) → 관리자 알림 메일
 
 ### 5-2. `GET /seminar/edit/[id]` + 액션 — SEM-02·03
@@ -754,7 +768,7 @@ audit LC11-3). 새 회원 행은 승인 흐름이 legacy 가입일 또는 승인
 
 `?/create`·`?/update`는 편집기가 실제로 보내는 필드를 `adminActivityRecordSchema`·`adminSeminarRecordSchema`·
 `adminStudyRecordSchema`·`adminGalleryRecordSchema`로 검증한다(§1-2 형식 — 세미나·스터디 편집기는 `scope`/`id`를
-함께 돌려 어느 폼의 오류인지 표시). 자유 텍스트 상한: 제목 160, 설명·비고 2,400, 자료·외부 발표자 500, 연도 20.
+함께 돌려 어느 폼의 오류인지 표시). 자유 텍스트 상한: 제목 160, 설명·비고 2,400, 자료 500, 연도 20. 세미나 연사는 신청과 같은 규칙(domain/speakers.ts, 외부 연사 이름 80·소속 120·약력 500)이고, 수정은 편집기가 `speakersSent`를 보낼 때만 연사를 바꾼다.
 소개·자료는 필수가 아니다(이주분에는 없는 경우가 많다). 활동 종류는 저장 가능한 `RECORD_ACTIVITY_TYPES`만.
 
 `?/delete`는 참조 무결성 검증 — 검사와 삭제가 같은 잠금 아래다(흐름 함수):

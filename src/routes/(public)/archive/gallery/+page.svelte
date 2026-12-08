@@ -45,7 +45,7 @@
   </p>
   {#if data.dataAvailable}
     <div class="gallery-grid">
-      {#each data.archive.gallery as item (item.id)}
+      {#each data.gallery as item (item.id)}
         <figure>
           {#if item.thumbnailUrl && item.displayUrl}
             <a href={item.displayUrl} target="_blank" rel="noopener noreferrer"

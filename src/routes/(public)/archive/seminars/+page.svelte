@@ -7,7 +7,7 @@
   import { ARCHIVE_NAV } from "$lib/public-navigation";
 
   let { data } = $props();
-  const items = $derived(seminarIndexItems(data.archive.seminars));
+  const items = $derived(seminarIndexItems(data.seminars));
 </script>
 
 <svelte:head>
