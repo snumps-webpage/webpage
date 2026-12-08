@@ -222,4 +222,40 @@ describe("Redis tier", () => {
 
     expect(warn).toHaveBeenCalledTimes(1);
   });
+
+  it("does not overwrite a newer generation's Redis entry from a slow stale read", async () => {
+    const slowReader = await instance();
+    const writer = await instance();
+    const freshReader = await instance();
+
+    let release!: (v: string[]) => void;
+    const slow = slowReader.withCache(
+      "table_members",
+      TTL,
+      () => new Promise<string[]>((r) => (release = r)),
+    );
+    await new Promise((r) => setTimeout(r, 0));
+    await writer.invalidateCache("table_members");
+    await freshReader.withCache("table_members", TTL, async () => ["v2"]);
+    release(["v1"]);
+    await slow;
+
+    // A fourth instance must hit Redis for ["v2"] without re-fetching.
+    const fourth = await instance();
+    let calls = 0;
+    const got = await fourth.withCache("table_members", TTL, async () => {
+      calls++;
+      return ["should-not-fetch"];
+    });
+    expect(got).toEqual(["v2"]);
+    expect(calls).toBe(0);
+  });
+
+  it("keeps localOnly keys out of Redis", async () => {
+    const a = await instance();
+    await a.withCache("table_private-info", TTL, async () => ["secret"], {
+      localOnly: true,
+    });
+    expect(fake.store.size).toBe(0);
+  });
 });

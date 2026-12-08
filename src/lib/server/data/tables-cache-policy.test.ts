@@ -1,6 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-type CacheCall = { key: string; ttlMs: number; localTtlMs?: number };
+type CacheCall = {
+  key: string;
+  ttlMs: number;
+  localTtlMs?: number;
+  localOnly?: boolean;
+};
 const calls = vi.hoisted(() => [] as CacheCall[]);
 
 vi.mock("$lib/server/cache", () => ({
@@ -8,9 +13,14 @@ vi.mock("$lib/server/cache", () => ({
     key: string,
     ttlMs: number,
     fetcher: () => Promise<unknown>,
-    options?: { localTtlMs?: number },
+    options?: { localTtlMs?: number; localOnly?: boolean },
   ) => {
-    calls.push({ key, ttlMs, localTtlMs: options?.localTtlMs });
+    calls.push({
+      key,
+      ttlMs,
+      localTtlMs: options?.localTtlMs,
+      localOnly: options?.localOnly,
+    });
     return fetcher();
   },
   invalidateCache: async () => {},
@@ -57,5 +67,18 @@ describe("per-table local cache TTL", () => {
   it("keeps the shared TTL unchanged", async () => {
     await getTable("legacy-members");
     expect(lastCall().ttlMs).toBe(300_000);
+  });
+
+  it("marks PII tables localOnly so they never serialize to shared Redis", async () => {
+    for (const name of [
+      "private-info",
+      "legacy-private-info",
+      "applications",
+    ] as const) {
+      await getTable(name);
+      expect(lastCall(), name).toMatchObject({ localOnly: true });
+    }
+    await getTable("seminars");
+    expect(lastCall().localOnly).toBeUndefined();
   });
 });

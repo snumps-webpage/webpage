@@ -19,6 +19,7 @@ import {
   hasApplication,
   resolveMember,
 } from "$lib/server/guards/resolve-member";
+import { AppError } from "$lib/server/core/errors";
 import { capabilitiesFor } from "$lib/server/core/capabilities";
 import { signedIn } from "$lib/server/auth-guards";
 
@@ -43,9 +44,18 @@ const NO_STORE = {
 } as const;
 
 const cacheShield: Handle = async ({ event, resolve }) => {
-  const response = await resolve(event);
-  for (const [k, v] of Object.entries(NO_STORE)) response.headers.set(k, v);
-  return response;
+  try {
+    const response = await resolve(event);
+    for (const [k, v] of Object.entries(NO_STORE)) response.headers.set(k, v);
+    return response;
+  } catch (e) {
+    if (e instanceof AppError && e.code === "SERVICE_UNAVAILABLE") {
+      console.error(`[503] ${event.request.method} ${event.url.pathname}`, e);
+      return guardRefusal(event, 503, "일시적인 서버 오류가 발생했습니다.");
+    }
+    console.error(`[500] ${event.request.method} ${event.url.pathname}`, e);
+    return guardRefusal(event, 500, "Internal Error");
+  }
 };
 
 /** A `use:enhance` form submission — it expects a Kit ActionResult as JSON. */
@@ -142,6 +152,18 @@ const devPreviewHandle: Handle = async ({ event, resolve }) => {
   return resolve(event);
 };
 
+const memoizeAuthHandle: Handle = async ({ event, resolve }) => {
+  const rawAuth = event.locals.auth;
+  if (typeof rawAuth === "function") {
+    let cached: ReturnType<typeof rawAuth> | undefined;
+    event.locals.auth = () => {
+      cached ??= rawAuth();
+      return cached;
+    };
+  }
+  return resolve(event);
+};
+
 /**
  * Zone guard (IMPLEMENTATION-SPEC BE-20): the route group IS the access zone.
  * Pure decisions live in guards/zone.ts; this handle only gathers context.
@@ -152,20 +174,18 @@ export const zoneGuard: Handle = async ({ event, resolve }) => {
   // Unmatched URL — let SvelteKit render its 404, never a 500.
   if (routeId === null) return resolve(event);
 
-  // 프리렌더 크롤 중에는 가드를 끈다: 빌드엔 세션이 없으므로 여기서 던진
-  // 게스트용 303이 정적 라우트로 구워져, 배포 후 로그인 사용자까지 무조건
-  // 튕겨낸다 (실사고: /signup → /login 정적 리디렉션). 세션 의존 존은
-  // prerender=false라 크롤러가 렌더 자체를 건너뛴다 — 가드 부재가 아니다.
   if (building) return resolve(event);
 
   const zone = zoneOf(routeId);
 
-  // Public fast path: no session work for ANONYMOUS visitors (prerender/ISR
-  // safety). A session cookie means a logged-in user is browsing the public
-  // zone — resolve them anyway, or the global nav treats them as a guest.
+  // Public fast path: no session work for ANONYMOUS visitors. A session cookie
+  // (including Auth.js chunked `.0` cookies) means a logged-in user is
+  // browsing the public zone — resolve them so the global nav stays accurate.
   const hasSessionCookie =
     event.cookies.get("__Secure-authjs.session-token") !== undefined ||
-    event.cookies.get("authjs.session-token") !== undefined;
+    event.cookies.get("authjs.session-token") !== undefined ||
+    event.cookies.get("__Secure-authjs.session-token.0") !== undefined ||
+    event.cookies.get("authjs.session-token.0") !== undefined;
   if (
     zone === "api" ||
     (zone === "(public)" &&
@@ -175,61 +195,79 @@ export const zoneGuard: Handle = async ({ event, resolve }) => {
     return resolve(event);
   }
 
-  const session =
-    event.locals.member === undefined ? await event.locals.auth() : null;
+  let session;
+  try {
+    session =
+      event.locals.member === undefined ? await event.locals.auth() : null;
+  } catch (e) {
+    console.error(`[500] auth lookup failed on ${event.url.pathname}:`, e);
+    return guardRefusal(event, 500, "Internal Error");
+  }
   const email = signedIn(session)?.user.email ?? null;
 
-  if (event.locals.member === undefined) {
-    event.locals.member = email ? await resolveMember(email) : null;
-  }
+  try {
+    if (event.locals.member === undefined) {
+      event.locals.member = email ? await resolveMember(email) : null;
+    }
 
-  const member = event.locals.member;
-  const hasSession = member !== null || !!email;
-  // S9: 미등록 회원(재가입 대기)도 신청 여부가 판정에 필요하다 — 비회원과 동일 조건.
-  // 루트(하이브리드 랜딩)는 공개 존이지만 AUTH-03 리디렉션 분기에 신청 여부가 필요하다.
-  const needsApplicationLookup =
-    email !== null &&
-    (zone !== "(public)" || needsMemberResolution(routeId)) &&
-    (!member || !member.registered);
-  const application = needsApplicationLookup
-    ? await hasApplication(email)
-    : false;
+    const member = event.locals.member;
+    const hasSession = member !== null || !!email;
+    // S9: 미등록 회원(재가입 대기)도 신청 여부가 판정에 필요하다 — 비회원과 동일 조건.
+    // 루트(하이브리드 랜딩)는 공개 존이지만 AUTH-03 리디렉션 분기에 신청 여부가 필요하다.
+    const needsApplicationLookup =
+      email !== null &&
+      (zone !== "(public)" || needsMemberResolution(routeId)) &&
+      (!member || !member.registered);
+    const application = needsApplicationLookup
+      ? await hasApplication(email)
+      : false;
 
-  const decision = decide(routeId, {
-    hasSession,
-    member,
-    hasApplication: application,
-    pathname: event.url.pathname,
-    method: event.request.method,
-  });
+    const decision = decide(routeId, {
+      hasSession,
+      member,
+      hasApplication: application,
+      pathname: event.url.pathname,
+      method: event.request.method,
+    });
 
-  switch (decision.type) {
-    case "allow":
-      return resolve(event); // 캐시 금지는 최외곽 cacheShield가 전 응답에 부착
-    case "forbidden":
-      // S9: 회원 존 쓰기 게이트 — 판정은 decide가 한다(LB06-1/LB06-5).
-      return guardRefusal(
-        event,
-        403,
-        "이번 학기 등록 회원만 할 수 있는 작업입니다.",
+    switch (decision.type) {
+      case "allow":
+        return resolve(event); // 캐시 금지는 최외곽 cacheShield가 전 응답에 부착
+      case "forbidden":
+        // S9: 회원 존 쓰기 게이트 — 판정은 decide가 한다(LB06-1/LB06-5).
+        return guardRefusal(
+          event,
+          403,
+          "이번 학기 등록 회원만 할 수 있는 작업입니다.",
+        );
+      case "redirect":
+        // throw 하면 실드 핸들을 우회한다 — 캐시 금지 헤더를 직접 부착해 반환.
+        return guardRedirect(event, decision.location);
+      case "notFound":
+        return guardRefusal(event, 404, "Not Found");
+      case "misconfigured":
+        // A page outside every zone means the guard cannot protect it — fail
+        // closed. The route id goes to the log, not to the browser (W-35).
+        console.error(`[guard] route without zone: ${routeId}`);
+        return guardRefusal(event, 500, "Internal Error");
+    }
+  } catch (e) {
+    if (e instanceof AppError && e.code === "SERVICE_UNAVAILABLE") {
+      console.error(
+        `[503] guard data lookup failed on ${event.url.pathname}:`,
+        e,
       );
-    case "redirect":
-      // throw 하면 실드 핸들을 우회한다 — 캐시 금지 헤더를 직접 부착해 반환.
-      return guardRedirect(event, decision.location);
-    case "notFound":
-      return guardRefusal(event, 404, "Not Found");
-    case "misconfigured":
-      // A page outside every zone means the guard cannot protect it — fail
-      // closed. The route id goes to the log, not to the browser (W-35).
-      console.error(`[guard] route without zone: ${routeId}`);
-      return guardRefusal(event, 500, "Internal Error");
+      return guardRefusal(event, 503, "일시적인 서버 오류가 발생했습니다.");
+    }
+    throw e;
   }
 };
 
 export const handle = sequence(
-  previewBypassGuard,
   cacheShield,
+  previewBypassGuard,
   authHandle,
+  memoizeAuthHandle,
   devPreviewHandle,
   zoneGuard,
 );

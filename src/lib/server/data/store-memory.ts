@@ -147,6 +147,8 @@ export async function listQueueIds(): Promise<string[]> {
 
 export async function insertAuditRow(row: AuditRow): Promise<void> {
   const pg = await ready();
+  if (writesFail)
+    throw new Error("memory store: writes disabled for this test");
   await pg.query(
     `insert into audit_log (id, at, actor, action, target_tb, target_id, detail)
        values ($1, $2, $3, $4, $5, $6, $7::jsonb)`,
@@ -245,6 +247,11 @@ export async function rpc<T>(fn: string, args: unknown): Promise<T> {
   if (!/^flow_[a-z0-9_]+$/.test(fn)) throw new Error(`rpc: bad name ${fn}`);
   const pg = await ready();
   await jitter();
+  if (writesFail)
+    throw Object.assign(
+      new Error("memory store: writes disabled for this test"),
+      { unavailable: true },
+    );
   const json = JSON.stringify(args ?? {});
   try {
     if (checkFlowWrites) return await callChecked<T>(pg, fn, json);
@@ -254,10 +261,12 @@ export async function rpc<T>(fn: string, args: unknown): Promise<T> {
     );
     return rows[0].out;
   } catch (e) {
-    // the same shape store.ts gives a PostgREST error: message + DETAIL
+    // the same shape store.ts gives a PostgREST error: message + DETAIL + pgCode
     const detail = (e as { detail?: string }).detail;
+    const pgCode = (e as { code?: string }).code;
     throw Object.assign(new Error(e instanceof Error ? e.message : String(e)), {
       detail: detail || undefined,
+      pgCode: pgCode || undefined,
     });
   }
 }

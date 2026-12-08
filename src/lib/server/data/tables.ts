@@ -47,8 +47,14 @@ const FROZEN_TABLES: ReadonlySet<TableName> = new Set<TableName>([
   "legacy-members",
   "legacy-private-info",
 ]);
+const PII_TABLES: ReadonlySet<TableName> = new Set<TableName>([
+  "private-info",
+  "legacy-private-info",
+  "applications",
+]);
 const TABLE_ATTEMPTS = 5;
 const QUEUE_ATTEMPTS = 10; // check-in bursts contend on one document
+const MAX_VERSION_CACHE_SIZE = 200;
 
 let backoffBaseMs = 50;
 
@@ -69,15 +75,30 @@ export function invalidateTable(name: TableName): Promise<void> {
 
 /** Drops the cached read of an event's queue written outside mutateQueue(). */
 export function invalidateQueue(eventId: string): Promise<void> {
+  versionCache.delete(versionCacheKey("queue", queueKey(eventId)));
   return invalidateCache(queueCacheKey(eventId));
 }
 
 // Conditional-GET memory: last known version + parsed rows per document.
 // Its rows are deep-frozen: they are handed to every reader (through the
-// cache) and to mutate()'s caller, and this map has no TTL — an in-place edit
-// by any of them would live here until the next write (audit LA41-1).
+// cache) and to mutate()'s caller, and bounded to prevent unbounded growth
+// from historical per-event attendance queues (audit LA41-1).
 const versionCache = new Map<string, { version: number; rows: unknown[] }>();
 const versionCacheKey = (kind: DocKind, key: string) => `${kind}:${key}`;
+
+function setVersionCache(
+  cacheKey: string,
+  entry: { version: number; rows: unknown[] },
+): void {
+  // Refresh insertion order so active tables stay warm when evicting old queues.
+  versionCache.delete(cacheKey);
+  versionCache.set(cacheKey, entry);
+  while (versionCache.size > MAX_VERSION_CACHE_SIZE) {
+    const oldest = versionCache.keys().next().value;
+    if (oldest === undefined) break;
+    versionCache.delete(oldest);
+  }
+}
 
 /**
  * Wraps a store call (read, write or listing) so an unreachable data layer
@@ -114,20 +135,25 @@ async function fetchRows<S extends z.ZodTypeAny>(
   // A store that cannot answer is an availability fact, not a bug: it becomes
   // SERVICE_UNAVAILABLE (503, retryable) instead of a bare 500 (W-5). Envelope
   // decoding stays outside this guard — invalid stored data IS a 500.
-  const version = await unavailable(() => readVersion(kind, key));
-  if (version === null) {
-    // Deleted (or never created) — distinct from "unchanged" (review R1-4).
-    versionCache.delete(cacheKey);
-    return [];
+  if (known) {
+    const version = await unavailable(() => readVersion(kind, key));
+    if (version === null) {
+      // Deleted (or never created) — distinct from "unchanged" (review R1-4).
+      versionCache.delete(cacheKey);
+      return [];
+    }
+    if (version === known.version) {
+      setVersionCache(cacheKey, known);
+      return known.rows as z.infer<S>[];
+    }
   }
-  if (known && version === known.version) return known.rows as z.infer<S>[];
   const stored = await unavailable(() => readDoc(kind, key));
   if (!stored) {
     versionCache.delete(cacheKey);
     return [];
   }
   const rows = deepFreeze(decode(schema, stored.doc));
-  versionCache.set(cacheKey, { version: stored.version, rows });
+  setVersionCache(cacheKey, { version: stored.version, rows });
   return rows;
 }
 
@@ -144,7 +170,7 @@ async function mutateObject<S extends z.ZodTypeAny>(
     const stored = await unavailable(() => readDoc(kind, key));
     const rows = stored ? decode(schema, stored.doc) : ([] as z.infer<S>[]);
     const next = await fn(structuredClone(rows));
-    if (JSON.stringify(next) === JSON.stringify(rows)) return next; // no-op: skip the write
+    if (JSON.stringify(next) === JSON.stringify(rows)) return deepFreeze(next); // no-op: skip the write
 
     // Write-side schema gate (review C1): reads validate strictly, so an
     // invalid write would BRICK the table for every future read AND repair
@@ -173,7 +199,7 @@ async function mutateObject<S extends z.ZodTypeAny>(
       ),
     );
     if (written) {
-      versionCache.set(versionCacheKey(kind, key), {
+      setVersionCache(versionCacheKey(kind, key), {
         version: stored ? stored.version + 1 : 1,
         rows: deepFreeze(parsed),
       });
@@ -193,25 +219,34 @@ async function mutateObject<S extends z.ZodTypeAny>(
 export async function getTable<N extends TableName>(
   name: N,
 ): Promise<RowOf<N>[]> {
+  const localTtlMs = FROZEN_TABLES.has(name) ? LOCAL_TTL_FROZEN_MS : undefined;
+  const localOnly = PII_TABLES.has(name) ? true : undefined;
+  const options =
+    localTtlMs !== undefined || localOnly !== undefined
+      ? {
+          ...(localTtlMs !== undefined ? { localTtlMs } : {}),
+          ...(localOnly !== undefined ? { localOnly } : {}),
+        }
+      : undefined;
   return withCache(
     tableCacheKey(name),
     TTL_TABLE_MS,
     () => fetchRows("table", tableKey(name), TABLES[name]),
-    FROZEN_TABLES.has(name) ? { localTtlMs: LOCAL_TTL_FROZEN_MS } : undefined,
+    options,
   ) as Promise<RowOf<N>[]>;
 }
 
 /**
- * The table as the store holds it right now: no cache tier, no version
- * memory. For a decision that cannot be undone — deleting a file nobody seems
- * to reference — where getTable may still be up to 15s behind another
- * instance's write (audit LB18-1). Costs a full document read every call.
+ * The table as the store holds it right now: bypasses both TTL cache tiers
+ * (15s local / 300s Redis) and checks the live Postgres document version on
+ * every call, reusing decoded rows only when the store version is identical.
  */
 export async function getTableFresh<N extends TableName>(
   name: N,
 ): Promise<RowOf<N>[]> {
-  const stored = await unavailable(() => readDoc("table", tableKey(name)));
-  return stored ? (decode(TABLES[name], stored.doc) as RowOf<N>[]) : [];
+  return fetchRows("table", tableKey(name), TABLES[name]) as Promise<
+    RowOf<N>[]
+  >;
 }
 
 export async function mutate<N extends TableName>(

@@ -46,9 +46,23 @@ export async function callFlow<T extends FlowResult>(
       const userMessage = detail ? opts.messages?.[detail] : undefined;
       throw new AppError(code as ErrCode, userMessage ? { userMessage } : {});
     }
+    const pgCode = (e as { pgCode?: string }).pgCode;
+    const isOutage =
+      (e as { unavailable?: boolean }).unavailable === true ||
+      (!pgCode &&
+        !(e instanceof Error && e.message.startsWith(`${fn}:`)) &&
+        !(e instanceof Error && e.message.startsWith("rpc: bad name")));
+    if (isOutage) {
+      console.error(`[data] flow ${fn} unavailable:`, e);
+      throw new AppError("SERVICE_UNAVAILABLE");
+    }
     throw e;
   }
-  for (const name of out.touched ?? []) await invalidateTable(name);
-  for (const id of out.touchedQueues ?? []) await invalidateQueue(id);
+  const tables = [...new Set(out.touched ?? [])];
+  const queues = [...new Set(out.touchedQueues ?? [])];
+  await Promise.all([
+    ...tables.map((name) => invalidateTable(name)),
+    ...queues.map((id) => invalidateQueue(id)),
+  ]);
   return out;
 }

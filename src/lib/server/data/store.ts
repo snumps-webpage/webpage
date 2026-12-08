@@ -153,6 +153,7 @@ export async function rpc<T>(fn: string, args: unknown): Promise<T> {
   if (error)
     throw Object.assign(new Error(error.message), {
       detail: error.details || undefined,
+      pgCode: error.code || undefined,
     });
   return data as T;
 }

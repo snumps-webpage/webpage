@@ -104,7 +104,9 @@ function localTtl(key: string, ttlMs: number, override?: number): number {
  * `structuredClone`) to change.
  */
 export function deepFreeze<T>(value: T): T {
-  if (value === null || typeof value !== "object") return value;
+  if (value === null || typeof value !== "object" || Object.isFrozen(value)) {
+    return value;
+  }
   for (const child of Object.values(value)) deepFreeze(child);
   return Object.freeze(value);
 }
@@ -141,12 +143,20 @@ interface RedisEntry<T> {
  * Wraps a fetcher with a two-tier caching strategy. The value returned is
  * deeply frozen (see deepFreeze).
  */
+export interface CacheOptions {
+  skipCache?: boolean;
+  localTtlMs?: number;
+  /** Keep sensitive rows (e.g., PII) in instance memory only — never write to shared Redis. */
+  localOnly?: boolean;
+}
+
 const inFlight = new Map<
   string,
   {
     generation: number;
     ttlMs: number;
     localTtlMs?: number;
+    localOnly?: boolean;
     promise: Promise<unknown>;
   }
 >();
@@ -155,15 +165,23 @@ export function withCache<T>(
   key: string,
   ttlMs: number,
   fetcher: () => Promise<T>,
-  options?: { skipCache?: boolean; localTtlMs?: number },
+  options?: CacheOptions,
 ): Promise<T> {
   if (options?.skipCache) return readCached(key, ttlMs, fetcher, options);
+
+  // Fast path: L1 hit avoids allocating an inFlight Map entry and Promise wrapper.
+  const local = localCache.get(key);
+  if (local && local.expiry > Date.now()) {
+    return Promise.resolve(local.data as T);
+  }
+
   const generation = generationOf(key);
   const current = inFlight.get(key);
   if (
     current?.generation === generation &&
     current.ttlMs === ttlMs &&
-    current.localTtlMs === options?.localTtlMs
+    current.localTtlMs === options?.localTtlMs &&
+    current.localOnly === options?.localOnly
   ) {
     return current.promise as Promise<T>;
   }
@@ -171,6 +189,7 @@ export function withCache<T>(
     generation,
     ttlMs,
     localTtlMs: options?.localTtlMs,
+    localOnly: options?.localOnly,
     promise: readCached(key, ttlMs, fetcher, options).finally(() => {
       if (inFlight.get(key) === entry) inFlight.delete(key);
     }),
@@ -183,10 +202,11 @@ async function readCached<T>(
   key: string,
   ttlMs: number,
   fetcher: () => Promise<T>,
-  options?: { skipCache?: boolean; localTtlMs?: number },
+  options?: CacheOptions,
 ): Promise<T> {
   const now = Date.now();
   const generation = generationOf(key);
+  const useRedis = Boolean(redis && !options?.localOnly && !options?.skipCache);
   // The Redis generation this read started under; null = unknown, so the
   // result is not written to Redis (it could not be checked against one).
   let redisGeneration: number | null = null;
@@ -199,7 +219,7 @@ async function readCached<T>(
     }
 
     // TIER 2: Redis (persistent, shared across lambda instances)
-    if (redis) {
+    if (useRedis && redis) {
       try {
         const [cached, gen] = await redis.mget(redisKey(key), redisGenKey(key));
         redisGeneration = Number(gen ?? 0);
@@ -210,10 +230,9 @@ async function readCached<T>(
           if (generationOf(key) === generation) {
             localCache.set(key, {
               data,
-              expiry:
-                now +
-                localTtl(key, Math.min(ttlMs, 60000), options?.localTtlMs),
+              expiry: now + localTtl(key, ttlMs, options?.localTtlMs),
             });
+            if (localCache.size > MAX_LOCAL_SIZE) pruneLocalCache();
           }
           return data;
         }
@@ -227,9 +246,9 @@ async function readCached<T>(
   // CACHE MISS: Execute the actual fetcher
   const data = deepFreeze(await fetcher());
 
-  // Invalidated while the fetcher ran: what it read may predate the write, so
-  // it goes to this caller only, not into either tier.
-  if (generationOf(key) !== generation) return data;
+  // Invalidated while the fetcher ran or skipCache: return to caller only,
+  // never plant into either cache tier.
+  if (options?.skipCache || generationOf(key) !== generation) return data;
 
   // Populate local cache
   localCache.set(key, {
@@ -237,13 +256,19 @@ async function readCached<T>(
     expiry: now + localTtl(key, ttlMs, options?.localTtlMs),
   });
 
-  // Populate Redis (if available). An invalidation on another instance while
-  // the fetcher ran has moved the generation on, so readers ignore this value.
-  if (redis && !options?.skipCache && redisGeneration !== null) {
+  // Populate Redis (if available). Recheck the shared generation first so a
+  // slow read from an older generation does not clobber a newer valid entry
+  // written by another instance and force cluster-wide misses.
+  if (useRedis && redis && redisGeneration !== null) {
     try {
-      const entry: RedisEntry<T> = { g: redisGeneration, d: data };
-      // "PX" sets expiry in milliseconds
-      await redis.set(redisKey(key), JSON.stringify(entry), "PX", ttlMs);
+      const latestGen = Number((await redis.get(redisGenKey(key))) ?? 0);
+      if (latestGen === redisGeneration) {
+        const entry: RedisEntry<T> = { g: redisGeneration, d: data };
+        await redis.set(redisKey(key), JSON.stringify(entry), "PX", ttlMs);
+      } else {
+        // Another instance invalidated while we fetched — drop local backfill too.
+        localCache.delete(key);
+      }
     } catch (e) {
       // A lost write only costs a later miss — say so once, not per request.
       if (!writeFailureReported) {
@@ -254,7 +279,7 @@ async function readCached<T>(
   }
 
   // Periodic maintenance
-  if (Math.random() < 0.05) {
+  if (localCache.size > MAX_LOCAL_SIZE || Math.random() < 0.05) {
     pruneLocalCache();
   }
 

@@ -194,4 +194,17 @@ describe("concurrent cache misses", () => {
       await withCache("table_members", 300_000, async () => "recovered"),
     ).toBe("recovered");
   });
+
+  it("skipCache bypasses both reading and writing the local tier", async () => {
+    await withCache("table_members", 300_000, async () => "bypassed", {
+      skipCache: true,
+    });
+    let calls = 0;
+    const got = await withCache("table_members", 300_000, async () => {
+      calls++;
+      return "fresh";
+    });
+    expect(got).toBe("fresh");
+    expect(calls).toBe(1);
+  });
 });

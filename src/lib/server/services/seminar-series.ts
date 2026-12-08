@@ -35,16 +35,32 @@ export async function linkStandaloneSeminars(): Promise<void> {
 }
 
 export async function getSeminarSeries() {
-  await linkStandaloneSeminars();
-  const [series, seminars] = await Promise.all([
+  let [series, seminars] = await Promise.all([
     getTable("seminar-series"),
     getTable("seminars"),
   ]);
+  // Only run the locking compatibility backfill when an unlinked standalone
+  // seminar actually exists, instead of acquiring FOR UPDATE locks and busting
+  // caches on every read.
+  if (seminars.some((s) => !s.seriesId)) {
+    await linkStandaloneSeminars();
+    [series, seminars] = await Promise.all([
+      getTable("seminar-series"),
+      getTable("seminars"),
+    ]);
+  }
+  const bySeries = new Map<string, Seminar[]>();
+  for (const s of seminars) {
+    if (!s.seriesId) continue;
+    const list = bySeries.get(s.seriesId);
+    if (list) list.push(s);
+    else bySeries.set(s.seriesId, [s]);
+  }
   return series.map((parent) => ({
     ...parent,
-    sessions: seminars
-      .filter((s) => s.seriesId === parent.id)
-      .sort((a, b) => (a.sessionNo ?? 0) - (b.sessionNo ?? 0)),
+    sessions: (bySeries.get(parent.id) ?? []).sort(
+      (a, b) => (a.sessionNo ?? 0) - (b.sessionNo ?? 0),
+    ),
   }));
 }
 

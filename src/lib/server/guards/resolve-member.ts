@@ -4,12 +4,12 @@ import {
 } from "$lib/server/core/admin-bootstrap";
 import { capabilitiesFor } from "$lib/server/core/capabilities";
 import { currentTerm } from "$lib/server/core/semester";
-import { getTable, getTableFresh } from "$lib/server/data/tables";
+import { getTableFresh } from "$lib/server/data/tables";
 import type { MemberContext } from "./zone";
 
 /**
  * Session-hook member matching (IMPLEMENTATION-SPEC BE-21):
- * email → private-info row → members row, through uncached authorization reads.
+ * email → private-info row → members row, through live-version-checked reads.
  * Explicitly exempt from audit logging (API-SPEC §1-5) — it runs on every request.
  *
  * S9: members/private-info는 학기별 등록제의 "새 DB"다 — 노션 이주분은
@@ -22,7 +22,14 @@ export async function resolveMember(
 ): Promise<MemberContext | null> {
   const normalized = email.trim().toLowerCase();
 
-  const infos = await getTableFresh("private-info");
+  // Fetch all three authorization tables in one parallel round-trip instead of
+  // 3 serial RTTs on every authenticated request.
+  const [infos, members, registrations] = await Promise.all([
+    getTableFresh("private-info"),
+    getTableFresh("members"),
+    getTableFresh("registrations"),
+  ]);
+
   const info = infos.find((i) => i.email.toLowerCase() === normalized);
   if (!info) {
     // 관리자 부트스트랩(회원 행이 없는 동안만): 관리자 존 접근 + 가입 신청.
@@ -42,13 +49,11 @@ export async function resolveMember(
     }
     return null;
   }
-  const member = (await getTableFresh("members")).find(
-    (m) => m.id === info.memberId,
-  );
+  const member = members.find((m) => m.id === info.memberId);
   if (!member) return null;
 
   const term = currentTerm();
-  const registered = (await getTableFresh("registrations")).some(
+  const registered = registrations.some(
     (r) => r.memberId === member.id && r.term === term,
   );
 
@@ -70,13 +75,10 @@ export async function resolveMember(
 }
 
 export async function hasApplication(email: string): Promise<boolean> {
-  // S3-only on purpose: all outstanding applications live in the new table
-  // (the legacy store held no pending rows at migration time).
+  // Use fresh version-checked reads so newly submitted/withdrawn applications
+  // route accurately across instances, and let store outages propagate to the
+  // zone guard (503) instead of misrouting waiting applicants to /signup.
   const normalized = email.trim().toLowerCase();
-  try {
-    const apps = await getTable("applications");
-    return apps.some((a) => a.email.toLowerCase() === normalized);
-  } catch {
-    return false;
-  }
+  const apps = await getTableFresh("applications");
+  return apps.some((a) => a.email.toLowerCase() === normalized);
 }
