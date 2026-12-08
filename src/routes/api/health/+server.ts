@@ -14,6 +14,6 @@ export const GET: RequestHandler = async ({ request }) => {
     return json({ ok: true });
   } catch (e) {
     console.error("[Health] keep-alive SELECT failed:", e);
-    return json({ ok: false }, { status: 500 });
+    return json({ ok: false }, { status: 503 });
   }
 };

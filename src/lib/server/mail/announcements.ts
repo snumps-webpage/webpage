@@ -1,4 +1,5 @@
-import { env } from "$env/dynamic/private";
+import { chunk, siteOrigin } from "$lib/server/core/http";
+import { KST_OFFSET_MS } from "$lib/server/core/time";
 import { emitMailEvent } from "./dispatch";
 import { externalLabel, type ExternalSpeaker } from "$lib/domain/speakers";
 
@@ -8,19 +9,7 @@ import { externalLabel, type ExternalSpeaker } from "$lib/domain/speakers";
  * 담당한다. 반환 계약(boolean)은 그대로 — 승인 흐름은 메일에 의존하지 않는다.
  */
 
-// Not PUBLIC_-prefixed: SvelteKit strips those keys from the private env, so
-// the old PUBLIC_SITE_ORIGIN read here was always undefined (env-prefix.test.ts).
-function siteOrigin(): string {
-  return env.SITE_ORIGIN || "https://snumps.vercel.app";
-}
-
-/** 테스트·유틸 호환용 (dispatch의 배치 크기와 동일 규칙). */
-export function chunk<T>(items: T[], size: number): T[][] {
-  const out: T[][] = [];
-  for (let i = 0; i < items.length; i += size)
-    out.push(items.slice(i, i + size));
-  return out;
-}
+export { chunk };
 
 export interface AnnouncedSchedule {
   startsAt: string;
@@ -57,7 +46,7 @@ export function formatAnnouncedSchedule(schedule: AnnouncedSchedule): string {
  * 따라 달라서 Node 22는 "PM 07:00"을 냈다(CI 실패). 날짜 부분은 두 환경 모두 한국어로 나온다.
  */
 export function kstClockKo(iso: string): string {
-  const kst = new Date(new Date(iso).getTime() + 9 * 60 * 60 * 1000);
+  const kst = new Date(new Date(iso).getTime() + KST_OFFSET_MS);
   const hours = kst.getUTCHours();
   const minutes = kst.getUTCMinutes();
   const pad = (n: number) => String(n).padStart(2, "0");

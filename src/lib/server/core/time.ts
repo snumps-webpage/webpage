@@ -2,7 +2,7 @@ import { AppError } from "./errors";
 
 /** Instants are stored as ISO 8601 with the KST offset (API-SPEC §2). */
 
-const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
+export const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
 
 export function toKstIso(d: Date): string {
   const t = new Date(d.getTime() + KST_OFFSET_MS);

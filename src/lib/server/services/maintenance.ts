@@ -1,4 +1,5 @@
 import { env } from "$env/dynamic/private";
+import { KST_OFFSET_MS } from "$lib/server/core/time";
 import { readVersion } from "$lib/server/data/store";
 import {
   listBackups,
@@ -285,8 +286,6 @@ export async function pingHeartbeat(): Promise<void> {
     // ignored — see above
   }
 }
-
-const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
 
 function isSundayKst(now: Date): boolean {
   return new Date(now.getTime() + KST_OFFSET_MS).getUTCDay() === 0;

@@ -21,6 +21,7 @@ import {
   rejectAttendance,
   setEventStatus,
   updateAttendanceTime,
+  updateEventDetails,
 } from "$lib/server/services/events";
 import { getWithdrawnPending } from "$lib/server/services/members-admin";
 import {
@@ -46,9 +47,7 @@ import {
   sendStudyStatusNotification,
   sendWelcomeEmail,
 } from "$lib/server/mail";
-import { AppError } from "$lib/server/core/errors";
 import { kstInputToIso } from "$lib/server/core/time";
-import { mutate } from "$lib/server/data/tables";
 import type { PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async (event) => {
@@ -272,20 +271,18 @@ export const actions = {
       }
       const { id } = ids;
       const { title, type, startsAtLocal, endsAtLocal } = parsed.data;
-      await mutate("events", (rows) => {
-        const idx = rows.findIndex((e) => e.id === id);
-        if (idx === -1) throw new AppError("NOT_FOUND");
-        rows[idx] = {
-          ...rows[idx],
+      await updateEventDetails(
+        id,
+        {
           title,
           type,
           date: {
             start: kstInputToIso(startsAtLocal),
             end: endsAtLocal ? kstInputToIso(endsAtLocal) : null,
           },
-        };
-        return rows;
-      });
+        },
+        locals.member!.memberId,
+      );
       return {};
     });
   },

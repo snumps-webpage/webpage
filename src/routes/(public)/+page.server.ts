@@ -5,7 +5,8 @@ import { handleUserAction, requireCapability } from "$lib/server/auth-guards";
 import { getDirectoryIndex } from "$lib/server/data/directory";
 import { CAPABILITIES, hasCapability } from "$lib/server/core/capabilities";
 import { resolveDevPreviewRole } from "$lib/server/dev-preview";
-import { getTable, mutate } from "$lib/server/data/tables";
+import { getTable } from "$lib/server/data/tables";
+import { updateOwnProfile } from "$lib/server/services/member-self";
 import { getMemberVisibleEvents } from "$lib/server/services/visibility";
 import { getPrivateInfoOf } from "$lib/server/data/repos";
 import { hiddenActivityIdsOf } from "$lib/domain/activity-visibility";
@@ -521,7 +522,7 @@ export const actions = {
     request: Request;
     locals: App.Locals;
   }) => {
-    const studyId = (await request.formData()).get("studyId") as string;
+    const studyId = formText(await request.formData(), "studyId");
     return handleUserAction(locals, async () => {
       const member = locals.member;
       if (!member) throw new AppError("FORBIDDEN");
@@ -543,7 +544,7 @@ export const actions = {
     request: Request;
     locals: App.Locals;
   }) => {
-    const studyId = (await request.formData()).get("studyId") as string;
+    const studyId = formText(await request.formData(), "studyId");
     return handleUserAction(locals, async () => {
       const member = locals.member;
       if (!member) throw new AppError("FORBIDDEN");
@@ -591,12 +592,7 @@ export const actions = {
       }
       const profile = parsed.data;
       // MEM-04: own row only — resolved from the session, never from the form.
-      await mutate("private-info", (rows) => {
-        const idx = rows.findIndex((p) => p.memberId === member.memberId);
-        if (idx === -1) throw new AppError("NOT_FOUND");
-        rows[idx] = { ...rows[idx], ...profile };
-        return rows;
-      });
+      await updateOwnProfile(member.memberId, profile);
       return { operation: "profileUpdated" as const, profile };
     });
   },

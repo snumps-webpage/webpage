@@ -1,4 +1,5 @@
 import { env } from "$env/dynamic/private";
+import { chunk } from "$lib/server/core/http";
 import { currentTerm } from "$lib/server/core/semester";
 import { getTable } from "$lib/server/data/tables";
 import { isSingleAddress } from "./address";
@@ -27,13 +28,6 @@ export interface MailEventContext {
    * those already reached (audit LB11-1).
    */
   tally?: { sent: number; failed: number };
-}
-
-function chunk<T>(items: T[], size: number): T[][] {
-  const out: T[][] = [];
-  for (let i = 0; i < items.length; i += size)
-    out.push(items.slice(i, i + size));
-  return out;
 }
 
 function adminEmails(): string[] {

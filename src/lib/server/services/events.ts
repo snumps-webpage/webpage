@@ -7,6 +7,7 @@ import {
   mutate,
   mutateQueue,
 } from "$lib/server/data/tables";
+import { audit } from "$lib/server/data/audit";
 import { callFlow, type FlowResult } from "$lib/server/data/flows";
 import { getDirectoryIndex } from "$lib/server/data/directory";
 import { getMemberVisibleEvents } from "./visibility";
@@ -357,6 +358,36 @@ async function decideAttendance(
   decision: "approve" | "reject" | "delete",
 ): Promise<void> {
   await callFlow("flow_decide_attendance", { eventId, queueId, decision });
+}
+
+/** BE-55: correct a mistyped event without touching its lifecycle, audited. */
+export async function updateEventDetails(
+  id: string,
+  patch: {
+    title: string;
+    type: Event["type"];
+    date: { start: string; end: string | null };
+  },
+  actorMemberId: string,
+): Promise<void> {
+  await mutate("events", (rows) => {
+    const idx = rows.findIndex((e) => e.id === id);
+    if (idx === -1) throw new AppError("NOT_FOUND");
+    rows[idx] = {
+      ...rows[idx],
+      title: patch.title,
+      type: patch.type,
+      date: patch.date,
+    };
+    return rows;
+  });
+  await audit({
+    actorMemberId,
+    action: "event.update",
+    targetTable: "events",
+    targetId: id,
+    detail: { title: patch.title, type: patch.type },
+  });
 }
 
 export async function approveAttendance(

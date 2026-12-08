@@ -5,7 +5,7 @@
  * term — they derive it here.
  */
 
-const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
+import { KST_OFFSET_MS } from "./time";
 
 export const TERM_PATTERN = /^\d{2}-[12]$/;
 

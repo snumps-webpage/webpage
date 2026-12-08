@@ -1,5 +1,5 @@
 import { getTable } from "./tables";
-import { withoutHiddenActivities } from "$lib/server/services/visibility";
+import { hiddenActivityIdsOf } from "$lib/domain/activity-visibility";
 import type { Activity, Member, PrivateInfo } from "./schemas";
 import type {
   DirectoryPicker,
@@ -79,14 +79,22 @@ export async function getPrivateInfoOf(
   );
 }
 
+async function visibleActivities(): Promise<Activity[]> {
+  const [activities, seminars, events] = await Promise.all([
+    getTable("activities"),
+    getTable("seminars"),
+    getTable("events"),
+  ]);
+  const hidden = hiddenActivityIdsOf(seminars, events);
+  return activities.filter((a) => !hidden.has(a.id));
+}
+
 export async function getActivitiesBetween(
   start: Date,
   end: Date,
 ): Promise<Activity[]> {
   // 취소·미공개 세미나의 활동은 회원·게스트 어느 쪽에도 나가지 않는다.
-  const activities = await withoutHiddenActivities(
-    await getTable("activities"),
-  );
+  const activities = await visibleActivities();
   return activities.filter((a) => {
     const d = new Date(a.date.start);
     return d >= start && d < end;
@@ -98,8 +106,6 @@ export async function getActivitiesOf(
 ): Promise<Activity[]> {
   // S9: 재가입 회원은 legacy id의 과거 기록도 본인 것이다 — 복수 id 매칭.
   const ids = memberIds.filter((id): id is string => !!id);
-  const activities = await withoutHiddenActivities(
-    await getTable("activities"),
-  );
+  const activities = await visibleActivities();
   return activities.filter((a) => ids.some((id) => a.attendeeIds.includes(id)));
 }

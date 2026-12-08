@@ -6,9 +6,12 @@ import {
 import { PUBLIC_EXECUTIVE_TITLES } from "$lib/domain/executive-profile";
 import { formText } from "$lib/domain/form-data";
 import { handleUserAction } from "$lib/server/auth-guards";
-import { AppError } from "$lib/server/core/errors";
 import { currentTerm } from "$lib/server/core/semester";
-import { getTable, mutate } from "$lib/server/data/tables";
+import { getTable } from "$lib/server/data/tables";
+import {
+  updateOwnHidePublicPhone,
+  updateOwnMailPref,
+} from "$lib/server/services/member-self";
 import { formatPhoneForDisplay } from "$lib/utils";
 import type { PageServerLoad } from "./$types";
 
@@ -52,15 +55,7 @@ export const actions = {
       const { type, enabled } = parsed.data;
 
       const memberId = locals.member!.memberId;
-      await mutate("private-info", (rows) => {
-        const idx = rows.findIndex((p) => p.memberId === memberId);
-        if (idx === -1) throw new AppError("NOT_FOUND");
-        rows[idx] = {
-          ...rows[idx],
-          mailPrefs: { ...rows[idx].mailPrefs, [type]: enabled },
-        };
-        return rows;
-      });
+      await updateOwnMailPref(memberId, type, enabled);
       return {};
     });
   },
@@ -84,12 +79,7 @@ export const actions = {
       }
       const hide = rawHide === "true";
       const memberId = locals.member!.memberId;
-      await mutate("private-info", (rows) => {
-        const idx = rows.findIndex((p) => p.memberId === memberId);
-        if (idx === -1) throw new AppError("NOT_FOUND");
-        rows[idx] = { ...rows[idx], hidePublicPhone: hide };
-        return rows;
-      });
+      await updateOwnHidePublicPhone(memberId, hide);
       return {};
     });
   },

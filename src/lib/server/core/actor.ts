@@ -5,7 +5,12 @@ import {
   isBootstrapAdminEmail,
 } from "./admin-bootstrap";
 import { AppError } from "./errors";
-import type { MemberContext } from "../guards/zone";
+
+/** Minimal member shape required to build an authenticated actor (avoids guards cycle). */
+export interface ActorMemberInput {
+  memberId: string;
+  privateInfoId: string | null;
+}
 
 /** Authenticated identity only; grants are re-evaluated on the locked DB rows. */
 export interface AuthenticatedActor {
@@ -16,7 +21,7 @@ export interface AuthenticatedActor {
 }
 
 export function buildActor(
-  member: MemberContext,
+  member: ActorMemberInput,
   email: string,
 ): AuthenticatedActor {
   const normalized = email.trim().toLowerCase();

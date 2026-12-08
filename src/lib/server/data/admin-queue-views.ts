@@ -3,7 +3,7 @@ import type { AdminMembershipApplicationItem } from "$lib/domain/admin-dashboard
 import type { AdminSeminarRequestItem } from "$lib/domain/admin-seminars";
 import type { AdminStudyRequestItem } from "$lib/domain/studies";
 import { externalHref } from "$lib/domain/links";
-import { assetUrl } from "$lib/server/public/archive";
+import { assetUrl } from "$lib/server/core/assets";
 import { getDirectorySummaries, type MemberSummary } from "./directory";
 import {
   speakerContacts,

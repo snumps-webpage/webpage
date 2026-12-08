@@ -1,6 +1,6 @@
-import { env } from "$env/dynamic/private";
 import { stringify } from "devalue";
 import { uploadSpec } from "$lib/domain/uploads";
+import { chunk, siteOrigin } from "$lib/server/core/http";
 import { newId } from "$lib/server/core/id";
 import type {
   MailBroadcast,
@@ -125,11 +125,6 @@ const inBody = (originalHtml: string | null, a: MailAttachment) =>
   a.contentId !== null &&
   originalHtml !== null &&
   references(originalHtml, a.contentId);
-
-// announcements.ts의 siteOrigin()과 같은 규칙 (중복 1곳 허용).
-function siteOrigin(): string {
-  return env.SITE_ORIGIN || "https://snumps.vercel.app";
-}
 
 /** 경로 확인 → 크기 확인 → 다시 읽기 → 해석. 원본 `.eml`만 다룸. */
 async function resolveOriginal(
@@ -502,13 +497,6 @@ function describeError(e: unknown): string {
   if (e instanceof GmailQuotaError) return e.message;
   if (e instanceof GmailSendError) return `status ${e.status} ${e.reason}`;
   return e instanceof Error ? e.name : "unknown error";
-}
-
-function chunk<T>(items: T[], size: number): T[][] {
-  const out: T[][] = [];
-  for (let i = 0; i < items.length; i += size)
-    out.push(items.slice(i, i + size));
-  return out;
 }
 
 /**

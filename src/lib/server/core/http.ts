@@ -65,6 +65,32 @@ function sameSecret(a: string, b: string): boolean {
   return ab.length === bb.length && timingSafeEqual(ab, bb);
 }
 
+/** Canonical public site origin used in outbound email links. */
+export function siteOrigin(): string {
+  return env.SITE_ORIGIN || "https://snumps.vercel.app";
+}
+
+/** Splits an array into consecutive chunks of length `size`. */
+export function chunk<T>(items: readonly T[], size: number): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < items.length; i += size)
+    out.push(items.slice(i, i + size));
+  return out;
+}
+
+/** Runs a REST handler body, translating AppError into its status + `{ error }` envelope. */
+export async function restGuard(
+  step: () => Promise<Response>,
+): Promise<Response> {
+  try {
+    return await step();
+  } catch (e) {
+    if (e instanceof AppError) return restError(e.code, e.status);
+    console.error("[API Error]", e);
+    return restError("SERVICE_UNAVAILABLE", 503);
+  }
+}
+
 export function requireCronAuth(request: Request): Response | null {
   const secret = env.CRON_SECRET;
   const header = request.headers.get("authorization");

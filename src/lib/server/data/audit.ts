@@ -19,6 +19,7 @@ export type AuditAction =
   | "member.revoke-alumni"
   | "study.set-organizer"
   | "study.set-participants"
+  | "event.update"
   | "executive-profile.update"
   | "withdrawal.request"
   | "withdrawal.cancel"
