@@ -12,9 +12,11 @@ import {
 } from "./schemas";
 import {
   readDoc,
+  readTablesBatch,
   readVersion,
   writeDocIf,
   listQueueIds,
+  type BatchTableEntry,
   type DocKind,
 } from "./store";
 
@@ -157,6 +159,95 @@ async function fetchRows<S extends z.ZodTypeAny>(
   return rows;
 }
 
+interface PendingTableRead {
+  resolve: (rows: unknown[]) => void;
+  reject: (err: unknown) => void;
+}
+
+// Microtask-coalesced batching for concurrent `getTable`/`getTableFresh` misses:
+// `Promise.all([getTable("a"), getTable("b"), ...])` collapses into ONE
+// `flow_read_tables` RPC round-trip, transferring `doc` only for tables whose
+// stored version differs from this instance's `versionCache`.
+let pendingTableBatch: Map<TableName, PendingTableRead[]> | null = null;
+
+async function flushTableBatch(): Promise<void> {
+  const batch = pendingTableBatch;
+  pendingTableBatch = null;
+  if (!batch || batch.size === 0) return;
+
+  const known: Record<string, number | null> = {};
+  const knownEntries = new Map<
+    TableName,
+    { version: number; rows: unknown[] }
+  >();
+  for (const name of batch.keys()) {
+    const entry = versionCache.get(versionCacheKey("table", name));
+    if (entry) {
+      known[name] = entry.version;
+      knownEntries.set(name, entry);
+    } else {
+      known[name] = null;
+    }
+  }
+
+  let result: Record<string, BatchTableEntry>;
+  try {
+    result = await unavailable(() => readTablesBatch(known));
+  } catch (err) {
+    for (const waiters of batch.values()) {
+      for (const w of waiters) w.reject(err);
+    }
+    return;
+  }
+
+  for (const [name, waiters] of batch.entries()) {
+    const cacheKey = versionCacheKey("table", name);
+    const entry = result[name];
+    try {
+      let rows: unknown[];
+      if (!entry || !entry.exists) {
+        versionCache.delete(cacheKey);
+        rows = [];
+      } else if (!entry.changed) {
+        const cached = knownEntries.get(name);
+        if (cached && cached.version === Number(entry.version)) {
+          setVersionCache(cacheKey, cached);
+          rows = cached.rows;
+        } else {
+          rows = await fetchRows("table", tableKey(name), TABLES[name]);
+        }
+      } else {
+        rows = deepFreeze(decode(TABLES[name], entry.doc));
+        setVersionCache(cacheKey, {
+          version: Number(entry.version),
+          rows,
+        });
+      }
+      for (const w of waiters) w.resolve(rows);
+    } catch (err) {
+      for (const w of waiters) w.reject(err);
+    }
+  }
+}
+
+function fetchTableRows<N extends TableName>(name: N): Promise<RowOf<N>[]> {
+  return new Promise<RowOf<N>[]>((resolve, reject) => {
+    if (!pendingTableBatch) {
+      pendingTableBatch = new Map();
+      queueMicrotask(() => {
+        void flushTableBatch();
+      });
+    }
+    const waiter: PendingTableRead = {
+      resolve: resolve as (rows: unknown[]) => void,
+      reject,
+    };
+    const existing = pendingTableBatch.get(name);
+    if (existing) existing.push(waiter);
+    else pendingTableBatch.set(name, [waiter]);
+  });
+}
+
 async function mutateObject<S extends z.ZodTypeAny>(
   kind: DocKind,
   key: string,
@@ -231,7 +322,7 @@ export async function getTable<N extends TableName>(
   return withCache(
     tableCacheKey(name),
     TTL_TABLE_MS,
-    () => fetchRows("table", tableKey(name), TABLES[name]),
+    () => fetchTableRows(name),
     options,
   ) as Promise<RowOf<N>[]>;
 }
@@ -244,9 +335,7 @@ export async function getTable<N extends TableName>(
 export async function getTableFresh<N extends TableName>(
   name: N,
 ): Promise<RowOf<N>[]> {
-  return fetchRows("table", tableKey(name), TABLES[name]) as Promise<
-    RowOf<N>[]
-  >;
+  return fetchTableRows(name);
 }
 
 export async function mutate<N extends TableName>(

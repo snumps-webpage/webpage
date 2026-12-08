@@ -32,7 +32,7 @@
 #   7 배포                 전제 재확인 → 5단계의 빌드로 운영 도메인 승격(vercel promote) → main push
 #   8 배포 확인            운영 도메인이 그 빌드를 가리키는지 vercel inspect로 대조, 첫 화면 200
 #   9 사후 보정            백필 3개 재실행 (6~8 사이 옛 코드가 지운 키를 되살린다)
-#  10 확인 쿼리            흐름 32개·백필/회차 연결 누락 0·권한·버킷 비공개 — 통과 후 10분 뒤 9·10을 한 번 더
+#  10 확인 쿼리            흐름 33개·백필/회차 연결 누락 0·권한·버킷 비공개 — 통과 후 10분 뒤 9·10을 한 번 더
 #  11 공개 스모크          공개 페이지 200, 버킷 상태 (읽기 전용)
 #  12 3-0 복구 미리보기    배포 전 쓰기로 사라진 세미나 복구값이 있는지 (미리보기만)
 #
@@ -93,6 +93,7 @@ readonly EXPECTED_MIGRATIONS=(
   20261111000200
   20261201000000
   20261208000000
+  20261208010000
 )
 readonly BACKFILLS=(
   supabase/migrations/20260928000100_seminar_publication_status.sql
@@ -112,6 +113,7 @@ readonly BACKFILLS=(
   supabase/migrations/20261201000000_external_speakers.sql
   # Restore optimized SQL flows and atomic event+activity flow last.
   supabase/migrations/20261208000000_efficiency_and_atomicity.sql
+  supabase/migrations/20261208010000_batch_table_read.sql
 )
 readonly PUBLIC_PAGES=(/ /about /archive /archive/seminars /archive/studies /archive/projects /login)
 readonly BACKUP_MAX_AGE_SECONDS=$((6 * 3600))
@@ -641,7 +643,7 @@ repair_and_check() {
       const rows = JSON.parse(s);
       if (rows.length !== 1) { console.error("행이 1개가 아니다"); process.exit(2); }
       const r = rows[0];
-      const want = { flow_fns: 32, sem_no_status: 0, sem_bad_fields: 0, sem_no_videos: 0, members_no_reason: 0, act_no_study_key: 0, sem_bad_series: 0, sem_duplicate_session_slots: 0, admin_anon_can_exec: false, admin_authenticated_can_exec: false, authority_anon_can_exec: false, authority_authenticated_can_exec: false, anon_can_exec: false, assets_public: false };
+      const want = { flow_fns: 33, sem_no_status: 0, sem_bad_fields: 0, sem_no_videos: 0, members_no_reason: 0, act_no_study_key: 0, sem_bad_series: 0, sem_duplicate_session_slots: 0, admin_anon_can_exec: false, admin_authenticated_can_exec: false, authority_anon_can_exec: false, authority_authenticated_can_exec: false, anon_can_exec: false, assets_public: false };
       console.log("결과:", JSON.stringify(r));
       const bad = Object.entries(want).filter(([k, v]) => String(r[k]) !== String(v));
       if (bad.length) { console.error("기대와 다름:", bad.map(([k, v]) => k + "=" + r[k] + " (기대 " + v + ")").join(", ")); process.exit(3); }

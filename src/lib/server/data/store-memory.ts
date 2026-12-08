@@ -13,7 +13,7 @@
  */
 
 import type { PGlite } from "@electric-sql/pglite";
-import type { AuditRow, DocKind, StoredDoc } from "./store";
+import type { AuditRow, BatchTableEntry, DocKind, StoredDoc } from "./store";
 import { freshDatabase } from "./pglite-bootstrap";
 import { TABLE_NAMES } from "./schemas";
 
@@ -105,6 +105,18 @@ export async function readVersion(
     [key],
   );
   return rows[0]?.version ?? null;
+}
+
+export async function readTablesBatch(
+  known: Record<string, number | null>,
+): Promise<Record<string, BatchTableEntry>> {
+  const pg = await ready();
+  await jitter();
+  if (readsFail) throw new Error("memory store: reads disabled for this test");
+  const { rows } = await pg.query<{
+    out: { tables?: Record<string, BatchTableEntry> };
+  }>(`select flow_read_tables($1::jsonb) as out`, [JSON.stringify({ known })]);
+  return rows[0]?.out?.tables ?? {};
 }
 
 export async function writeDocIf(

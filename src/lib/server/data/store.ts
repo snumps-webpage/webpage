@@ -30,6 +30,13 @@ export interface StoredDoc {
   version: number;
 }
 
+export interface BatchTableEntry {
+  exists: boolean;
+  version: number | null;
+  changed: boolean;
+  doc?: unknown;
+}
+
 export interface AuditRow {
   id: string;
   at: string;
@@ -78,6 +85,26 @@ export async function readVersion(
   if (error)
     throw new Error(`readVersion(${kind}, ${key}) failed: ${error.message}`);
   return data ? Number(data.version) : null;
+}
+
+/**
+ * Conditional batched read for multiple `app_tables` entries in a single RPC RTT.
+ * Unchanged tables omit `doc` over the wire; changed/missing tables resolve in
+ * the same single round-trip without a follow-up `readDoc`.
+ */
+export async function readTablesBatch(
+  known: Record<string, number | null>,
+): Promise<Record<string, BatchTableEntry>> {
+  if (isMemoryBackend()) return (await memory()).readTablesBatch(known);
+  const { data, error } = await getSupabase().rpc("flow_read_tables", {
+    p: { known },
+  });
+  if (error) {
+    throw new Error(`readTablesBatch failed: ${error.message}`);
+  }
+  const tables = (data as { tables?: Record<string, BatchTableEntry> } | null)
+    ?.tables;
+  return tables ?? {};
 }
 
 export async function writeDocIf(
