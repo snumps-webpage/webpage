@@ -83,7 +83,7 @@
   }
   .upload-error {
     margin: 0;
-    color: var(--color-danger-text, #b00);
+    color: var(--color-danger-text);
     font-size: 0.78rem;
   }
 </style>

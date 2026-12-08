@@ -1,4 +1,5 @@
 <script lang="ts">
+  import AdminSectionNav from "$lib/components/admin/AdminSectionNav.svelte";
   import ManuscriptHeader from "$lib/components/ManuscriptHeader.svelte";
   import type { AdminMemberListItem } from "$lib/domain/members";
   import { MANUSCRIPT } from "$lib/constants";
@@ -49,6 +50,7 @@
     subtitle="Member and Role Index"
     figure={MANUSCRIPT.FIGURES.ADMIN_MEMBERS}
   />
+  <AdminSectionNav />
 
   <div class="page-toolbar">
     <p>

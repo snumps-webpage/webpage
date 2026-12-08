@@ -4,16 +4,22 @@
   import { fly } from "svelte/transition";
 </script>
 
-<div class="toast-container no-sel">
-  {#each $toasts as toast (toast.id)}
+<div class="toast-container no-sel" aria-live="polite" aria-atomic="true">
+  {#each toasts.items as toast (toast.id)}
     <div
       class="toast {toast.type}"
+      role={toast.type === "error" ? "alert" : "status"}
       animate:flip={{ duration: 300 }}
       in:fly={{ y: 20, opacity: 0 }}
       out:fly={{ x: 20, opacity: 0 }}
     >
       <span class="message">{toast.message}</span>
-      <button class="close" onclick={() => toasts.remove(toast.id)}>✕</button>
+      <button
+        type="button"
+        class="close"
+        aria-label="알림 닫기"
+        onclick={() => toasts.remove(toast.id)}>✕</button
+      >
     </div>
   {/each}
 </div>

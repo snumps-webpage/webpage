@@ -1,5 +1,6 @@
 <script lang="ts">
   import { enhance } from "$app/forms";
+  import AdminSectionNav from "$lib/components/admin/AdminSectionNav.svelte";
   import MemberRecordSections, {
     type MemberSectionOperation,
   } from "$lib/components/admin/MemberRecordSections.svelte";
@@ -164,6 +165,7 @@
     subtitle="Member Authority Record"
     figure={MANUSCRIPT.FIGURES.ADMIN_MEMBER_DETAIL}
   />
+  <AdminSectionNav />
 
   <div class="member-index">
     <div><span>Department</span><strong>{member.department}</strong></div>

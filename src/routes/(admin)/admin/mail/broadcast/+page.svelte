@@ -14,8 +14,8 @@
     BroadcastPreview,
     BroadcastProblem,
     DraftProblem,
-  } from "$lib/server/mail/broadcast/send";
-  import type { MailBroadcast } from "$lib/server/data/schemas";
+    MailBroadcastRecord as MailBroadcast,
+  } from "$lib/domain/mail-broadcast";
 
   let { data } = $props();
   const recent = $derived(data.recent as MailBroadcast[]);
@@ -666,8 +666,8 @@
   }
   .error {
     padding: 0.5rem 0.7rem;
-    border: 1px solid var(--color-danger-text, #b00);
-    color: var(--color-danger-text, #b00);
+    border: 1px solid var(--color-danger-text);
+    color: var(--color-danger-text);
     font-size: 0.78rem;
   }
   .card-list {

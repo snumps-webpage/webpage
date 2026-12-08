@@ -1,6 +1,7 @@
 <script lang="ts">
   import { adminActionErrorMessage } from "$lib/domain/admin-dashboard";
   import { enhance } from "$app/forms";
+  import { toasts } from "$lib/toasts";
   import type { SubmitFunction } from "@sveltejs/kit";
   import { RECORD_ACTIVITY_TYPES } from "$lib/constants";
   import type { AdminEventItem } from "$lib/domain/admin-dashboard";
@@ -60,7 +61,12 @@
   }
 
   async function copyPath(path: string) {
-    await navigator.clipboard.writeText(`${window.location.origin}${path}`);
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}${path}`);
+      toasts.success("출석 링크를 복사했습니다.");
+    } catch {
+      toasts.error("출석 링크 복사에 실패했습니다.");
+    }
   }
 </script>
 
