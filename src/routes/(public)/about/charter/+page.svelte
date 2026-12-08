@@ -83,9 +83,6 @@
 </article>
 
 <style>
-  .static-paper {
-    width: min(100%, 840px);
-  }
   .charter-note {
     margin: 0 0 1rem;
     color: var(--latex-muted);

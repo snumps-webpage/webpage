@@ -320,36 +320,13 @@
   }
 
   .notice {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
     margin-bottom: 0.8rem;
     padding: 0.6rem 0.75rem;
-    border: 1px solid var(--latex-rule);
-    border-left: 4px solid var(--latex-text);
   }
 
-  .notice[data-tone="error"] {
-    border-left-color: var(--latex-accent);
-    color: var(--latex-accent);
-  }
-
-  .notice p,
   .register-heading p,
   h2 {
     margin: 0;
-  }
-
-  .notice p {
-    font-size: 0.8rem;
-  }
-
-  .notice button {
-    border: 0;
-    background: transparent;
-    color: inherit;
-    cursor: pointer;
   }
 
   .register-heading {

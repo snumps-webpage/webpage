@@ -39,14 +39,3 @@
     <p class="empty">기록을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.</p>
   {/if}
 </article>
-
-<style>
-  .archive-paper {
-    width: min(100%, 980px);
-  }
-  .scope-note {
-    margin: 0 0 1rem;
-    color: var(--latex-muted);
-    font-size: 0.78rem;
-  }
-</style>

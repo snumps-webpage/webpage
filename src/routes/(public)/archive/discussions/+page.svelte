@@ -24,12 +24,3 @@
     detail="명세상 이관 대상은 채팅방 논의 PDF 3건이지만, 현재 작업 트리에 원본과 공개 범위 메타데이터가 없습니다. 개인 정보를 검토한 확정본만 게시합니다."
   /><a class="paper-btn back-link" href="/archive/misc">← 기타 기록</a>
 </article>
-
-<style>
-  .static-paper {
-    width: min(100%, 840px);
-  }
-  .back-link {
-    margin-top: 1rem;
-  }
-</style>

@@ -123,11 +123,6 @@
   .activity-paper {
     width: min(100%, 980px);
   }
-  .scope-note {
-    margin: 0 0 1rem;
-    color: var(--latex-muted);
-    font-size: 0.78rem;
-  }
   .filters {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(10rem, 0.45fr) auto;

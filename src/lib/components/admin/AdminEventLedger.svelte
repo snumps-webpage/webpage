@@ -354,13 +354,6 @@
     flex-wrap: wrap;
     justify-content: flex-end;
   }
-  .empty-state {
-    margin: 0;
-    padding: 1.25rem;
-    border: 1px dashed var(--latex-rule);
-    color: var(--latex-muted);
-    text-align: center;
-  }
   .dialog-backdrop {
     position: fixed;
     z-index: 60;

@@ -226,30 +226,6 @@
     font-family: var(--font-math);
     font-weight: 560;
   }
-  .notice {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-    margin-bottom: 1rem;
-    padding: 0.65rem 0.75rem;
-    border: 1px solid var(--latex-rule);
-    border-left: 4px solid var(--latex-text);
-  }
-  .notice[data-tone="error"] {
-    border-left-color: var(--latex-accent);
-    color: var(--latex-accent);
-  }
-  .notice p {
-    margin: 0;
-    font-size: 0.8rem;
-  }
-  .notice button {
-    border: 0;
-    background: transparent;
-    color: inherit;
-    cursor: pointer;
-  }
   .detail-grid {
     display: grid;
     grid-template-columns: minmax(0, 1.55fr) minmax(17rem, 0.65fr);

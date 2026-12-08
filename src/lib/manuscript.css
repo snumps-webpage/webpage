@@ -1648,3 +1648,313 @@ footer.guest-latex-footer .theme-btn.active {
     padding-top: 0.62rem;
   }
 }
+
+/* ============================================================================
+ * Shared Page & Admin Primitives (0-specificity :where defaults)
+ * Deduplicated across route and component stylesheets; any component-scoped
+ * rule naturally overrides these defaults regardless of stylesheet load order.
+ * ============================================================================ */
+
+:where(.paper-document.static-paper) {
+  width: min(100%, 840px);
+}
+
+:where(.paper-document.archive-paper) {
+  width: min(100%, 980px);
+}
+
+:where(.paper-document .back-link) {
+  margin-top: 1rem;
+}
+
+:where(.scope-note) {
+  margin: 0 0 1rem;
+  color: var(--latex-muted);
+  font-size: 0.78rem;
+}
+
+:where(.freshness) {
+  margin: 0.85rem 0 0;
+  color: var(--latex-muted);
+  font-family: var(--font-mono);
+  font-size: 0.56rem;
+  text-align: right;
+  text-transform: uppercase;
+}
+
+:where(.empty-state) {
+  margin: 0;
+  padding: 1.25rem;
+  border: 1px dashed var(--latex-rule);
+  color: var(--latex-muted);
+  text-align: center;
+}
+
+:where(.notice) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--latex-rule);
+  border-left: 4px solid var(--latex-text);
+}
+
+:where(.notice[data-tone="error"]) {
+  border-left-color: var(--latex-accent);
+  color: var(--latex-accent);
+}
+
+:where(.notice p) {
+  margin: 0;
+  font-size: 0.8rem;
+}
+
+:where(.notice button) {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  user-select: none;
+}
+
+/* Shared Admin Record-Editor Shell */
+:where(.record-editor) {
+  margin-top: 1.6rem;
+  padding-top: 1rem;
+  border-top: 2px solid var(--latex-rule);
+}
+
+:where(.record-editor .editor-heading) {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.9rem;
+}
+
+:where(
+  .record-editor .editor-heading p,
+  .record-editor .editor-heading h2,
+  .record-editor .editor-heading > span
+) {
+  margin: 0;
+}
+
+:where(.record-editor .editor-heading p) {
+  color: var(--latex-accent);
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+:where(.record-editor .editor-heading h2) {
+  font-size: 1.2rem;
+  font-weight: 570;
+}
+
+:where(.record-editor .editor-heading > span) {
+  color: var(--latex-muted);
+  font-size: 0.72rem;
+}
+
+:where(.record-editor .create-record, .record-editor .record-card) {
+  border: 1px solid var(--latex-rule);
+}
+
+:where(.record-editor .create-record) {
+  margin-bottom: 0.8rem;
+}
+
+:where(
+  .record-editor .create-record > summary,
+  .record-editor .record-card > summary
+) {
+  padding: 0.7rem 0.8rem;
+  cursor: pointer;
+  user-select: none;
+}
+
+:where(.record-editor .create-record > summary) {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+:where(.record-editor .record-form, .record-editor .record-body) {
+  display: grid;
+  gap: 0.8rem;
+  padding: 0.8rem;
+  border-top: 1px solid var(--latex-rule);
+}
+
+:where(.record-editor .field-grid) {
+  display: grid;
+  grid-template-columns: var(
+    --record-field-cols,
+    minmax(0, 1fr) 7rem 8rem 8rem
+  );
+  gap: 0.6rem;
+}
+
+:where(.record-editor .field-grid .wide) {
+  grid-column: 1 / -1;
+}
+
+:where(
+  .record-editor .field-grid input,
+  .record-editor .field-grid select,
+  .record-editor .field-grid textarea,
+  .record-editor .record-tools input
+) {
+  width: 100%;
+  padding: 0.55rem 0.65rem;
+}
+
+:where(.record-editor .field-grid small) {
+  display: block;
+  margin-top: 0.2rem;
+  color: var(--color-danger-text);
+  font-size: 0.64rem;
+}
+
+:where(.record-editor .record-tools) {
+  display: flex;
+  align-items: end;
+  gap: 0.7rem;
+  margin-bottom: 0.65rem;
+  padding: 0.7rem;
+  border: 1px solid var(--latex-rule);
+}
+
+:where(.record-editor .record-tools label) {
+  flex: 1;
+}
+
+:where(.record-editor .record-tools > span) {
+  color: var(--latex-muted);
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  font-weight: 700;
+}
+
+:where(.record-editor .record-list) {
+  display: grid;
+  gap: 0.5rem;
+}
+
+:where(.record-editor .record-card > summary) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+:where(.record-editor .record-card summary div) {
+  display: grid;
+}
+
+:where(
+  .record-editor .record-card summary span,
+  .record-editor .record-card summary small,
+  .delete-row span
+) {
+  color: var(--latex-muted);
+  font-family: var(--font-mono);
+  font-size: 0.56rem;
+}
+
+:where(.record-editor .record-card summary strong) {
+  font-size: 0.92rem;
+  font-weight: 570;
+}
+
+:where(.record-editor .file-section) {
+  padding: 0.7rem;
+  border: 1px solid var(--latex-rule);
+}
+
+:where(.record-editor .file-section h3) {
+  margin: 0 0 0.5rem;
+  font-size: 0.9rem;
+  font-weight: 570;
+}
+
+:where(.record-editor .file-section ul) {
+  margin: 0 0 0.6rem;
+  padding: 0;
+  list-style: none;
+}
+
+:where(.record-editor .file-section li, .delete-row) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.7rem;
+}
+
+:where(.record-editor .file-section li) {
+  padding: 0.4rem 0;
+  border-bottom: 1px solid var(--latex-rule);
+}
+
+:where(.record-editor .file-section li div) {
+  display: grid;
+}
+
+:where(.record-editor .file-section li strong) {
+  font-size: 0.72rem;
+}
+
+:where(.record-editor .file-section li span) {
+  color: var(--latex-muted);
+  font-family: var(--font-mono);
+  font-size: 0.55rem;
+}
+
+:where(.delete-row) {
+  padding-top: 0.7rem;
+  border-top: 1px solid var(--latex-rule);
+}
+
+@media (max-width: 760px) {
+  :where(.record-editor .editor-heading) {
+    align-items: start;
+    flex-direction: column;
+  }
+
+  :where(.record-editor .field-grid) {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  :where(
+    .record-editor .field-grid .title-field,
+    .record-editor .field-grid .wide
+  ) {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 520px) {
+  :where(.record-editor .field-grid) {
+    grid-template-columns: 1fr;
+  }
+
+  :where(
+    .record-editor .field-grid .title-field,
+    .record-editor .field-grid .wide
+  ) {
+    grid-column: auto;
+  }
+
+  :where(.record-editor .record-card > summary, .delete-row) {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  :where(.delete-row button) {
+    width: 100%;
+  }
+}

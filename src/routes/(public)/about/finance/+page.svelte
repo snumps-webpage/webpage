@@ -21,9 +21,3 @@
     detail="명세는 Google Sheets 외부 링크를 공개하도록 확정했지만 현재 저장소에 확정된 열람 URL이 없습니다. 임의의 시트를 연결하지 않고 운영진이 확정한 공개 URL을 기다립니다."
   />
 </article>
-
-<style>
-  .static-paper {
-    width: min(100%, 840px);
-  }
-</style>

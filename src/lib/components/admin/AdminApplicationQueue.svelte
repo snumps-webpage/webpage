@@ -202,11 +202,6 @@
   }
   .empty-state {
     grid-column: 1 / -1;
-    margin: 0;
-    padding: 1.25rem;
-    border: 1px dashed var(--latex-rule);
-    color: var(--latex-muted);
-    text-align: center;
   }
   @media (max-width: 700px) {
     .application-grid {

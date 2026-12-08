@@ -465,27 +465,12 @@
     margin-right: 0.4rem;
   }
   .notice {
-    display: flex;
-    justify-content: space-between;
-    gap: 0.8rem;
     margin-bottom: 0.75rem;
-    padding: 0.65rem 0.75rem;
-    border: 1px solid var(--latex-rule);
-    border-left: 4px solid var(--latex-text);
     font-size: 0.76rem;
   }
   .notice[data-tone="error"] {
     border-left-color: var(--color-danger-text);
     color: var(--color-danger-text);
-  }
-  .notice p {
-    margin: 0;
-  }
-  .notice button {
-    border: 0;
-    background: transparent;
-    color: inherit;
-    cursor: pointer;
   }
   form {
     border: 1px solid var(--latex-rule);

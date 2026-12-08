@@ -33,9 +33,6 @@
 </article>
 
 <style>
-  .static-paper {
-    width: min(100%, 840px);
-  }
   .current-action {
     display: grid;
     grid-template-columns: 1fr auto;

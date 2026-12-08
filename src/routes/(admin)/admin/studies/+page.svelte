@@ -221,30 +221,6 @@
     font-size: 0.84rem;
     line-height: 1.6;
   }
-  .notice {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-    margin-bottom: 1rem;
-    padding: 0.65rem 0.75rem;
-    border: 1px solid var(--latex-rule);
-    border-left: 4px solid var(--latex-text);
-  }
-  .notice[data-tone="error"] {
-    border-left-color: var(--latex-accent);
-    color: var(--latex-accent);
-  }
-  .notice p {
-    margin: 0;
-    font-size: 0.8rem;
-  }
-  .notice button {
-    border: 0;
-    background: transparent;
-    color: inherit;
-    cursor: pointer;
-  }
   .review-index {
     display: flex;
     align-items: center;
@@ -343,15 +319,10 @@
   }
   .empty-state {
     grid-column: 1 / -1;
-    margin: 0;
     padding: 1.5rem;
-    border: 1px dashed var(--latex-rule);
-    color: var(--latex-muted);
-    text-align: center;
   }
   .freshness {
-    margin: 1rem 0 0;
-    text-align: right;
+    margin-top: 1rem;
   }
   .polling-error {
     margin: 1rem 0 0;

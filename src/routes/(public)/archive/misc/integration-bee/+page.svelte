@@ -24,12 +24,3 @@
     detail="Integration Bee 안내문과 결과 원본이 현재 작업 트리에 없습니다. 행사 연도·공개 범위·첨부 자산을 확정한 후 내용을 게시합니다."
   /><a class="paper-btn back-link" href="/archive/misc">← 기타 기록</a>
 </article>
-
-<style>
-  .static-paper {
-    width: min(100%, 840px);
-  }
-  .back-link {
-    margin-top: 1rem;
-  }
-</style>

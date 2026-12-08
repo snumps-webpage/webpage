@@ -369,143 +369,23 @@
 </section>
 
 <style>
-  .record-editor {
-    margin-top: 1.6rem;
-    padding-top: 1rem;
-    border-top: 2px solid var(--latex-rule);
-  }
-  .editor-heading {
-    display: flex;
-    align-items: end;
-    justify-content: space-between;
-    gap: 1rem;
-    margin-bottom: 0.9rem;
-  }
-  .editor-heading p,
-  .editor-heading h2,
-  .editor-heading > span {
-    margin: 0;
-  }
-  .editor-heading p {
-    color: var(--latex-accent);
-    font-family: var(--font-mono);
-    font-size: 0.58rem;
-    font-weight: 700;
-    text-transform: uppercase;
-  }
-  .editor-heading h2 {
-    font-size: 1.2rem;
-    font-weight: 570;
-  }
-  .editor-heading > span {
-    color: var(--latex-muted);
-    font-size: 0.72rem;
-  }
-  .create-record,
-  .record-card {
-    border: 1px solid var(--latex-rule);
-  }
-  .create-record {
-    margin-bottom: 0.8rem;
-  }
-  .create-record > summary,
-  .record-card > summary {
-    padding: 0.7rem 0.8rem;
-    cursor: pointer;
-  }
-  .create-record > summary {
-    font-family: var(--font-mono);
-    font-size: 0.68rem;
-    font-weight: 700;
-  }
-  .record-form,
-  .record-body {
-    display: grid;
-    gap: 0.8rem;
-    padding: 0.8rem;
-    border-top: 1px solid var(--latex-rule);
-  }
   .record-body > .record-form {
     padding: 0 0 0.8rem;
     border-top: 0;
     border-bottom: 1px solid var(--latex-rule);
   }
   .field-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 7rem 15rem;
-    gap: 0.6rem;
-  }
-  .field-grid .wide {
-    grid-column: 1 / -1;
-  }
-  .field-grid input,
-  .field-grid select,
-  .field-grid textarea,
-  .record-tools input,
-  .organizer-section select {
-    width: 100%;
-    padding: 0.55rem 0.65rem;
-  }
-  .field-grid small {
-    display: block;
-    margin-top: 0.2rem;
-    color: var(--color-danger-text);
-    font-size: 0.64rem;
-  }
-  .record-tools {
-    display: flex;
-    align-items: end;
-    gap: 0.7rem;
-    margin-bottom: 0.65rem;
-    padding: 0.7rem;
-    border: 1px solid var(--latex-rule);
-  }
-  .record-tools label {
-    flex: 1;
-  }
-  .record-tools > span {
-    color: var(--latex-muted);
-    font-family: var(--font-mono);
-    font-size: 0.6rem;
-    font-weight: 700;
-  }
-  .record-list {
-    display: grid;
-    gap: 0.5rem;
-  }
-  .record-card > summary {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-  }
-  .record-card summary div {
-    display: grid;
-  }
-  .record-card summary span,
-  .record-card summary small,
-  .delete-row span {
-    color: var(--latex-muted);
-    font-family: var(--font-mono);
-    font-size: 0.56rem;
-  }
-  .record-card summary strong {
-    font-size: 0.92rem;
-    font-weight: 570;
-  }
-  .organizer-section,
-  .file-section {
-    padding: 0.7rem;
-    border: 1px solid var(--latex-rule);
+    --record-field-cols: minmax(0, 1fr) 7rem 15rem;
   }
   .organizer-section {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(18rem, 0.8fr);
     align-items: end;
     gap: 0.8rem;
+    padding: 0.7rem;
+    border: 1px solid var(--latex-rule);
   }
-  .organizer-section h3,
-  .file-section h3 {
+  .organizer-section h3 {
     margin: 0 0 0.4rem;
     font-size: 0.9rem;
     font-weight: 570;
@@ -520,36 +400,9 @@
     display: flex;
     gap: 0.5rem;
   }
-  .file-section ul {
-    margin: 0 0 0.6rem;
-    padding: 0;
-    list-style: none;
-  }
-  .file-section li,
-  .delete-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.7rem;
-  }
-  .file-section li {
-    padding: 0.4rem 0;
-    border-bottom: 1px solid var(--latex-rule);
-  }
-  .file-section li div {
-    display: grid;
-  }
-  .file-section li strong {
-    font-size: 0.72rem;
-  }
-  .file-section li span {
-    color: var(--latex-muted);
-    font-family: var(--font-mono);
-    font-size: 0.55rem;
-  }
-  .delete-row {
-    padding-top: 0.7rem;
-    border-top: 1px solid var(--latex-rule);
+  .organizer-section select {
+    width: 100%;
+    padding: 0.55rem 0.65rem;
   }
   .empty {
     margin: 0;
@@ -559,37 +412,16 @@
     text-align: center;
   }
   @media (max-width: 760px) {
-    .editor-heading {
-      align-items: start;
-      flex-direction: column;
-    }
-    .field-grid {
-      grid-template-columns: 1fr 1fr;
-    }
-    .field-grid .title-field,
-    .field-grid .wide {
-      grid-column: 1 / -1;
-    }
     .organizer-section {
       grid-template-columns: 1fr;
     }
   }
   @media (max-width: 520px) {
-    .field-grid {
-      grid-template-columns: 1fr;
-    }
-    .field-grid .title-field,
-    .field-grid .wide {
-      grid-column: auto;
-    }
-    .record-card > summary,
-    .organizer-section form,
-    .delete-row {
+    .organizer-section form {
       align-items: stretch;
       flex-direction: column;
     }
-    .organizer-section button,
-    .delete-row button {
+    .organizer-section button {
       width: 100%;
     }
   }

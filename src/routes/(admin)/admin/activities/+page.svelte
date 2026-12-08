@@ -454,11 +454,6 @@
   .activity-admin-paper {
     width: min(100%, 1120px);
   }
-  .scope-note {
-    margin: 0 0 1rem;
-    color: var(--latex-muted);
-    font-size: 0.78rem;
-  }
   .create-panel,
   .record-index {
     margin-top: 1.2rem;
@@ -615,20 +610,10 @@
     font-size: 0.56rem;
   }
   .delete-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
     gap: 1rem;
-    padding-top: 0.7rem;
-    border-top: 1px solid var(--latex-rule);
   }
   .freshness {
-    margin: 1rem 0 0;
-    color: var(--latex-muted);
-    font-family: var(--font-mono);
-    font-size: 0.56rem;
-    text-align: right;
-    text-transform: uppercase;
+    margin-top: 1rem;
   }
   @media (max-width: 800px) {
     .record-form {

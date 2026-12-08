@@ -316,19 +316,12 @@
   .unavailable {
     margin: 0;
     padding: 1.5rem;
+    border: 0;
     color: var(--latex-muted);
     text-align: center;
   }
   .unavailable {
     border: 1px dashed var(--latex-rule);
-  }
-  .freshness {
-    margin: 0.8rem 0 0;
-    color: var(--latex-muted);
-    font-family: var(--font-mono);
-    font-size: 0.56rem;
-    text-align: right;
-    text-transform: uppercase;
   }
   @media (max-width: 720px) {
     .intro-row {
