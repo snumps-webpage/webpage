@@ -21,40 +21,47 @@
     pickers,
   }: { record: AdminStudyRecord; pickers: DirectoryPicker[] } = $props();
 
-  const rows = $derived(studyParticipantRows(record, pickers));
+  const rows = $derived(
+    studyParticipantRows(record, pickers).map((row) => ({
+      ...row,
+      search: `${row.name}\n${row.department}`.toLocaleLowerCase("ko-KR"),
+    })),
+  );
   const candidateKeys = $derived(
     attendeeRowKeys(rows, record.attendeeCandidates),
   );
 
-  let started = false;
   let open = $state(false);
   let query = $state("");
+  const normalizedQuery = $derived(query.trim().toLocaleLowerCase("ko-KR"));
   const checked = new SvelteSet<string>();
+
+  function syncCheckedFromRows() {
+    checked.clear();
+    for (const r of rows) if (r.organizer || r.saved) checked.add(r.key);
+  }
+
+  $effect(() => {
+    // Reload after save (or record prop change) resyncs checked state when open.
+    const _rows = rows;
+    if (open && _rows.length >= 0) syncCheckedFromRows();
+  });
 
   function ontoggle(event: Event) {
     open = (event.currentTarget as HTMLDetailsElement).open;
-    if (open && !started) {
-      started = true;
-      for (const r of rows) if (r.organizer || r.saved) checked.add(r.key);
-    }
+    if (open) syncCheckedFromRows();
   }
 
   function fillFromAttendees() {
     for (const key of candidateKeys) checked.add(key);
   }
 
-  const visible = (row: StudyParticipantRow) => {
-    const normalized = query.trim().toLocaleLowerCase("ko-KR");
-    return (
-      row.organizer ||
-      row.saved ||
-      checked.has(row.key) ||
-      !normalized ||
-      [row.name, row.department].some((value) =>
-        value.toLocaleLowerCase("ko-KR").includes(normalized),
-      )
-    );
-  };
+  const visible = (row: StudyParticipantRow & { search: string }) =>
+    row.organizer ||
+    row.saved ||
+    checked.has(row.key) ||
+    !normalizedQuery ||
+    row.search.includes(normalizedQuery);
 </script>
 
 <details class="participant-editor" {ontoggle}>

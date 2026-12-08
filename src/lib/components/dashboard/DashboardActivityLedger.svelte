@@ -44,27 +44,27 @@
     activities.filter((item) => item.pendingAttendance).length,
   );
 
+  const DATE_FMT = new Intl.DateTimeFormat("ko-KR", {
+    timeZone: "Asia/Seoul",
+    month: "numeric",
+    day: "numeric",
+    weekday: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+
   function formatDate(value: string) {
-    return new Intl.DateTimeFormat("ko-KR", {
-      timeZone: "Asia/Seoul",
-      month: "numeric",
-      day: "numeric",
-      weekday: "short",
-      hour: "2-digit",
-      minute: "2-digit",
-    }).format(new Date(value));
+    return DATE_FMT.format(new Date(value));
   }
 
-  function stateLabel(activity: DashboardActivityItem) {
-    return {
-      available: "신청 가능",
-      applied: "신청됨",
-      pending: "출석 확인 대기",
-      attended: "출석",
-      absent: "미출석",
-      scheduled: "예정",
-    }[dashboardActivityState(activity)];
-  }
+  const STATE_LABELS = {
+    available: "신청 가능",
+    applied: "신청됨",
+    pending: "출석 확인 대기",
+    attended: "출석",
+    absent: "미출석",
+    scheduled: "예정",
+  } as const;
 
   function switchSemester(semester: string) {
     const next = new URL(page.url);
@@ -178,7 +178,7 @@
         </div>
         <span class="activity-type" role="cell">{activity.type}</span>
         <span class="activity-state" role="cell" data-state={state}
-          >{stateLabel(activity)}</span
+          >{STATE_LABELS[state]}</span
         >
         <div class="activity-action" role="cell">
           {#if activity.eventId && activity.canApply}

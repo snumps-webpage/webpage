@@ -25,6 +25,21 @@
     ...data.dashboard.requests,
   ]);
   const seminars = $derived(data.dashboard.seminars);
+  const seminarsByStatus = $derived.by(() => {
+    const groups: Record<
+      "unscheduled" | "scheduled" | "published" | "cancelled",
+      AdminSeminarItem[]
+    > = {
+      unscheduled: [],
+      scheduled: [],
+      published: [],
+      cancelled: [],
+    };
+    for (const item of seminars) {
+      groups[item.publicationStatus]?.push(item);
+    }
+    return groups;
+  });
   const records = $derived(data.records);
   let selectedSeminar = $state<AdminSeminarItem | null>(null);
   let notice = $state<{ tone: "success" | "error"; message: string } | null>(
@@ -146,24 +161,15 @@
       <span>심사 대기</span>
     </div>
     <div>
-      <strong
-        >{seminars.filter((item) => item.publicationStatus === "unscheduled")
-          .length}</strong
-      >
+      <strong>{seminarsByStatus.unscheduled.length}</strong>
       <span>일정 미정</span>
     </div>
     <div>
-      <strong
-        >{seminars.filter((item) => item.publicationStatus === "scheduled")
-          .length}</strong
-      >
+      <strong>{seminarsByStatus.scheduled.length}</strong>
       <span>공개 준비</span>
     </div>
     <div>
-      <strong
-        >{seminars.filter((item) => item.publicationStatus === "published")
-          .length}</strong
-      >
+      <strong>{seminarsByStatus.published.length}</strong>
       <span>공개됨</span>
     </div>
   </section>
@@ -206,16 +212,13 @@
           <p>02 · Coordinate</p>
           <h2>일정 미정</h2>
         </div>
-        <span
-          >{seminars.filter((item) => item.publicationStatus === "unscheduled")
-            .length}</span
-        >
+        <span>{seminarsByStatus.unscheduled.length}</span>
       </header>
       <p class="column-description">
         승인된 발표자와 조율한 일시·장소를 입력합니다.
       </p>
       <div class="column-items">
-        {#each seminars.filter((item) => item.publicationStatus === "unscheduled") as seminar (seminar.id)}
+        {#each seminarsByStatus.unscheduled as seminar (seminar.id)}
           <SeminarPublicationCard
             {seminar}
             onSchedule={(item) => (selectedSeminar = item)}
@@ -234,16 +237,13 @@
           <p>03 · Publish</p>
           <h2>공개 준비</h2>
         </div>
-        <span
-          >{seminars.filter((item) => item.publicationStatus === "scheduled")
-            .length}</span
-        >
+        <span>{seminarsByStatus.scheduled.length}</span>
       </header>
       <p class="column-description">
         일정을 최종 확인하고 활동·출석 이벤트를 엽니다.
       </p>
       <div class="column-items">
-        {#each seminars.filter((item) => item.publicationStatus === "scheduled") as seminar (seminar.id)}
+        {#each seminarsByStatus.scheduled as seminar (seminar.id)}
           <SeminarPublicationCard
             {seminar}
             onSchedule={(item) => (selectedSeminar = item)}
@@ -266,7 +266,7 @@
       <span>공개 시 확정 일정 안내 · 공개 후 변경 시 변경 안내</span>
     </header>
     <div class="published-grid">
-      {#each seminars.filter((item) => item.publicationStatus === "published") as seminar (seminar.id)}
+      {#each seminarsByStatus.published as seminar (seminar.id)}
         <SeminarPublicationCard
           {seminar}
           onSchedule={(item) => (selectedSeminar = item)}
@@ -279,7 +279,7 @@
     </div>
   </section>
 
-  {#if seminars.some((item) => item.publicationStatus === "cancelled")}
+  {#if seminarsByStatus.cancelled.length > 0}
     <section class="published-section cancelled-section">
       <header>
         <div>
@@ -289,7 +289,7 @@
         <span>회원·공개 아카이브에서는 보이지 않습니다 · 출석 기록은 보존</span>
       </header>
       <div class="published-grid">
-        {#each seminars.filter((item) => item.publicationStatus === "cancelled") as seminar (seminar.id)}
+        {#each seminarsByStatus.cancelled as seminar (seminar.id)}
           <SeminarPublicationCard
             {seminar}
             onSchedule={(item) => (selectedSeminar = item)}

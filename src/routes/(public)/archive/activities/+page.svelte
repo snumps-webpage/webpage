@@ -11,20 +11,30 @@
   let { data } = $props();
   let query = $state("");
   let selectedType = $state<"all" | ActivityType>("all");
+  const DATE_FMT = new Intl.DateTimeFormat("ko-KR", {
+    dateStyle: "medium",
+    timeZone: "Asia/Seoul",
+  });
+  const indexedActivities = $derived(
+    [...data.activities]
+      .sort((a, b) => b.date.localeCompare(a.date))
+      .map((activity) => ({
+        activity,
+        search:
+          `${activity.title}\n${activity.type}\n${activity.date}`.toLocaleLowerCase(
+            "ko-KR",
+          ),
+      })),
+  );
   const activities = $derived.by(() => {
     const normalized = query.trim().toLocaleLowerCase("ko-KR");
-    return [...data.activities]
-      .sort((a, b) => b.date.localeCompare(a.date))
+    return indexedActivities
       .filter(
-        (activity) => selectedType === "all" || activity.type === selectedType,
+        ({ activity, search }) =>
+          (selectedType === "all" || activity.type === selectedType) &&
+          (!normalized || search.includes(normalized)),
       )
-      .filter(
-        (activity) =>
-          !normalized ||
-          [activity.title, activity.type, activity.date].some((value) =>
-            value.toLocaleLowerCase("ko-KR").includes(normalized),
-          ),
-      );
+      .map(({ activity }) => activity);
   });
 
   function dateLabel(value: string) {
@@ -33,10 +43,7 @@
       value.includes("T") ? value : `${value}T00:00:00+09:00`,
     );
     if (Number.isNaN(parsed.getTime())) return value;
-    return new Intl.DateTimeFormat("ko-KR", {
-      dateStyle: "medium",
-      timeZone: "Asia/Seoul",
-    }).format(parsed);
+    return DATE_FMT.format(parsed);
   }
 </script>
 
