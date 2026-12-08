@@ -181,7 +181,7 @@
     </div>
   </section>
   <p class="freshness">
-    프리뷰 데이터 기준 {new Date(data.generatedAt).toLocaleString("ko-KR")}
+    데이터 기준 {new Date(data.generatedAt).toLocaleString("ko-KR")}
   </p>
 </article>
 

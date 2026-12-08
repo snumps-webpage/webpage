@@ -31,7 +31,7 @@ export const ABOUT_DIRECTORY: PublicDirectoryEntry[] = [
     code: "PUB-03·04",
     title: "회칙과 개정 이력",
     description: "현행 회칙과 개정본을 덮어쓰지 않고 시점별로 보존합니다.",
-    status: "source-pending",
+    status: "available",
   },
   {
     href: "/about/executives",
@@ -94,7 +94,7 @@ export const ARCHIVE_DIRECTORY: PublicDirectoryEntry[] = [
     code: "PUB-12",
     title: "활동 갤러리",
     description: "세미나·스터디·회식의 공개 사진을 작은 이미지로 탐색합니다.",
-    status: "source-pending",
+    status: "available",
   },
   {
     href: "/archive/projects",

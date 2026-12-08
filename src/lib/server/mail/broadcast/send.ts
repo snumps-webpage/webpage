@@ -661,10 +661,7 @@ export async function saveDraft(
   if (Buffer.byteLength(input.html, "utf8") > PREVIEW_HTML_BUDGET)
     return { ok: false, problem: "too-large-draft" };
 
-  const images = previewImages(
-    parsed,
-    parsed.html === null ? null : sanitizeMailHtml(parsed.html),
-  );
+  const images = previewImages(parsed, sanitizeMailHtml(parsed.html));
   const clean = sanitizeMailHtml(restoreCids(input.html, s3Key, images));
   // 정화가 엔티티로 늘린 경우도 막음 — 넘으면 다음 미리보기에서 편집할 수 없게 됨
   if (Buffer.byteLength(clean, "utf8") > PREVIEW_HTML_BUDGET)

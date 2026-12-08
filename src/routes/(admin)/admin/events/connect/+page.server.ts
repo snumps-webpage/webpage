@@ -37,7 +37,7 @@ export const actions = {
     const result = await handleAdminAction(locals, async () => {
       // §7-5: the session copies title/date/type from the activity — the id is
       // the only client input we trust.
-      const raw = data.get("activityId") ?? data.get("notionPageId");
+      const raw = data.get("activityId");
       const parsed = adminDashboardIdSchema.safeParse(
         typeof raw === "string" ? raw : "",
       );

@@ -46,8 +46,3 @@ export function bootstrapAdminActorId(email: string): string {
 }
 
 const ENV_ADMIN_PREFIX = "env-admin-";
-
-/** Is this actor the env bootstrap admin (no member row, admin by env)? */
-export function isBootstrapAdminActorId(actorId: string): boolean {
-  return actorId.startsWith(ENV_ADMIN_PREFIX);
-}

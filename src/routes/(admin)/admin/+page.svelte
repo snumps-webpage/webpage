@@ -211,7 +211,7 @@
     </p>{/if}
 
   <footer class="freshness">
-    프리뷰 데이터 기준 {new Date(dashboard.generatedAt).toLocaleString("ko-KR")}
+    데이터 기준 {new Date(dashboard.generatedAt).toLocaleString("ko-KR")}
   </footer>
 </article>
 

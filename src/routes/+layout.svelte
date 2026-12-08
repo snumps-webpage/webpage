@@ -208,20 +208,11 @@
   <div class="footer-content">
     <div class="footer-info">
       <div class="footer-line">
-        {#await page.data.executives}
-          <ExecutiveContacts
-            roster={null}
-            variant="footer"
-            loaded={false}
-            pending
-          />
-        {:then executiveTerms}
-          <ExecutiveContacts
-            roster={toExecutiveRoster(executiveTerms)}
-            loaded={executiveTerms != null}
-            variant="footer"
-          />
-        {/await}
+        <ExecutiveContacts
+          roster={toExecutiveRoster(page.data.executives)}
+          loaded={page.data.executives != null}
+          variant="footer"
+        />
         <span class="footer-sep" aria-hidden="true">|</span>
         <a
           href="https://instagram.com/snu_mps"

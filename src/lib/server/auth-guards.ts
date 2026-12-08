@@ -14,7 +14,6 @@ import { hasCapability, type Capability } from "./core/capabilities";
 import { AppError, ERR, type ErrCode } from "./core/errors";
 import { resolveMember } from "./guards/resolve-member";
 import type { MemberContext } from "./guards/zone";
-import { invalidateCache } from "./cache";
 import { getTable } from "./data/tables";
 
 export interface AuthenticatedSession {
@@ -155,7 +154,6 @@ async function runAction<T extends Record<string, unknown>>(
   logic: (
     session: AuthenticatedSession,
   ) => Promise<T | void | ActionFailure<Record<string, unknown>>>,
-  options: { invalidate?: string | string[] } = {},
 ): Promise<ActionResult<T>> {
   try {
     const result = await logic(session);
@@ -164,13 +162,6 @@ async function runAction<T extends Record<string, unknown>>(
     // `result` into an intersection the return type cannot hold.
     if (isActionFailure(result as unknown)) {
       return result as ActionFailure<Record<string, unknown>>;
-    }
-
-    if (options.invalidate) {
-      const keys = Array.isArray(options.invalidate)
-        ? options.invalidate
-        : [options.invalidate];
-      keys.forEach((key) => invalidateCache(key));
     }
 
     if (result && typeof result === "object") {
@@ -258,7 +249,6 @@ export async function handleUserAction<T extends Record<string, unknown>>(
   logic: (
     session: AuthenticatedSession,
   ) => Promise<T | void | ActionFailure<Record<string, unknown>>>,
-  options: { invalidate?: string | string[] } = {},
 ): Promise<ActionResult<T> | ActionFailure<{ error: string }>> {
   // No catch around auth(): an auth backend failure is not "not signed in"
   // and must not be reported as one (LB02-2).
@@ -268,7 +258,7 @@ export async function handleUserAction<T extends Record<string, unknown>>(
     // as "you may not" when the truth is "you are not signed in".
     return fail(401, { error: "UNAUTHORIZED" });
   }
-  return runAction(session, logic, options);
+  return runAction(session, logic);
 }
 
 /**
@@ -279,11 +269,10 @@ export async function handleAdminAction<T extends Record<string, unknown>>(
   logic: (
     session: AuthenticatedSession,
   ) => Promise<T | void | ActionFailure<Record<string, unknown>>>,
-  options: { successMessage?: string; invalidate?: string | string[] } = {},
 ): Promise<ActionResult<T> | ActionFailure<{ error: string }>> {
   const { allowed, response, session } = await requireAdminAction(locals);
   if (!allowed || !session) return response!;
-  return runAction(session, logic, options);
+  return runAction(session, logic);
 }
 
 /**

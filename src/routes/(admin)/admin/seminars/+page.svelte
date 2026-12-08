@@ -312,9 +312,9 @@
   {/if}
 
   <footer class="data-freshness">
-    프리뷰 데이터 기준 시각 {new Date(
-      data.dashboard.generatedAt,
-    ).toLocaleString("ko-KR")}
+    데이터 기준 시각 {new Date(data.dashboard.generatedAt).toLocaleString(
+      "ko-KR",
+    )}
   </footer>
 </article>
 

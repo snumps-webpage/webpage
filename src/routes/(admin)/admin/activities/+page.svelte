@@ -246,7 +246,7 @@
           <input type="hidden" name="id" value={activity.id} /><span
             >{activity.linkedEventIds.length
               ? "연결 이벤트가 있어 현재 삭제 불가"
-              : "삭제 후 복구는 S3 버전 이력에서만 가능"}</span
+              : "삭제 후 복구는 백업에서만 가능"}</span
           ><button
             class="paper-btn small"
             type="submit"
@@ -415,7 +415,7 @@
     </div>
   </section>
   <p class="freshness">
-    프리뷰 데이터 기준 {new Date(data.generatedAt).toLocaleString("ko-KR")}
+    데이터 기준 {new Date(data.generatedAt).toLocaleString("ko-KR")}
   </p>
 </article>
 

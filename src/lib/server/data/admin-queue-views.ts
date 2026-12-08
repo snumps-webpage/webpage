@@ -1,9 +1,4 @@
-import type {
-  Application,
-  Member,
-  SeminarRequest,
-  StudyRequest,
-} from "./schemas";
+import type { Application, SeminarRequest, StudyRequest } from "./schemas";
 import type { AdminMembershipApplicationItem } from "$lib/domain/admin-dashboard";
 import type { AdminSeminarRequestItem } from "$lib/domain/admin-seminars";
 import type { AdminStudyRequestItem } from "$lib/domain/studies";
@@ -22,17 +17,6 @@ import { formerIds, type PickerMember } from "$lib/domain/recorded-people";
  * review pages, and the /api/admin polling endpoints — one mapping per
  * queue so the three consumers can never drift apart.
  */
-
-export function memberSummaryById(
-  members: Member[],
-): Map<string, MemberSummary> {
-  return new Map(
-    members.map((m) => [
-      m.id,
-      { id: m.id, name: m.name, department: m.department },
-    ]),
-  );
-}
 
 export type MemberSummaryMap = ReadonlyMap<string, MemberSummary>;
 

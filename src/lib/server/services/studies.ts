@@ -236,48 +236,6 @@ export async function cancelSession(
 
 // ---- organizer handover (STU-07 / BE-50) ------------------------------------
 
-/**
- * Who may organize a study: a member on the roster who is not withdrawing. A
- * ghost or grace-period member as sole organizer leaves the study
- * unmanageable (review M6). This read helper grants no write authority;
- * mutations enforce current eligibility in the SQL transaction.
- */
-export async function assertOrganizerCandidates(
-  memberIds: readonly string[],
-): Promise<void> {
-  const members = await getTable("members");
-  for (const id of memberIds) {
-    const member = members.find((m) => m.id === id);
-    if (!member || member.status === "withdrawn")
-      throw new AppError("VALIDATION_FAILED");
-  }
-}
-
-/**
- * The study after `to` takes it over: the sole organizer, also a participant
- * (the organizer is on the attendance sheet like the approve flow's
- * requester), no proposal left in flight, the handover recorded. This pure
- * helper grants no authority; stored handovers use app_study_handover.
- */
-export function handOver(
-  study: Study,
-  to: string,
-  { byAdmin }: { byAdmin: boolean },
-): Study {
-  return {
-    ...study,
-    organizerIds: [to],
-    pendingTransfer: null,
-    participantIds: study.participantIds.includes(to)
-      ? study.participantIds
-      : [...study.participantIds, to],
-    transferHistory: [
-      ...study.transferHistory,
-      { from: study.organizerIds[0] ?? "", to, at: nowKstIso(), byAdmin },
-    ],
-  };
-}
-
 export async function proposeTransfer(
   studyId: string,
   _organizerId: string,

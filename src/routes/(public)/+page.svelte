@@ -21,110 +21,93 @@
 </svelte:head>
 
 {#if session?.user}
-  {#await data.streamed.dashboard then dashboard}
-    {#if dashboard && !("error" in dashboard)}
-      {@const requestedSemester = page.url.searchParams.get("semester")}
-      {@const selectedSemester =
-        requestedSemester && dashboard.semesters.includes(requestedSemester)
-          ? requestedSemester
-          : data.currentSemesterKey}
-      {@const activities = dashboard.activities.filter(
-        (activity) => activity.semester === selectedSemester,
-      )}
-      {@const requests = dashboard.seminarRequests.map((request) => ({
-        id: request.id,
-        type: "seminar" as const,
-        title: request.title,
-        status: request.status,
-        submittedAt: request.submittedAt,
-        actionPath: null,
-      }))}
-      {@const studies = dashboard.myStudies.map((study) => ({
-        id: study.id,
-        title: study.title,
-        semester: study.semester,
-        status: study.status,
-        relationship: study.role,
-        canManage: study.role === "organizer",
-      }))}
-      {@const pendingTransfer = dashboard.pendingTransfers[0]
-        ? {
-            studyTitle: dashboard.pendingTransfers[0].title,
-            fromMemberName: dashboard.pendingTransfers[0].fromMemberName,
-          }
-        : null}
-      <article class="paper-document dashboard-paper">
-        <div class="dashboard-heading">
-          <ManuscriptHeader
-            title="활동 현황"
-            subtitle={`Issue ${selectedSemester}`}
-            figure={MANUSCRIPT.FIGURES.DASHBOARD}
-          />
-          <div class="member-index">
-            <span>Member</span>
-            <strong>{dashboard.profile.name}</strong>
-            <span>{dashboard.profile.department}</span>
-          </div>
-        </div>
-
-        <DashboardWorkSummary {requests} {studies} {pendingTransfer} />
-
-        <DashboardProfilePanel initialProfile={dashboard.profile} />
-
-        {#key selectedSemester}
-          <DashboardActivityLedger
-            initialActivities={activities}
-            semesters={dashboard.semesters}
-            {selectedSemester}
-          />
-        {/key}
-
-        <p class="generated-at">
-          데이터 기준 {new Date(dashboard.generatedAt).toLocaleString("ko-KR")}
-        </p>
-      </article>
-    {:else if dashboard && "error" in dashboard}
-      <article class="paper-document dashboard-paper">
+  {@const dashboard = data.streamed.dashboard}
+  {#if dashboard && !("error" in dashboard)}
+    {@const requestedSemester = page.url.searchParams.get("semester")}
+    {@const selectedSemester =
+      requestedSemester && dashboard.semesters.includes(requestedSemester)
+        ? requestedSemester
+        : data.currentSemesterKey}
+    {@const activities = dashboard.activities.filter(
+      (activity) => activity.semester === selectedSemester,
+    )}
+    {@const requests = dashboard.seminarRequests.map((request) => ({
+      id: request.id,
+      type: "seminar" as const,
+      title: request.title,
+      status: request.status,
+      submittedAt: request.submittedAt,
+      actionPath: null,
+    }))}
+    {@const studies = dashboard.myStudies.map((study) => ({
+      id: study.id,
+      title: study.title,
+      semester: study.semester,
+      status: study.status,
+      relationship: study.role,
+      canManage: study.role === "organizer",
+    }))}
+    {@const pendingTransfer = dashboard.pendingTransfers[0]
+      ? {
+          studyTitle: dashboard.pendingTransfers[0].title,
+          fromMemberName: dashboard.pendingTransfers[0].fromMemberName,
+        }
+      : null}
+    <article class="paper-document dashboard-paper">
+      <div class="dashboard-heading">
         <ManuscriptHeader
           title="활동 현황"
-          subtitle="Service Unavailable"
+          subtitle={`Issue ${selectedSemester}`}
           figure={MANUSCRIPT.FIGURES.DASHBOARD}
         />
-        <p class="paper-status-note" role="alert">
-          {dashboard.error} 잠시 후 다시 시도해 주세요.
-        </p>
-        <div class="paper-actions">
-          <a class="paper-btn" href="/">새로고침</a>
+        <div class="member-index">
+          <span>Member</span>
+          <strong>{dashboard.profile.name}</strong>
+          <span>{dashboard.profile.department}</span>
         </div>
-      </article>
-    {:else}
-      {#await page.data.executives}
-        <GuestLanding
-          executives={null}
-          executivesLoaded={false}
-          executivesPending
+      </div>
+
+      <DashboardWorkSummary {requests} {studies} {pendingTransfer} />
+
+      <DashboardProfilePanel initialProfile={dashboard.profile} />
+
+      {#key selectedSemester}
+        <DashboardActivityLedger
+          initialActivities={activities}
+          semesters={dashboard.semesters}
+          {selectedSemester}
         />
-      {:then executiveTerms}
-        <GuestLanding
-          executives={toExecutiveRoster(executiveTerms)}
-          executivesLoaded={executiveTerms != null}
-        />
-      {/await}
-    {/if}
-  {/await}
+      {/key}
+
+      <p class="generated-at">
+        데이터 기준 {new Date(dashboard.generatedAt).toLocaleString("ko-KR")}
+      </p>
+    </article>
+  {:else if dashboard && "error" in dashboard}
+    <article class="paper-document dashboard-paper">
+      <ManuscriptHeader
+        title="활동 현황"
+        subtitle="Service Unavailable"
+        figure={MANUSCRIPT.FIGURES.DASHBOARD}
+      />
+      <p class="paper-status-note" role="alert">
+        {dashboard.error} 잠시 후 다시 시도해 주세요.
+      </p>
+      <div class="paper-actions">
+        <a class="paper-btn" href="/">새로고침</a>
+      </div>
+    </article>
+  {:else}
+    <GuestLanding
+      executives={toExecutiveRoster(page.data.executives)}
+      executivesLoaded={page.data.executives != null}
+    />
+  {/if}
 {:else}
-  {#await page.data.executives}
-    <GuestLanding
-      executives={null}
-      executivesLoaded={false}
-      executivesPending
-    />
-  {:then executiveTerms}
-    <GuestLanding
-      executives={toExecutiveRoster(executiveTerms)}
-      executivesLoaded={executiveTerms != null}
-    />
-  {/await}
+  <GuestLanding
+    executives={toExecutiveRoster(page.data.executives)}
+    executivesLoaded={page.data.executives != null}
+  />
 {/if}
 
 <style>
