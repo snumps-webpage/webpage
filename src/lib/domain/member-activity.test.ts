@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   REGULAR_RECORD_THRESHOLD,
   STUDY_MIN_SESSIONS,
+  createMemberActivityLookup,
   inMemberView,
   memberActivity,
   memberActivityData,
@@ -742,5 +743,61 @@ describe("memberStanding", () => {
         records: 0,
       }),
     ).toBe("former");
+  });
+});
+
+describe("createMemberActivityLookup parity", () => {
+  it("matches memberActivity across single, dual-legacy, duplicate, study, hidden and upcoming cases", () => {
+    const data: MemberActivityData = {
+      seminars: [
+        seminar("s1", ["m1", "leg1"], "a-sem1"),
+        seminar("s2", ["leg1"], "a-sem2"),
+        {
+          ...seminar("s3", ["m1"], "a-sem3"),
+          startsAt: FUTURE,
+          published: true,
+        },
+        {
+          ...seminar("s4", ["m2"], null),
+          startsAt: null,
+          published: false,
+        },
+      ],
+      studies: [
+        {
+          id: "st1",
+          title: "위상",
+          semester: "26-1",
+          organizerIds: ["m1", "leg1"],
+        },
+        { id: "st2", title: "해석", semester: "26-2", organizerIds: ["m2"] },
+      ],
+      activities: [
+        activity("a-sem1", "세미나", "2026-09-01T19:00:00+09:00", [
+          "m1",
+          "leg1",
+          "m1",
+        ]),
+        activity("a-sem2", "세미나", "2026-09-02T19:00:00+09:00", ["m2"]),
+        activity("a-sem3", "세미나", FUTURE, ["m1"]),
+        activity("a-hid", "회식", "2026-09-03T19:00:00+09:00", ["m1", "m2"], {
+          hidden: true,
+        }),
+        session("st1", 1, ["m1", "leg1"]),
+        session("st1", 2, ["leg1"]),
+        session("st1", 3, ["m1", "m2"]),
+        session("st1", 4, ["m2"]),
+      ],
+    };
+    const lookup = createMemberActivityLookup(data, NOW);
+    for (const ids of [
+      new Set(["m1"]),
+      new Set(["leg1"]),
+      new Set(["m1", "leg1"]),
+      new Set(["m2"]),
+      new Set(["nobody"]),
+    ]) {
+      expect(lookup(ids)).toEqual(memberActivity(ids, data, NOW));
+    }
   });
 });

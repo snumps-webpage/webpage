@@ -293,12 +293,16 @@ export async function handleAdminAction<T extends Record<string, unknown>>(
  * in services/events.ts (savePresenterAttendance), one owner per authority.
  */
 export async function ensureOrganizer(studyId: string, memberId: string) {
-  const study = (await getTable("studies")).find((s) => s.id === studyId);
+  const [studies, members] = await Promise.all([
+    getTable("studies"),
+    getTable("members"),
+  ]);
+  const study = studies.find((s) => s.id === studyId);
   if (!study) throw new AppError("NOT_FOUND");
   // S9: 재가입 회원의 이주된 스터디는 organizerIds가 그 사람의 LEGACY id를
   // 담고 있다 — 현재 id와 legacyMemberId 둘 다 조직자 자격으로 인정한다.
   // (호출자는 항상 운영 members의 회원 — legacy 전용 id로는 로그인 불가.)
-  const caller = (await getTable("members")).find((m) => m.id === memberId);
+  const caller = members.find((m) => m.id === memberId);
   const candidateIds = new Set(
     [memberId, caller?.legacyMemberId].filter((id): id is string => !!id),
   );

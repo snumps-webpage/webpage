@@ -3,7 +3,7 @@ import { getTable } from "$lib/server/data/tables";
 import { currentTerm } from "$lib/server/core/semester";
 import type { Member } from "$lib/server/data/schemas";
 import {
-  memberActivity,
+  createMemberActivityLookup,
   memberActivityData,
   memberStanding,
   personIdsOf,
@@ -65,12 +65,13 @@ export async function memberActivityIndex({
     { publicOnly },
   );
   const registeredIds = registeredIdsOf(registrations, currentTerm(now));
+  const activityOf = createMemberActivityLookup(data, now);
 
   return {
     hiddenFromPublic,
     of(member) {
       const ids = personIdsOf(member);
-      const activity = memberActivity(ids, data, now);
+      const activity = activityOf(ids);
       const registeredThisTerm = [...ids].some((id) => registeredIds.has(id));
       return {
         activity,

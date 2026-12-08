@@ -114,7 +114,7 @@ export async function stagedInfo(
 /**
  * 스테이징 객체의 앞부분 바이트 — 매직 바이트(파일 시그니처) 검증용.
  * Content-Type은 브라우저가 서명 없이 보내므로 신뢰 불가 → 실제 바이트로 확인.
- * Supabase JS는 range download가 없어 전체를 받아 앞부분만 취한다(포스터 ≤15MB).
+ * Supabase JS는 range download가 없어 전체를 받아 앞부분만 복사한다(slice로 큰 버퍼 GC 허용).
  */
 export async function readStagedHead(
   path: string,
@@ -129,7 +129,7 @@ export async function readStagedHead(
     throw new Error(`readStagedHead(${path}) failed: ${error.message}`);
   }
   const buf = new Uint8Array(await data.arrayBuffer());
-  return buf.subarray(0, maxBytes);
+  return buf.slice(0, maxBytes);
 }
 
 /**

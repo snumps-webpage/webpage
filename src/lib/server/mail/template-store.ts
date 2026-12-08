@@ -316,7 +316,11 @@ export async function renderMailTemplate(
     MailTemplateDefault | undefined;
   let subject = fallback?.subject ?? null;
   let body = fallback?.body ?? null;
-  const row = (await getTable("mail-templates")).find((t) => t.key === key);
+  const [templates, globalVars] = await Promise.all([
+    getTable("mail-templates"),
+    getGlobalMailVariables(),
+  ]);
+  const row = templates.find((t) => t.key === key);
   if (row) {
     if (!row.enabled) return null;
     subject = row.subject;
@@ -324,7 +328,7 @@ export async function renderMailTemplate(
   }
   if (subject === null || body === null) return null; // 삭제된 커스텀 키 등
   // 공용 변수 < 이벤트 변수 — 키가 겹치면 발송 시점 값이 이긴다
-  const merged = { ...(await getGlobalMailVariables()), ...vars };
+  const merged = { ...globalVars, ...vars };
   return {
     subject: interpolate(subject, merged),
     body: interpolate(body, merged),

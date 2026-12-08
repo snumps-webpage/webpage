@@ -142,6 +142,191 @@ const touches = (list: readonly string[], ids: ReadonlySet<string>) =>
   list.some((id) => ids.has(id));
 
 /**
+ * 여러 회원을 연속 조회할 때 O(M × (A + S + St)) 전체 스캔을 피하는 역인덱스.
+ * 표들을 한 번만 훑어(O(A + S + St)) 사람 id별 활동·세미나·스터디 색인을 만들고,
+ * `of(ids)` 호출은 해당 사람이 관여한 기록만 본다. `memberActivity()`와 결과가 동일하다.
+ */
+export function createMemberActivityLookup(
+  data: MemberActivityData,
+  now: Date,
+): (ids: ReadonlySet<string>) => MemberActivity {
+  const nowMs = now.getTime();
+  const pushUnique = (
+    map: Map<string, number[]>,
+    key: string,
+    index: number,
+  ) => {
+    let list = map.get(key);
+    if (!list) {
+      list = [index];
+      map.set(key, list);
+    } else if (list[list.length - 1] !== index) {
+      list.push(index);
+    }
+  };
+
+  const activityMeta = data.activities.map((a) => {
+    const startMs = Date.parse(a.start);
+    return {
+      startMs,
+      started: startMs < nowMs,
+      studyId: sessionStudyOf(a),
+      hidden: Boolean(a.hidden),
+    };
+  });
+
+  const activityIndicesById = new Map<string, number[]>();
+  const studyHeldCounts = new Map<string, number>();
+  const attendedByPerson = new Map<string, number[]>();
+
+  for (let i = 0; i < data.activities.length; i++) {
+    const a = data.activities[i];
+    const meta = activityMeta[i];
+    const existing = activityIndicesById.get(a.id);
+    if (existing) existing.push(i);
+    else activityIndicesById.set(a.id, [i]);
+
+    if (!meta.hidden && meta.started && meta.studyId) {
+      studyHeldCounts.set(
+        meta.studyId,
+        (studyHeldCounts.get(meta.studyId) ?? 0) + 1,
+      );
+    }
+    for (const uid of a.attendeeIds) {
+      pushUnique(attendedByPerson, uid, i);
+    }
+  }
+
+  const hostedSeminarsByPerson = new Map<string, number[]>();
+  const presentedActivitiesByPerson = new Map<string, number[]>();
+  for (let i = 0; i < data.seminars.length; i++) {
+    const s = data.seminars[i];
+    const hosted =
+      s.startsAt === null ? s.published : Date.parse(s.startsAt) < nowMs;
+    const linkedActivityIndices = s.activityId
+      ? activityIndicesById.get(s.activityId)
+      : undefined;
+    for (const pid of s.presenterIds) {
+      if (hosted) pushUnique(hostedSeminarsByPerson, pid, i);
+      if (linkedActivityIndices) {
+        for (const actIdx of linkedActivityIndices) {
+          pushUnique(presentedActivitiesByPerson, pid, actIdx);
+        }
+      }
+    }
+  }
+
+  const hostedStudiesByPerson = new Map<string, number[]>();
+  for (let i = 0; i < data.studies.length; i++) {
+    const s = data.studies[i];
+    for (const oid of s.organizerIds) {
+      pushUnique(hostedStudiesByPerson, oid, i);
+    }
+  }
+
+  const collectSortedIndices = (
+    map: Map<string, number[]>,
+    ids: ReadonlySet<string>,
+    needsDedup = false,
+  ): readonly number[] => {
+    if (ids.size === 0) return [];
+    if (ids.size === 1 && !needsDedup) {
+      for (const id of ids) return map.get(id) ?? [];
+    }
+    const merged = new Set<number>();
+    for (const id of ids) {
+      const list = map.get(id);
+      if (!list) continue;
+      for (const idx of list) merged.add(idx);
+    }
+    if (merged.size <= 1) return [...merged];
+    return [...merged].sort((a, b) => a - b);
+  };
+
+  return (ids: ReadonlySet<string>): MemberActivity => {
+    const recordsByType: Record<string, number> = {};
+    const record = (type: string) =>
+      (recordsByType[type] = (recordsByType[type] ?? 0) + 1);
+
+    const attendedIndices = collectSortedIndices(attendedByPerson, ids);
+    const presentedIndices = collectSortedIndices(
+      presentedActivitiesByPerson,
+      ids,
+      true,
+    );
+
+    const studyAttended = new Map<string, number>();
+    const countedNonStudy = new Set<number>();
+
+    for (const idx of attendedIndices) {
+      const meta = activityMeta[idx];
+      if (meta.hidden || !meta.started) continue;
+      if (meta.studyId) {
+        studyAttended.set(
+          meta.studyId,
+          (studyAttended.get(meta.studyId) ?? 0) + 1,
+        );
+      } else {
+        record(data.activities[idx].type);
+        countedNonStudy.add(idx);
+      }
+    }
+
+    for (const idx of presentedIndices) {
+      if (countedNonStudy.has(idx)) continue;
+      const meta = activityMeta[idx];
+      if (meta.hidden || !meta.started || meta.studyId) continue;
+      record(data.activities[idx].type);
+    }
+
+    for (const [studyId, count] of studyAttended) {
+      const held = studyHeldCounts.get(studyId) ?? 0;
+      if (held >= STUDY_MIN_SESSIONS && count * 2 > held) record("스터디");
+    }
+
+    const attended = attendedIndices
+      .map((idx) => {
+        const { id, title, type, start, end } = data.activities[idx];
+        return {
+          idx,
+          row: {
+            id,
+            title,
+            type,
+            start,
+            end,
+            upcoming: !activityMeta[idx].started,
+          },
+        };
+      })
+      .sort((a, b) => activityMeta[b.idx].startMs - activityMeta[a.idx].startMs)
+      .map((entry) => entry.row);
+
+    const hostedSeminars = collectSortedIndices(hostedSeminarsByPerson, ids)
+      .map((idx) => {
+        const { id, title, semester } = data.seminars[idx];
+        return { id, title, semester };
+      })
+      .sort((a, b) => compareSemesters(b.semester, a.semester));
+
+    const hostedStudies = collectSortedIndices(hostedStudiesByPerson, ids)
+      .map((idx) => {
+        const { id, title, semester } = data.studies[idx];
+        return { id, title, semester };
+      })
+      .sort((a, b) => compareSemesters(b.semester, a.semester));
+
+    return {
+      hostedSeminars,
+      hostedStudies,
+      attended,
+      records: Object.values(recordsByType).reduce((n, c) => n + c, 0),
+      recordsByType,
+    };
+  };
+}
+
+/**
  * 활동 기록(회칙 제18~20조, D-000071·075·076·090):
  *
  * - 시작 시각이 `now`보다 앞선 활동만 센다 — 예정된 활동은 아직 열리지 않았다.
@@ -388,6 +573,7 @@ export function selectPromotionCandidates(input: {
   now: Date;
 }): string[] {
   const registered = registeredIdsOf(input.registrations, input.term);
+  const activityOf = createMemberActivityLookup(input.data, input.now);
   return input.members
     .filter((m) => {
       if (m.status !== "associate") return false;
@@ -399,7 +585,7 @@ export function selectPromotionCandidates(input: {
           storedStatus: "associate",
           isAlumni: m.isAlumni,
           alumniRevoked: m.alumniRevoked,
-          records: memberActivity(ids, input.data, input.now).records,
+          records: activityOf(ids).records,
         }) === "regular"
       );
     })

@@ -11,9 +11,9 @@ vi.mock("$lib/server/public/archive", async (importOriginal) => {
     await importOriginal<typeof import("$lib/server/public/archive")>();
   return {
     ...real,
-    getPublicExecutives: async () => {
+    getCurrentPublicExecutives: async () => {
       if (archive.fail) throw new Error("data layer down");
-      return real.getPublicExecutives();
+      return real.getCurrentPublicExecutives();
     },
   };
 });

@@ -56,13 +56,15 @@ function fullPath(prefix: string, name: string): string {
 async function listStagedFiles(
   prefix: string,
 ): Promise<{ path: string; createdAt: string }[]> {
-  const files: { path: string; createdAt: string }[] = [];
-  for (const entry of await listStaged(prefix)) {
-    const path = fullPath(prefix, entry.name);
-    if (entry.createdAt === "") files.push(...(await listStagedFiles(path)));
-    else files.push({ path, createdAt: entry.createdAt });
-  }
-  return files;
+  const entries = await listStaged(prefix);
+  const nested = await Promise.all(
+    entries.map(async (entry) => {
+      const path = fullPath(prefix, entry.name);
+      if (entry.createdAt === "") return listStagedFiles(path);
+      return [{ path, createdAt: entry.createdAt }];
+    }),
+  );
+  return nested.flat();
 }
 
 /** Reap staged uploads older than STAGING_TTL_MS. Returns the removed count. */
@@ -195,10 +197,13 @@ async function pushDumpToGitHub(
 }
 
 /** B1 retention: drop dump objects older than 8 weeks. Never fails the backup. */
-async function pruneOldDumps(now: Date): Promise<void> {
+async function pruneOldDumps(
+  now: Date,
+  existingEntries?: { name: string; createdAt: string }[],
+): Promise<void> {
   try {
     const cutoff = now.getTime() - BACKUP_RETENTION_MS;
-    const entries = await listBackups(DUMPS_PREFIX);
+    const entries = existingEntries ?? (await listBackups(DUMPS_PREFIX));
     const old = entries
       .filter((e) => {
         if (e.createdAt === "") return false;
@@ -225,7 +230,10 @@ async function pruneOldDumps(now: Date): Promise<void> {
  * up, and an approval committing mid-dump could leave the person in neither
  * table (audit LB24-1, LB24-4). The shape matches scripts/ops/ops-backup-db.mjs.
  */
-export async function runWeeklyBackup(now: Date = new Date()): Promise<{
+export async function runWeeklyBackup(
+  now: Date = new Date(),
+  existingDumps?: { name: string; createdAt: string }[],
+): Promise<{
   dumped: number;
   queues: number;
   auditRows: number;
@@ -248,7 +256,7 @@ export async function runWeeklyBackup(now: Date = new Date()): Promise<{
 
   await uploadToBackups(path, body); // B1
   const push = await pushDumpToGitHub(path, body); // B2 — never throws
-  await pruneOldDumps(now); // 8-week rotation — never throws
+  await pruneOldDumps(now, existingDumps); // 8-week rotation — never throws
 
   // The off-platform copy is the only recovery path once a paused project
   // expires (spec §7), so a failed push has to reach the run's failures — it
@@ -292,18 +300,20 @@ const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
  * run unretried for another week — 14 days against an RPO of 7 (spec §7 B1,
  * audit LB24-2). A listing that fails counts as due: trying costs one dump.
  */
-async function backupDue(now: Date): Promise<boolean> {
-  if (isSundayKst(now)) return true;
+async function backupDue(now: Date): Promise<{
+  due: boolean;
+  entries?: { name: string; createdAt: string }[];
+}> {
+  if (isSundayKst(now)) return { due: true };
   try {
+    const entries = await listBackups(DUMPS_PREFIX);
     const newest = Math.max(
-      ...(await listBackups(DUMPS_PREFIX))
-        .map((e) => Date.parse(e.createdAt))
-        .filter(Number.isFinite),
+      ...entries.map((e) => Date.parse(e.createdAt)).filter(Number.isFinite),
     ); // -Infinity when there is no dump
-    return now.getTime() - newest >= WEEK_MS;
+    return { due: now.getTime() - newest >= WEEK_MS, entries };
   } catch (e) {
     console.error("[maintenance] dump listing failed — backing up:", e);
-    return true;
+    return { due: true };
   }
 }
 
@@ -346,12 +356,16 @@ export async function runMaintenance(
     log,
   );
 
-  if (await backupDue(now)) {
+  const backupCheck = await backupDue(now);
+  if (backupCheck.due) {
     await runIsolated(
       report,
       "backup",
       async () => {
-        const { pushFailed, ...counts } = await runWeeklyBackup(now);
+        const { pushFailed, ...counts } = await runWeeklyBackup(
+          now,
+          backupCheck.entries,
+        );
         if (pushFailed) markFailed(report, "backup_push");
         return counts;
       },

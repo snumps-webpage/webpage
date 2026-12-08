@@ -7,7 +7,10 @@ import { getTable } from "$lib/server/data/tables";
 import { currentTerm } from "$lib/server/core/semester";
 import { formatPhoneForDisplay } from "$lib/utils";
 import { PUBLIC_EXECUTIVE_TITLES } from "$lib/domain/executive-profile";
-import { publicExecutiveResolver } from "$lib/server/services/executive-profiles";
+import {
+  createPublicExecutiveResolver,
+  type PublicExecutiveResolver,
+} from "$lib/server/services/executive-profiles";
 import { memberActivityIndex } from "$lib/server/public/member-activity";
 import { speakerDisplay } from "$lib/domain/speakers";
 
@@ -100,7 +103,26 @@ export async function getPublicMembers() {
 const PUBLIC_EXECUTIVE_ORDER = PUBLIC_EXECUTIVE_TITLES;
 
 export async function getPublicExecutives() {
-  const { terms } = await executiveHolders();
+  const { terms } = await executiveHolders({
+    latestOnly: false,
+    withProfiles: false,
+  });
+  return terms.map(({ term, holders }) => ({
+    term,
+    holders: holders.map(({ holder }) => holder),
+  }));
+}
+
+/**
+ * 루트 레이아웃 푸터 전용 — 최신 학기 회장·부회장만 반환한다.
+ * 과거 전 학기를 매 페이지 HTML에 직렬화하지 않고, 탈퇴한 현 회장단이 없으면
+ * `executive-profiles` 표도 읽지 않는다.
+ */
+export async function getCurrentPublicExecutives() {
+  const { terms } = await executiveHolders({
+    latestOnly: true,
+    withProfiles: false,
+  });
   return terms.map(({ term, holders }) => ({
     term,
     holders: holders.map(({ holder }) => holder),
@@ -110,10 +132,13 @@ export async function getPublicExecutives() {
 /**
  * 역대 회장단 페이지 전용 — holder마다 본인이 고른 공개 프로필을 붙인다
  * (services/executive-profiles). 루트 레이아웃은 모든 페이지에서
- * getPublicExecutives()를 부르므로, 프로필은 여기서만 싣는다.
+ * getCurrentPublicExecutives()를 부르므로, 프로필은 여기서만 싣는다.
  */
 export async function getPublicExecutiveHistory() {
-  const { terms, resolve } = await executiveHolders();
+  const { terms, resolve } = await executiveHolders({
+    latestOnly: false,
+    withProfiles: true,
+  });
   return terms.map(({ term, holders }) => ({
     term,
     holders: holders.map(({ holder, member }) => ({
@@ -126,15 +151,34 @@ export async function getPublicExecutiveHistory() {
 /**
  * 학기별 회장·부회장 — 공개 필드(holder)와, 해석용 명부 행(member)을 함께.
  * 탈퇴한 회장단도 자리는 남는다; 이름은 탈퇴하면서 남기기로 한 경우에만
- * 적힌다(publicExecutiveResolver).
+ * 적힌다(createPublicExecutiveResolver).
  */
-async function executiveHolders() {
+async function executiveHolders(options: {
+  latestOnly: boolean;
+  withProfiles: boolean;
+}): Promise<{
+  terms: {
+    term: string;
+    holders: {
+      holder: {
+        term: string;
+        title: string;
+        name: string;
+        contact: string | null;
+      };
+      member: Awaited<ReturnType<typeof getMemberDirectory>>[number];
+    }[];
+  }[];
+  resolve: PublicExecutiveResolver;
+}> {
   const term = currentTerm();
-  const [members, infos, legacyInfos, resolve] = await Promise.all([
+  const [members, infos, legacyInfos, preloadedProfiles] = await Promise.all([
     getMemberDirectory(),
     getTable("private-info"),
     getTable("legacy-private-info"),
-    publicExecutiveResolver(),
+    options.withProfiles
+      ? getTable("executive-profiles")
+      : Promise.resolve(null),
   ]);
   // 현 회장단 전화 조회 전용. 운영 행이 우선이고, 운영 행에 번호가 없을 때만
   // legacy(재가입 전 아카이브)로 내려간다. **공개 거부는 사람 단위다** — 운영
@@ -157,46 +201,56 @@ async function executiveHolders() {
     return phone ? formatPhoneForDisplay(phone) : null;
   };
 
-  const byTerm = new Map<
+  const rawByTerm = new Map<
     string,
-    {
-      holder: {
-        term: string;
-        title: string;
-        name: string;
-        contact: string | null;
-      };
-      member: (typeof members)[number];
-    }[]
+    { title: string; member: (typeof members)[number] }[]
   >();
   for (const m of members) {
     for (const r of m.roles) {
       if (!(PUBLIC_EXECUTIVE_ORDER as readonly string[]).includes(r.title))
         continue;
-      const list = byTerm.get(r.term) ?? [];
-      list.push({
-        holder: {
-          term: r.term,
-          title: r.title,
-          name: resolve.name(m),
-          // 현재 학기 회장/부회장만 전화 자동 공개 — 그 외는 null
-          contact: r.term === term ? contactFor(m) : null,
-        },
-        member: m,
-      });
-      byTerm.set(r.term, list);
+      const list = rawByTerm.get(r.term) ?? [];
+      list.push({ title: r.title, member: m });
+      rawByTerm.set(r.term, list);
     }
   }
+
+  const sortedTerms = [...rawByTerm.entries()].sort(([a], [b]) =>
+    b.localeCompare(a),
+  );
+  const selectedTerms = options.latestOnly
+    ? sortedTerms.slice(0, 1)
+    : sortedTerms;
+
+  const needsWithdrawnNames = selectedTerms.some(([, entries]) =>
+    entries.some((e) => e.member.status === "withdrawn"),
+  );
+  const profiles =
+    preloadedProfiles ??
+    (needsWithdrawnNames ? await getTable("executive-profiles") : []);
+  const resolve = createPublicExecutiveResolver({
+    infos,
+    legacyInfos,
+    profiles,
+  });
+
   const rank = (title: string) =>
     PUBLIC_EXECUTIVE_ORDER.indexOf(title as "회장");
-  const terms = [...byTerm.entries()]
-    .sort(([a], [b]) => b.localeCompare(a))
-    .map(([t, holders]) => ({
-      term: t,
-      holders: holders.sort(
-        (x, y) => rank(x.holder.title) - rank(y.holder.title),
-      ),
-    }));
+  const terms = selectedTerms.map(([t, entries]) => ({
+    term: t,
+    holders: entries
+      .map(({ title, member }) => ({
+        holder: {
+          term: t,
+          title,
+          name: resolve.name(member),
+          // 현재 학기 회장/부회장만 전화 자동 공개 — 그 외는 null
+          contact: t === term ? contactFor(member) : null,
+        },
+        member,
+      }))
+      .sort((x, y) => rank(x.holder.title) - rank(y.holder.title)),
+  }));
   return { terms, resolve };
 }
 

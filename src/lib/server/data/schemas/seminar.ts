@@ -40,14 +40,16 @@ export type SeminarPublicationStatus = z.infer<typeof SeminarPublicationStatus>;
 /** KST 기준 "HH:mm" — 화면이 읽는 시각. */
 const KST_TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
+const KST_CLOCK_FMT = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Asia/Seoul",
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: false,
+});
+
 /** 어떤 시간대로 적혀 있든 KST의 벽시계 시각을 뽑는다. */
 function kstClock(iso: string): string {
-  return new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Asia/Seoul",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  }).format(new Date(iso));
+  return KST_CLOCK_FMT.format(new Date(iso));
 }
 
 export const SeminarScheduleSchema = z

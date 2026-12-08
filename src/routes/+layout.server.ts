@@ -1,5 +1,5 @@
 import { building } from "$app/environment";
-import { getPublicExecutives } from "$lib/server/public/archive";
+import { getCurrentPublicExecutives } from "$lib/server/public/archive";
 import { hasPresenterEvents } from "$lib/server/services/events";
 import type { LayoutServerLoad } from "./$types";
 
@@ -15,29 +15,34 @@ import type { LayoutServerLoad } from "./$types";
  */
 export const load: LayoutServerLoad = async ({ locals }) => {
   const member = locals.member ?? null;
+  // Never let the footer fetch break a render or a prerender pass — the footer
+  // degrades to no-contact instead. Prerender builds skip it entirely.
+  //
+  // AWAITED ON PURPOSE (W-1). An unawaited promise here makes EVERY page a
+  // streamed response, and Kit's streaming branch constructs its Response
+  // without a status (kit#12533, kit#12987) — so unmatched routes and failed
+  // loads both answered 200 while rendering the 404/500 page. This load runs
+  // for error pages too, so the leak was total.
+  const [session, presenterEvents, executives] = await Promise.all([
+    member ? locals.auth() : Promise.resolve(null),
+    member
+      ? hasPresenterEvents(member.memberId).catch((e) => {
+          console.error("[nav] presenter lookup failed:", e);
+          return false;
+        })
+      : Promise.resolve(false),
+    building
+      ? Promise.resolve(null)
+      : getCurrentPublicExecutives().catch(() => null),
+  ]);
   return {
-    session: member ? await locals.auth() : null,
+    session,
     isAdmin: member?.isAdmin === true,
     isMember: !!member && member.status !== "withdrawn",
     memberStatus: member?.status ?? null,
     // A read failure must not hide the whole nav; the link degrades to hidden.
-    hasPresenterEvents: member
-      ? await hasPresenterEvents(member.memberId).catch((e) => {
-          console.error("[nav] presenter lookup failed:", e);
-          return false;
-        })
-      : false,
+    hasPresenterEvents: presenterEvents,
     application: null,
-    // Never let this fetch break a render or a prerender pass — the footer
-    // degrades to no-contact instead. Prerender builds skip it entirely.
-    //
-    // AWAITED ON PURPOSE (W-1). An unawaited promise here makes EVERY page a
-    // streamed response, and Kit's streaming branch constructs its Response
-    // without a status (kit#12533, kit#12987) — so unmatched routes and failed
-    // loads both answered 200 while rendering the 404/500 page. This load runs
-    // for error pages too, so the leak was total. Cost: the footer lookup now
-    // precedes the first byte; it reads four cached tables, two of which are
-    // the frozen ones on the 120s local TTL (W-19).
-    executives: building ? null : await getPublicExecutives().catch(() => null),
+    executives,
   };
 };

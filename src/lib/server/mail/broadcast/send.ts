@@ -96,6 +96,8 @@ interface LoadedBroadcast {
   subject: string;
   /** 발송 첨부(초안의 제거·미참조 cid 반영) */
   attachments: MailAttachment[];
+  /** 원본 HTML의 정화본 (초안과 무관, 미리보기 이미지 번호·본문 사진 판정용) */
+  originalHtml: string | null;
   /** 정화됐으나 꼬리말 없는 HTML (`cid:` 유지) */
   bareHtml: string | null;
   /** 정화 + 꼬리말까지 끝난 발송본 (`cid:` 유지) */
@@ -186,6 +188,7 @@ async function loadBroadcast(
         parsed,
         subject: parsed.subject,
         attachments: parsed.attachments,
+        originalHtml,
         bareHtml: originalHtml,
         body,
         draft: null,
@@ -215,6 +218,7 @@ async function loadBroadcast(
       parsed,
       subject: d.row.subject,
       attachments,
+      originalHtml,
       bareHtml,
       body,
       draft: d.row,
@@ -303,22 +307,42 @@ async function signPreviewImages(
   images: PreviewImage[],
   s3Key: string,
 ): Promise<string> {
-  let out = html;
-  let failed = 0;
-  for (const img of images) {
-    const re = cidRef(img.contentId);
-    if (!re.test(out)) continue;
-    re.lastIndex = 0;
-    const a = parsed.attachments.find((x) => x.contentId === img.contentId);
-    if (!a) continue;
-    const path = `${keyBase(s3Key)}/preview/${img.n}.${img.ext}`;
-    try {
-      await uploadStaged(path, a.content, a.mimeType);
-      const url = await createSignedStagedUrl(path, PREVIEW_IMAGE_TTL);
-      out = out.replace(re, () => url);
-    } catch {
-      failed++;
+  const byContentId = new Map<string, MailAttachment>();
+  for (const a of parsed.attachments) {
+    if (a.contentId && !byContentId.has(a.contentId)) {
+      byContentId.set(a.contentId, a);
     }
+  }
+  const base = keyBase(s3Key);
+  const targets = images
+    .map((img) => {
+      const re = cidRef(img.contentId);
+      if (!re.test(html)) return null;
+      re.lastIndex = 0;
+      const a = byContentId.get(img.contentId);
+      if (!a) return null;
+      return { img, re, a };
+    })
+    .filter((t): t is NonNullable<typeof t> => t !== null);
+
+  let failed = 0;
+  const signed = await Promise.all(
+    targets.map(async ({ img, re, a }) => {
+      const path = `${base}/preview/${img.n}.${img.ext}`;
+      try {
+        await uploadStaged(path, a.content, a.mimeType);
+        const url = await createSignedStagedUrl(path, PREVIEW_IMAGE_TTL);
+        return { re, url };
+      } catch {
+        failed++;
+        return null;
+      }
+    }),
+  );
+
+  let out = html;
+  for (const entry of signed) {
+    if (entry) out = out.replace(entry.re, () => entry.url);
   }
   if (failed > 0)
     console.error(`[Broadcast] ${failed} preview image(s) left as cid`);
@@ -334,15 +358,13 @@ export async function previewBroadcast(
 > {
   const r = await loadBroadcast(s3Key);
   if (!r.ok) return r;
-  const { parsed, body, bareHtml, subject, draft } = r.loaded;
+  const { parsed, body, originalHtml, bareHtml, subject, draft } = r.loaded;
   const [rcpt, existing] = await Promise.all([
     recipients(),
     findBroadcast(parsed.messageId),
   ]);
   // 번호는 원본 정화본 기준(초안과 무관). 꼬리말 없는 본문을 한 번만 서명하고
   // 꼬리말은 그 뒤에 붙임(꼬리말에는 cid가 없음).
-  const originalHtml =
-    parsed.html === null ? null : sanitizeMailHtml(parsed.html);
   const images = previewImages(parsed, originalHtml);
   const signedBare =
     bareHtml === null

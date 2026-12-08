@@ -33,12 +33,23 @@ import { getTable, mutate } from "$lib/server/data/tables";
  * 없으므로 회원 정보가 바뀌면 공개 프로필도 바로 바뀐다.
  */
 
-interface Sources {
+interface MemberSources {
   members: readonly Member[];
   legacyMembers: readonly Member[];
+}
+
+interface Sources extends MemberSources {
   infos: readonly PrivateInfo[];
   legacyInfos: readonly PrivateInfo[];
   profiles: readonly ExecutiveProfile[];
+}
+
+async function loadMemberSources(): Promise<MemberSources> {
+  const [members, legacyMembers] = await Promise.all([
+    getTable("members"),
+    getTable("legacy-members"),
+  ]);
+  return { members, legacyMembers };
 }
 
 async function loadSources(): Promise<Sources> {
@@ -60,7 +71,7 @@ interface Person {
   legacyOnly: boolean;
 }
 
-function resolvePerson(id: string, s: Sources): Person | null {
+function resolvePerson(id: string, s: MemberSources): Person | null {
   const current = s.members.find((m) => m.id === id || m.legacyMemberId === id);
   if (current) {
     const legacyRow =
@@ -105,6 +116,28 @@ function requireEligible(id: string, s: Sources): Person {
 }
 
 /** 운영 id의 행이 우선, 없으면 재가입 전 legacy id로 적어 둔 행. */
+function indexProfiles(
+  profiles: readonly ExecutiveProfile[],
+): Map<string, ExecutiveProfile> {
+  const map = new Map<string, ExecutiveProfile>();
+  for (const row of profiles) {
+    if (!map.has(row.memberId)) map.set(row.memberId, row);
+  }
+  return map;
+}
+
+function profileRowFromMap(
+  member: Member,
+  profileByMember: ReadonlyMap<string, ExecutiveProfile>,
+): ExecutiveProfile | undefined {
+  return (
+    profileByMember.get(member.id) ??
+    (member.legacyMemberId
+      ? profileByMember.get(member.legacyMemberId)
+      : undefined)
+  );
+}
+
 function profileRowFor(
   member: Member,
   profiles: readonly ExecutiveProfile[],
@@ -136,7 +169,10 @@ export interface LinkedValues {
  * 연동 원천 — 전화번호 공개와 같은 순서로 읽는다: 운영 private-info, 없으면
  * legacy(재가입 전 아카이브, 또는 legacy 전용 사람의 행).
  */
-function linkedResolver(s: Sources): (member: Member) => LinkedValues {
+function linkedResolver(s: {
+  infos: readonly PrivateInfo[];
+  legacyInfos: readonly PrivateInfo[];
+}): (member: Member) => LinkedValues {
   const infoBy = new Map(s.infos.map((i) => [i.memberId, i]));
   const legacyInfoBy = new Map(s.legacyInfos.map((i) => [i.memberId, i]));
   return (member) => {
@@ -152,24 +188,25 @@ function linkedResolver(s: Sources): (member: Member) => LinkedValues {
   };
 }
 
-/**
- * 공개 해석기 — 회장단 명단을 만드는 로드가 명부 행마다 부른다.
- *
- * - `name`: 자리에 적을 이름. 탈퇴 회원은 탈퇴하면서 이름을 남기기로 했을
- *   때만 그 이름이고, 아니면 WITHDRAWN_NAME이다 — 자리 자체는 언제나 남는다.
- *   고른 기록이 없는 탈퇴(이 기능 전)는 종전처럼 이름을 적는다.
- * - `profile`: 운영 회원은 공개 설정대로(연동은 지금 읽는다), 탈퇴 회원은
- *   탈퇴 때 고른 스냅숏대로. 공개할 값이 하나도 없으면 null.
- */
-export async function publicExecutiveResolver(): Promise<{
+export interface PublicExecutiveResolver {
   name: (member: Member) => string;
   profile: (member: Member) => PublicExecutiveProfile | null;
-}> {
-  const s = await loadSources();
+}
+
+/**
+ * 이미 읽어 둔 표들로 공개 해석기를 조립한다 — 호출부가 private-info·profiles를
+ * 중복 로드하지 않도록 분리.
+ */
+export function createPublicExecutiveResolver(s: {
+  infos: readonly PrivateInfo[];
+  legacyInfos: readonly PrivateInfo[];
+  profiles: readonly ExecutiveProfile[];
+}): PublicExecutiveResolver {
   const linked = linkedResolver(s);
+  const profileByMember = indexProfiles(s.profiles);
   const withdrawnView = (member: Member) =>
     member.status === "withdrawn"
-      ? (profileRowFor(member, s.profiles)?.afterWithdrawal ?? null)
+      ? (profileRowFromMap(member, profileByMember)?.afterWithdrawal ?? null)
       : undefined;
   const custom = (setting: { source: string; value?: string }) =>
     setting.source === "custom" ? (setting.value ?? null) : null;
@@ -193,7 +230,7 @@ export async function publicExecutiveResolver(): Promise<{
           bio: custom(kept.bio),
         });
       }
-      const row = profileRowFor(member, s.profiles);
+      const row = profileRowFromMap(member, profileByMember);
       if (!row) return null;
       const source = linked(member);
       const pick = (field: "department" | "cohort" | "email") => {
@@ -211,9 +248,27 @@ export async function publicExecutiveResolver(): Promise<{
   };
 }
 
+/**
+ * 공개 해석기 — 회장단 명단을 만드는 로드가 명부 행마다 부른다.
+ *
+ * - `name`: 자리에 적을 이름. 탈퇴 회원은 탈퇴하면서 이름을 남기기로 했을
+ *   때만 그 이름이고, 아니면 WITHDRAWN_NAME이다 — 자리 자체는 언제나 남는다.
+ *   고른 기록이 없는 탈퇴(이 기능 전)는 종전처럼 이름을 적는다.
+ * - `profile`: 운영 회원은 공개 설정대로(연동은 지금 읽는다), 탈퇴 회원은
+ *   탈퇴 때 고른 스냅숏대로. 공개할 값이 하나도 없으면 null.
+ */
+export async function publicExecutiveResolver(): Promise<PublicExecutiveResolver> {
+  const [infos, legacyInfos, profiles] = await Promise.all([
+    getTable("private-info"),
+    getTable("legacy-private-info"),
+    getTable("executive-profiles"),
+  ]);
+  return createPublicExecutiveResolver({ infos, legacyInfos, profiles });
+}
+
 /** 회원 설정에 "공개 프로필" 탭을 보일지 — 편집 자격과 같은 규칙. */
 export async function hasExecutiveHistory(id: string): Promise<boolean> {
-  const person = resolvePerson(id, await loadSources());
+  const person = resolvePerson(id, await loadMemberSources());
   return !!person && executiveRoles(person).length > 0;
 }
 
@@ -430,11 +485,23 @@ export interface ProfileCandidate {
 export async function listExecutiveProfileCandidates(): Promise<
   ProfileCandidate[]
 > {
-  const s = await loadSources();
-  const shadowed = new Set(s.members.map((m) => m.legacyMemberId));
-  const people = [
-    ...s.members.map((m) => resolvePerson(m.id, s)!),
-    ...s.legacyMembers
+  const [members, legacyMembers, profiles] = await Promise.all([
+    getTable("members"),
+    getTable("legacy-members"),
+    getTable("executive-profiles"),
+  ]);
+  const legacyById = new Map(legacyMembers.map((l) => [l.id, l]));
+  const profileByMember = indexProfiles(profiles);
+  const shadowed = new Set(members.map((m) => m.legacyMemberId));
+  const people: Person[] = [
+    ...members.map((m) => ({
+      member: m,
+      legacyRow: m.legacyMemberId
+        ? (legacyById.get(m.legacyMemberId) ?? null)
+        : null,
+      legacyOnly: false,
+    })),
+    ...legacyMembers
       .filter((l) => !shadowed.has(l.id))
       .map((l) => ({ member: l, legacyRow: null, legacyOnly: true })),
   ];
@@ -443,7 +510,7 @@ export async function listExecutiveProfileCandidates(): Promise<
       id: p.member.id,
       name: p.member.name,
       roles: executiveRoles(p),
-      hasProfile: !!profileRowFor(p.member, s.profiles),
+      hasProfile: !!profileRowFromMap(p.member, profileByMember),
       legacyOnly: p.legacyOnly,
       withdrawn: p.member.status === "withdrawn",
     }))

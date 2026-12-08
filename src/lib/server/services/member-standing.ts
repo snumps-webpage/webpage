@@ -70,14 +70,16 @@ export async function promoteQualifiedMembers(now: Date): Promise<number> {
       };
     });
   });
-  for (const targetId of promoted) {
-    await audit({
-      actorMemberId: "system",
-      action: "member.auto-promote",
-      targetTable: "members",
-      targetId,
-      detail: { status: "regular" },
-    });
-  }
+  await Promise.all(
+    promoted.map((targetId) =>
+      audit({
+        actorMemberId: "system",
+        action: "member.auto-promote",
+        targetTable: "members",
+        targetId,
+        detail: { status: "regular" },
+      }),
+    ),
+  );
   return promoted.length;
 }
