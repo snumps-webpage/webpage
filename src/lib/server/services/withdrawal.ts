@@ -1,3 +1,4 @@
+import type { AuthenticatedActor } from "$lib/server/core/actor";
 import { nowKstIso } from "$lib/server/core/time";
 import { withdrawalGraceEndsAt } from "$lib/domain/account";
 import { getTable } from "$lib/server/data/tables";
@@ -20,6 +21,7 @@ export interface TripleConfirmation {
 export async function requestWithdrawal(
   memberId: string,
   confirmation: TripleConfirmation,
+  actor: AuthenticatedActor,
 ): Promise<void> {
   // All three factors, server-side, in one shot (§4-7); an active organizer
   // must hand over first (STU-07 or admin transfer). The checks, the status
@@ -27,6 +29,7 @@ export async function requestWithdrawal(
   // one transaction (flow_request_withdrawal).
   await callFlow("flow_request_withdrawal", {
     memberId,
+    actor,
     ackInfo: confirmation.ackInfo,
     ackDataPolicy: confirmation.ackDataPolicy,
     confirmName: confirmation.confirmName.trim(),
@@ -36,10 +39,14 @@ export async function requestWithdrawal(
 }
 
 /** Self-cancellation from /withdraw/pending — restores the pre-withdrawal status. */
-export async function cancelWithdrawal(memberId: string): Promise<void> {
+export async function cancelWithdrawal(
+  memberId: string,
+  actor: AuthenticatedActor,
+): Promise<void> {
   await callFlow("flow_member_withdrawal", {
     memberId,
     op: "cancel",
+    actor,
     actorId: memberId,
     now: nowKstIso(),
     ...auditStamp(),

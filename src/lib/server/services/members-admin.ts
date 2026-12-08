@@ -1,7 +1,7 @@
 import { AppError, definedOnly } from "$lib/server/core/errors";
 import { nowKstIso } from "$lib/server/core/time";
 import { withdrawalGraceEndsAt } from "$lib/domain/account";
-import { isBootstrapAdminActorId } from "$lib/server/core/admin-bootstrap";
+import type { AuthenticatedActor } from "$lib/server/core/actor";
 import {
   memberRolesSchema,
   type ActiveMemberStatus,
@@ -159,64 +159,41 @@ export async function updateRoles(
 export async function setAdmin(
   targetId: string,
   isAdmin: boolean,
-  actorId: string,
+  actor: AuthenticatedActor,
 ): Promise<void> {
-  if (targetId === actorId && !isAdmin) {
-    throw new AppError("CONFLICT", {
-      userMessage: "본인의 관리자 권한은 회수할 수 없습니다.",
-    });
-  }
-  await mutate("members", (rows) => {
-    const idx = rows.findIndex((m) => m.id === targetId);
-    if (idx === -1) throw new AppError("NOT_FOUND");
-    rows[idx] = { ...rows[idx], isAdmin };
-    // Admins who can still act: a withdrawn row cannot, and the env bootstrap
-    // admin has no row but stays admin (adversarial review L2).
-    const remains =
-      isBootstrapAdminActorId(actorId) ||
-      rows.some((m) => m.isAdmin && m.status !== "withdrawn");
-    if (!remains) {
-      throw new AppError("CONFLICT", {
-        userMessage: "마지막 관리자의 권한은 회수할 수 없습니다.",
-      });
-    }
-    return rows;
-  });
-  await audit({
-    actorMemberId: actorId,
-    action: "member.set-admin",
-    targetTable: "members",
-    targetId,
-    detail: { isAdmin },
-  });
+  await callFlow(
+    "flow_set_admin_authorized",
+    {
+      targetId,
+      isAdmin,
+      actor,
+      ...auditStamp(),
+    },
+    {
+      messages: {
+        "self-revocation": "본인의 관리자 권한은 회수할 수 없습니다.",
+        "last-admin": "마지막 관리자의 권한은 회수할 수 없습니다.",
+      },
+    },
+  );
 }
 
 export async function updatePrivateInfo(
   targetMemberId: string,
   patch: Partial<{ phone: string; background: string; email: string }>,
-  actorId: string,
+  actor: AuthenticatedActor,
 ): Promise<void> {
-  // The email is the login key (resolveMember takes the first match): stored
-  // normalized, and never shared — a second row with the same address would
-  // hand one member's login to the other's record (audit LB25-1).
-  const email =
-    patch.email === undefined ? undefined : patch.email.trim().toLowerCase();
-  await mutate("private-info", (rows) => {
-    const idx = rows.findIndex((p) => p.memberId === targetMemberId);
-    if (idx === -1) throw new AppError("NOT_FOUND");
-    if (
-      email &&
-      rows.some((p, i) => i !== idx && p.email.trim().toLowerCase() === email)
-    ) {
-      throw new AppError("CONFLICT", {
-        userMessage: "다른 회원이 이미 쓰는 이메일입니다.",
-      });
-    }
-    rows[idx] = { ...rows[idx], ...definedOnly({ ...patch, email }) };
-    return rows;
-  });
+  await callFlow(
+    "flow_update_private_info_authorized",
+    {
+      targetId: targetMemberId,
+      patch: definedOnly(patch),
+      actor,
+    },
+    { messages: { "duplicate-email": "다른 회원이 이미 쓰는 이메일입니다." } },
+  );
   await audit({
-    actorMemberId: actorId,
+    actorMemberId: actor.memberId,
     action: "private-info.update",
     targetTable: "private-info",
     targetId: targetMemberId,
@@ -230,12 +207,13 @@ export async function updatePrivateInfo(
 
 export async function holdWithdrawal(
   targetId: string,
-  actorId: string,
+  actor: AuthenticatedActor,
 ): Promise<void> {
   await callFlow("flow_member_withdrawal", {
     memberId: targetId,
     op: "hold",
-    actorId,
+    actorId: actor.memberId,
+    actor,
     now: nowKstIso(),
     ...auditStamp(),
   });
@@ -244,12 +222,13 @@ export async function holdWithdrawal(
 /** Releasing a hold restarts the one-month clock (§7-3). */
 export async function releaseWithdrawalHold(
   targetId: string,
-  actorId: string,
+  actor: AuthenticatedActor,
 ): Promise<void> {
   await callFlow("flow_member_withdrawal", {
     memberId: targetId,
     op: "release",
-    actorId,
+    actorId: actor.memberId,
+    actor,
     now: nowKstIso(),
     ...auditStamp(),
   });

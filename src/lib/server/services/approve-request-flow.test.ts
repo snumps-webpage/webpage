@@ -1,3 +1,5 @@
+vi.mock("$env/dynamic/private", () => ({ env: {} }));
+import { seedStudyActor } from "$lib/server/services/study-actor-fixture";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock(
@@ -144,7 +146,10 @@ describe("study request: approve ∥ withdraw", () => {
       const req = await studyRequest();
 
       await Promise.allSettled([
-        approveStudy(req.id),
+        approveStudy(
+          req.id,
+          await seedStudyActor("study-admin", { admin: true }),
+        ),
         withdrawStudyRequest(req.id, REQUESTER),
       ]);
 

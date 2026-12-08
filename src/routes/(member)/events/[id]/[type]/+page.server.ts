@@ -52,7 +52,7 @@ export const load: PageServerLoad = async ({ params, locals, url }) => {
       : null;
 
   return {
-    event: { ...event, date: event.date.start },
+    event: { title: event.title, type: event.type, date: event.date.start },
     context,
     user: session.user,
     actionType: "attend",

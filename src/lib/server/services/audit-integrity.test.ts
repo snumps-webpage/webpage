@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const races = vi.hoisted(() => ({
@@ -7,6 +8,8 @@ const races = vi.hoisted(() => ({
 
 // Real SQL and CAS writes. Delay only the connection/link commit boundary so
 // the competing administrator's change deterministically commits first.
+vi.mock("$env/dynamic/private", () => ({ env: {} }));
+
 vi.mock("$lib/server/data/store", async () => {
   const real = await import("$lib/server/data/store-memory");
   async function beforeConnect() {
@@ -63,6 +66,40 @@ import { approveStudy, submitStudyRequest } from "./studies";
 import { requestWithdrawal } from "./withdrawal";
 import integrityMigration from "/supabase/migrations/20261104000000_audit_integrity.sql?raw";
 
+const actorFor = (memberId: string) => ({
+  kind: "member" as const,
+  memberId,
+  emailHash: createHash("sha256")
+    .update(`${memberId}@example.invalid`.toLowerCase())
+    .digest("hex"),
+});
+async function seedIdentity(memberId: string) {
+  await mutate("private-info", (rows) => [
+    ...rows,
+    {
+      id: `p-${memberId}`,
+      memberId,
+      email: `${memberId}@example.invalid`,
+      phone: "",
+      background: "",
+      studentId: "",
+      mailPrefs: { announcements: true },
+      hidePublicPhone: false,
+      sourceRequestId: null,
+    },
+  ]);
+  await mutate("registrations", (rows) => [
+    ...rows,
+    {
+      id: `r-${memberId}`,
+      memberId,
+      term: currentTerm(),
+      registeredAt: nowKstIso(),
+      sourceRequestId: null,
+    },
+  ]);
+}
+
 const codeIs = (code: string) => (e: unknown) =>
   e instanceof AppError && e.code === code;
 
@@ -75,7 +112,7 @@ beforeEach(async () => {
 });
 afterEach(expectTablesValid);
 
-async function registeredMember() {
+async function registeredMember(isAdmin = false) {
   const id = newId();
   await mutate("members", (rows) => [
     ...rows,
@@ -91,7 +128,7 @@ async function registeredMember() {
       alumniRevoked: false,
       alumniRevocationReason: null,
       roles: [],
-      isAdmin: false,
+      isAdmin,
       publicContact: null,
       project: null,
       legacyMemberId: null,
@@ -108,6 +145,7 @@ async function registeredMember() {
       sourceRequestId: null,
     },
   ]);
+  await seedIdentity(id);
   return id;
 }
 const proposal = (requesterId: string) =>
@@ -129,13 +167,18 @@ describe("study approval appoints an eligible stored requester", () => {
   it("refuses after the requester withdraws, keeping the request pending", async () => {
     const requesterId = await registeredMember();
     const request = await proposal(requesterId);
-    await requestWithdrawal(requesterId, {
-      ackInfo: true,
-      ackDataPolicy: true,
-      confirmName: "Synthetic",
-    });
+    const adminId = await registeredMember(true);
+    await requestWithdrawal(
+      requesterId,
+      {
+        ackInfo: true,
+        ackDataPolicy: true,
+        confirmName: "Synthetic",
+      },
+      actorFor(requesterId),
+    );
 
-    await expect(approveStudy(request.id)).rejects.toSatisfy(
+    await expect(approveStudy(request.id, actorFor(adminId))).rejects.toSatisfy(
       codeIs("VALIDATION_FAILED"),
     );
 
@@ -145,7 +188,8 @@ describe("study approval appoints an eligible stored requester", () => {
 
   it("refuses a requester no longer on the operating roster", async () => {
     const request = await proposal(newId());
-    await expect(approveStudy(request.id)).rejects.toSatisfy(
+    const adminId = await registeredMember(true);
+    await expect(approveStudy(request.id, actorFor(adminId))).rejects.toSatisfy(
       codeIs("VALIDATION_FAILED"),
     );
     expect(await getTable("studies")).toEqual([]);
@@ -154,7 +198,8 @@ describe("study approval appoints an eligible stored requester", () => {
   it("approves an active requester as organizer and participant", async () => {
     const requesterId = await registeredMember();
     const request = await proposal(requesterId);
-    await approveStudy(request.id);
+    const adminId = await registeredMember(true);
+    await approveStudy(request.id, actorFor(adminId));
     expect((await getTable("studies"))[0]).toMatchObject({
       organizerIds: [requesterId],
       participantIds: [requesterId],
@@ -164,13 +209,18 @@ describe("study approval appoints an eligible stored requester", () => {
   it("keeps withdrawal and approval from both succeeding", async () => {
     const requesterId = await registeredMember();
     const request = await proposal(requesterId);
+    const adminId = await registeredMember(true);
     const outcomes = await Promise.allSettled([
-      approveStudy(request.id),
-      requestWithdrawal(requesterId, {
-        ackInfo: true,
-        ackDataPolicy: true,
-        confirmName: "Synthetic",
-      }),
+      approveStudy(request.id, actorFor(adminId)),
+      requestWithdrawal(
+        requesterId,
+        {
+          ackInfo: true,
+          ackDataPolicy: true,
+          confirmName: "Synthetic",
+        },
+        actorFor(requesterId),
+      ),
     ]);
     expect(outcomes.filter((o) => o.status === "fulfilled")).toHaveLength(1);
     const [member] = await getTable("members");
@@ -218,14 +268,18 @@ describe("activity connection reads and writes in one transaction", () => {
 describe("activity study links judge the type under the write lock", () => {
   it("refuses a type changed to a seminar after the caller read", async () => {
     const organizerId = await registeredMember();
-    const study = await createStudy({
-      title: "Synthetic study",
-      semester: "26-2",
-      textbook: "",
-      description: "",
-      note: "",
-      organizerIds: [organizerId],
-    });
+    const adminId = await registeredMember(true);
+    const study = await createStudy(
+      {
+        title: "Synthetic study",
+        semester: "26-2",
+        textbook: "",
+        description: "",
+        note: "",
+        organizerIds: [organizerId],
+      },
+      actorFor(adminId),
+    );
     const row = await activity();
     races.beforeLink = () => updateActivity(row.id, { type: "세미나" });
 

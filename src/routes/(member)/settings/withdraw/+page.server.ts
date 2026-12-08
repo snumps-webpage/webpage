@@ -6,7 +6,7 @@ import {
   getWithdrawalChoices,
   recordWithdrawalChoice,
 } from "$lib/server/services/executive-profiles";
-import { handleUserAction } from "$lib/server/auth-guards";
+import { handleUserAction, requireActor } from "$lib/server/auth-guards";
 import { requestWithdrawal } from "$lib/server/services/withdrawal";
 import { getTable } from "$lib/server/data/tables";
 import type { PageServerLoad } from "./$types";
@@ -58,7 +58,11 @@ export const actions = {
       // only while withdrawn, so a refused request below leaves it inert.
       await recordWithdrawalChoice(memberId, parseWithdrawalKeepForm(data));
       // A member who still organizes a study gets CONFLICT from the service.
-      await requestWithdrawal(memberId, parsed.data);
+      await requestWithdrawal(
+        memberId,
+        parsed.data,
+        await requireActor(locals),
+      );
 
       // Notification failure must not undo the withdrawal itself.
       const sent = await notifyExecutivesOfWithdrawal(locals.member!.name);

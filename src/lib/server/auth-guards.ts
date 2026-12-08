@@ -9,6 +9,7 @@ import {
   type HttpError,
 } from "@sveltejs/kit";
 import type { Session } from "@auth/sveltekit";
+import { buildActor, type AuthenticatedActor } from "./core/actor";
 import { hasCapability, type Capability } from "./core/capabilities";
 import { AppError, ERR, type ErrCode } from "./core/errors";
 import { resolveMember } from "./guards/resolve-member";
@@ -70,7 +71,7 @@ async function resolveAdminContext(
   locals: App.Locals,
 ): Promise<{ session: AuthenticatedSession; member: MemberContext } | null> {
   const ctx = await resolveMemberContext(locals);
-  if (!ctx?.member?.isAdmin) return null;
+  if (!ctx?.member?.isAdmin || ctx.member.status === "withdrawn") return null;
   return { session: ctx.session, member: ctx.member };
 }
 
@@ -117,7 +118,9 @@ export async function resolveAdminAccess(
 ): Promise<"ok" | "unauthenticated" | "not-admin"> {
   const ctx = await resolveMemberContext(locals);
   if (!ctx) return "unauthenticated";
-  return ctx.member?.isAdmin ? "ok" : "not-admin";
+  return ctx.member?.isAdmin && ctx.member.status !== "withdrawn"
+    ? "ok"
+    : "not-admin";
 }
 
 /**
@@ -303,4 +306,13 @@ export async function ensureOrganizer(studyId: string, memberId: string) {
     throw new AppError("FORBIDDEN");
   }
   return study;
+}
+
+/** Builds identity from the signed session, never from action form fields. */
+export async function requireActor(
+  locals: App.Locals,
+): Promise<AuthenticatedActor> {
+  const ctx = await resolveMemberContext(locals);
+  if (!ctx?.member) throw new AppError("FORBIDDEN");
+  return buildActor(ctx.member, ctx.session.user.email);
 }

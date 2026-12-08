@@ -1,3 +1,4 @@
+import { requireActor } from "$lib/server/auth-guards";
 import { dev } from "$app/environment";
 import { fail } from "@sveltejs/kit";
 import { handleUserAction, requireCapability } from "$lib/server/auth-guards";
@@ -523,7 +524,11 @@ export const actions = {
       if (!member) throw new AppError("FORBIDDEN");
       // `/` is public-zone: the guard's POST capability gate never runs here.
       requireCapability(locals, CAPABILITIES.PARTICIPATE);
-      await acceptTransfer(studyId, member.memberId);
+      await acceptTransfer(
+        studyId,
+        member.memberId,
+        await requireActor(locals),
+      );
       return {};
     });
   },
@@ -540,7 +545,11 @@ export const actions = {
       const member = locals.member;
       if (!member) throw new AppError("FORBIDDEN");
       requireCapability(locals, CAPABILITIES.PARTICIPATE);
-      await declineTransfer(studyId, member.memberId);
+      await declineTransfer(
+        studyId,
+        member.memberId,
+        await requireActor(locals),
+      );
       return {};
     });
   },

@@ -1,3 +1,4 @@
+import { requireActor } from "$lib/server/auth-guards";
 import { error, fail } from "@sveltejs/kit";
 import { ensureAdmin, handleAdminAction } from "$lib/server/auth-guards";
 import { formText, fieldIssues } from "$lib/domain/form-data";
@@ -9,7 +10,6 @@ import {
 import { kstInputToIso } from "$lib/server/core/time";
 import { getTable } from "$lib/server/data/tables";
 import {
-  assertStudyAdmin,
   createAdminStudySession,
   updateAdminStudySession,
   cancelAdminStudySession,
@@ -27,7 +27,7 @@ import type { PageServerLoad } from "./$types";
 
 export const load = (async (ctx) => {
   await ensureAdmin(ctx.locals, { silent: true });
-  await assertStudyAdmin(ctx.locals.member!.memberId);
+
   const [studies, events, activities, members, pickers, directory] =
     await Promise.all([
       getTable("studies"),
@@ -103,7 +103,7 @@ export const actions = {
         params.id,
         kstInputToIso(parsed.data.startedAtLocal),
         parsed.data.title,
-        locals.member!.memberId,
+        await requireActor(locals),
       );
       return { operation: "sessionCreated" };
     }),
@@ -123,7 +123,7 @@ export const actions = {
           title: parsed.data.title,
           dateIso: kstInputToIso(parsed.data.startedAtLocal),
         },
-        locals.member!.memberId,
+        await requireActor(locals),
       );
       return { operation: "sessionUpdated" };
     }),
@@ -136,7 +136,7 @@ export const actions = {
       await cancelAdminStudySession(
         params.id,
         parsed.data.eventId,
-        locals.member!.memberId,
+        await requireActor(locals),
       );
       return { operation: "sessionCancelled" };
     }),
@@ -153,13 +153,12 @@ export const actions = {
         data
           .getAll("attendeeIds")
           .filter((id): id is string => typeof id === "string"),
-        locals.member!.memberId,
+        await requireActor(locals),
       );
       return { operation: "attendanceSaved" };
     }),
   setParticipants: async ({ request, locals, params }: Ctx) =>
     handleAdminAction(locals, async () => {
-      await assertStudyAdmin(locals.member!.memberId);
       const data = await request.formData();
       await setStudyParticipants(
         params.id,
@@ -172,11 +171,10 @@ export const actions = {
     }),
   setOrganizer: async ({ request, locals, params }: Ctx) =>
     handleAdminAction(locals, async () => {
-      await assertStudyAdmin(locals.member!.memberId);
       await setOrganizer(
         params.id,
         formText(await request.formData(), "organizerId"),
-        locals.member!.memberId,
+        await requireActor(locals),
       );
       return { operation: "studyOrganizerSet" };
     }),

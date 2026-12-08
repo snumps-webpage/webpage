@@ -1,5 +1,9 @@
 import { error, fail } from "@sveltejs/kit";
-import { ensureAdmin, handleAdminAction } from "$lib/server/auth-guards";
+import {
+  ensureAdmin,
+  handleAdminAction,
+  requireActor,
+} from "$lib/server/auth-guards";
 import { getTable } from "$lib/server/data/tables";
 import { getPrivateInfoOf } from "$lib/server/data/repos";
 import { audit } from "$lib/server/data/audit";
@@ -175,7 +179,11 @@ export const actions = {
       if (!parsed.success) {
         return invalid(fieldIssues(parsed.error), values);
       }
-      await setAdmin(params.id, parsed.data.isAdmin, locals.member!.memberId);
+      await setAdmin(
+        params.id,
+        parsed.data.isAdmin,
+        await requireActor(locals),
+      );
       return {};
     });
   },
@@ -199,7 +207,7 @@ export const actions = {
           background: parsed.data.background,
           email: parsed.data.email,
         },
-        locals.member!.memberId,
+        await requireActor(locals),
       );
       return {};
     });
@@ -207,14 +215,14 @@ export const actions = {
 
   holdWithdrawal: async ({ locals, params }: Ctx) => {
     return handleAdminAction(locals, async () => {
-      await holdWithdrawal(params.id, locals.member!.memberId);
+      await holdWithdrawal(params.id, await requireActor(locals));
       return {};
     });
   },
 
   releaseWithdrawalHold: async ({ locals, params }: Ctx) => {
     return handleAdminAction(locals, async () => {
-      await releaseWithdrawalHold(params.id, locals.member!.memberId);
+      await releaseWithdrawalHold(params.id, await requireActor(locals));
       return {};
     });
   },

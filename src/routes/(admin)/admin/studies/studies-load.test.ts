@@ -1,3 +1,5 @@
+vi.mock("$env/dynamic/private", () => ({ env: {} }));
+import { seedStudyActor } from "$lib/server/services/study-actor-fixture";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock(
@@ -21,7 +23,7 @@ import { load } from "./+page.server";
 const admin = {
   member: {
     memberId: "admin",
-    privateInfoId: null,
+    privateInfoId: "actor-pi-admin",
     name: "관리자",
     status: "regular",
     isAdmin: true,
@@ -62,6 +64,8 @@ beforeEach(async () => {
   ]) {
     await invalidateCache(`table_${t}`);
   }
+
+  await seedStudyActor("admin", { admin: true, email: "admin@snu.ac.kr" });
 });
 
 describe("admin study records", () => {

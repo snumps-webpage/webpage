@@ -1,4 +1,7 @@
+import { createHash } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("$env/dynamic/private", () => ({ env: {} }));
 
 vi.mock(
   "$lib/server/data/store",
@@ -68,6 +71,12 @@ beforeEach(async () => {
   ]);
 });
 
+const adminActor = {
+  kind: "member" as const,
+  memberId: "bob",
+  emailHash: createHash("sha256").update("bob@snu.ac.kr").digest("hex"),
+};
+
 const isConflict = (e: unknown) =>
   e instanceof AppError && e.code === "CONFLICT";
 
@@ -76,7 +85,7 @@ describe("updatePrivateInfo keeps the login email unique", () => {
     "refuses to give one member another member's address (%s)",
     async (email) => {
       await expect(
-        updatePrivateInfo("bob", { email }, "admin"),
+        updatePrivateInfo("bob", { email }, adminActor),
       ).rejects.toSatisfy(isConflict);
 
       const bob = (await getTable("private-info")).find(
@@ -89,8 +98,8 @@ describe("updatePrivateInfo keeps the login email unique", () => {
   );
 
   it("still lets a member keep, re-case or change their own address", async () => {
-    await updatePrivateInfo("bob", { email: "BOB@snu.ac.kr" }, "admin");
-    await updatePrivateInfo("bob", { email: "bob2@snu.ac.kr" }, "admin");
+    await updatePrivateInfo("bob", { email: "BOB@snu.ac.kr" }, adminActor);
+    await updatePrivateInfo("bob", { email: "bob2@snu.ac.kr" }, adminActor);
     expect((await resolveMember("bob2@snu.ac.kr"))?.memberId).toBe("bob");
   });
 });

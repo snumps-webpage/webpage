@@ -1,5 +1,5 @@
 import { redirect } from "@sveltejs/kit";
-import { handleUserAction } from "$lib/server/auth-guards";
+import { handleUserAction, requireActor } from "$lib/server/auth-guards";
 import {
   cancelWithdrawal,
   getWithdrawalState,
@@ -16,7 +16,10 @@ export const load: PageServerLoad = async ({ locals }) => {
 export const actions = {
   cancelWithdrawal: async ({ locals }: { locals: App.Locals }) => {
     return handleUserAction(locals, async () => {
-      await cancelWithdrawal(locals.member!.memberId);
+      await cancelWithdrawal(
+        locals.member!.memberId,
+        await requireActor(locals),
+      );
       throw redirect(303, "/");
     });
   },

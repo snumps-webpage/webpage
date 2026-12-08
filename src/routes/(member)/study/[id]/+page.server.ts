@@ -1,3 +1,4 @@
+import { requireActor } from "$lib/server/auth-guards";
 import { error } from "@sveltejs/kit";
 import { handleUserAction } from "$lib/server/auth-guards";
 import { getTable } from "$lib/server/data/tables";
@@ -56,14 +57,22 @@ type Ctx = { locals: App.Locals; params: { id: string } };
 export const actions = {
   join: async ({ locals, params }: Ctx) => {
     return handleUserAction(locals, async () => {
-      await joinStudy(params.id, locals.member!.memberId);
+      await joinStudy(
+        params.id,
+        locals.member!.memberId,
+        await requireActor(locals),
+      );
       return {};
     });
   },
 
   leave: async ({ locals, params }: Ctx) => {
     return handleUserAction(locals, async () => {
-      await leaveStudy(params.id, locals.member!.memberId);
+      await leaveStudy(
+        params.id,
+        locals.member!.memberId,
+        await requireActor(locals),
+      );
       return {};
     });
   },

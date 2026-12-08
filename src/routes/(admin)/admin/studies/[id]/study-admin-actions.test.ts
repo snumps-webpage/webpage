@@ -1,3 +1,5 @@
+vi.mock("$env/dynamic/private", () => ({ env: {} }));
+import { seedStudyActor } from "$lib/server/services/study-actor-fixture";
 import { beforeEach, expect, it, vi } from "vitest";
 vi.mock(
   "$lib/server/data/store",
@@ -84,6 +86,7 @@ beforeEach(async () => {
       },
     ],
   });
+  await seedStudyActor("admin", { admin: true, email: "admin@snu.ac.kr" });
 });
 it("uses the authenticated admin actor and URL study when creating a session", async () => {
   expect(actions()).toBeDefined();

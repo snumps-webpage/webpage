@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("$env/dynamic/private", () => ({ env: {} }));
+
 vi.mock(
   "$lib/server/data/store",
   () => import("$lib/server/data/store-memory"),
@@ -27,7 +29,7 @@ import { actions } from "./+page.server";
 const admin = {
   member: {
     memberId: "admin",
-    privateInfoId: null,
+    privateInfoId: "p-admin",
     name: "관리자",
     status: "regular",
     isAdmin: true,
@@ -112,8 +114,19 @@ beforeEach(async () => {
   for (const t of ["members", "private-info"]) {
     await invalidateCache(`table_${t}`);
   }
-  await mutate("members", () => [structuredClone(member)]);
-  await mutate("private-info", () => [structuredClone(privateInfo)]);
+  await mutate("members", () => [
+    structuredClone(member),
+    { ...structuredClone(member), id: "admin", name: "관리자", isAdmin: true },
+  ]);
+  await mutate("private-info", () => [
+    structuredClone(privateInfo),
+    {
+      ...structuredClone(privateInfo),
+      id: "p-admin",
+      memberId: "admin",
+      email: "admin@snu.ac.kr",
+    },
+  ]);
 });
 
 describe("updateMember", () => {
@@ -346,16 +359,33 @@ describe("setAdmin", () => {
     expect((await storedMember()).isAdmin).toBe(false);
   });
 
-  it("refuses to revoke the last admin and says why", async () => {
+  it("refuses self-revocation by the only current admin and says why", async () => {
     await mutate("members", () => [{ ...member, isAdmin: true }]);
-
-    const result = await post("setAdmin", { isAdmin: "false" });
-
+    const result = await actions.setAdmin({
+      ...(() => {
+        const body = new FormData();
+        body.set("isAdmin", "false");
+        return {
+          request: new Request("http://localhost/admin/members/m1?/setAdmin", {
+            method: "POST",
+            body,
+          }),
+        };
+      })(),
+      params: { id: ID },
+      locals: {
+        member: { ...admin.member!, memberId: ID, privateInfoId: "p1" },
+        auth: async () => ({
+          user: { email: "hong@snu.ac.kr", name: member.name },
+          expires: "",
+        }),
+      } as App.Locals,
+    });
     expect(result).toMatchObject({
       status: 409,
       data: {
         error: "CONFLICT",
-        message: "마지막 관리자의 권한은 회수할 수 없습니다.",
+        message: "본인의 관리자 권한은 회수할 수 없습니다.",
       },
     });
     expect((await storedMember()).isAdmin).toBe(true);

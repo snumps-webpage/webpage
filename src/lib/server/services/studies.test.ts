@@ -1,3 +1,5 @@
+vi.mock("$env/dynamic/private", () => ({ env: {} }));
+import { seedStudyActor } from "$lib/server/services/study-actor-fixture";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock(
@@ -105,7 +107,10 @@ describe("proposal → approval (STU-01 / ADM-16)", () => {
       semester: "26-2",
       requesterId: "m-req",
     });
-    await approveStudy(req.id);
+    await approveStudy(
+      req.id,
+      await seedStudyActor("study-admin", { admin: true }),
+    );
 
     const study = (await getTable("studies"))[0];
     expect(study.organizerIds).toEqual(["m-req"]);
@@ -114,9 +119,12 @@ describe("proposal → approval (STU-01 / ADM-16)", () => {
     expect((await getTable("study-requests"))[0].status).toBe("approved");
 
     // idempotent re-run
-    await expect(approveStudy(req.id)).rejects.toSatisfy(
-      (e) => e instanceof AppError && e.code === "CONFLICT",
-    );
+    await expect(
+      approveStudy(
+        req.id,
+        await seedStudyActor("study-admin", { admin: true }),
+      ),
+    ).rejects.toSatisfy((e) => e instanceof AppError && e.code === "CONFLICT");
     expect(await getTable("studies")).toHaveLength(1);
   });
 });
@@ -124,39 +132,43 @@ describe("proposal → approval (STU-01 / ADM-16)", () => {
 describe("participation (STU-02/04)", () => {
   it("join gates on recruiting; accept moves pending → participant", async () => {
     const s = await seedStudy();
-    await joinStudy(s.id, "m1");
-    await joinStudy(s.id, "m1"); // idempotent
+    await joinStudy(s.id, "m1", await seedStudyActor("m1"));
+    await joinStudy(s.id, "m1", await seedStudyActor("m1")); // idempotent
     expect((await getTable("studies"))[0].pendingParticipantIds).toEqual([
       "m1",
     ]);
 
-    await acceptParticipant(s.id, "m1");
+    await acceptParticipant(s.id, "m1", await seedStudyActor("org"));
     const updated = (await getTable("studies"))[0];
     expect(updated.participantIds).toContain("m1");
     expect(updated.pendingParticipantIds).toEqual([]);
 
-    await setStudyStatus(s.id, "ongoing");
-    await expect(joinStudy(s.id, "m2")).rejects.toSatisfy(
+    await setStudyStatus(s.id, "ongoing", await seedStudyActor("org"));
+    await expect(
+      joinStudy(s.id, "m2", await seedStudyActor("m2")),
+    ).rejects.toSatisfy(
       (e) => e instanceof AppError && e.code === "STUDY_NOT_RECRUITING",
     );
   });
 
   it("the organizer cannot leave — hand over first", async () => {
     const s = await seedStudy();
-    await expect(leaveStudy(s.id, "org")).rejects.toSatisfy(
-      (e) => e instanceof AppError && e.code === "CONFLICT",
-    );
+    await expect(
+      leaveStudy(s.id, "org", await seedStudyActor("org")),
+    ).rejects.toSatisfy((e) => e instanceof AppError && e.code === "CONFLICT");
   });
 
   // LB31-4: accept moved ANY posted id into participantIds — someone who
   // never asked, or asked and left — and so into the attendance pool.
   it("accept refuses a member who is not waiting", async () => {
     const s = await seedStudy({ participantIds: ["org", "p1"] });
-    await joinStudy(s.id, "m1");
-    await leaveStudy(s.id, "m1"); // asked, then withdrew the request
+    await joinStudy(s.id, "m1", await seedStudyActor("m1"));
+    await leaveStudy(s.id, "m1", await seedStudyActor("m1")); // asked, then withdrew the request
 
     for (const id of ["m1", "stranger"]) {
-      await expect(acceptParticipant(s.id, id)).rejects.toSatisfy(
+      await expect(
+        acceptParticipant(s.id, id, await seedStudyActor("org")),
+      ).rejects.toSatisfy(
         (e) => e instanceof AppError && e.code === "NOT_FOUND",
       );
     }
@@ -165,7 +177,7 @@ describe("participation (STU-02/04)", () => {
       "p1",
     ]);
 
-    await acceptParticipant(s.id, "p1"); // already in — idempotent
+    await acceptParticipant(s.id, "p1", await seedStudyActor("org")); // already in — idempotent
     expect((await getTable("studies"))[0].participantIds).toEqual([
       "org",
       "p1",
@@ -193,7 +205,10 @@ describe("proposal rejection (ADM-16)", () => {
       rows: [row],
     });
 
-    const rejected = await rejectStudy("r1");
+    const rejected = await rejectStudy(
+      "r1",
+      await seedStudyActor("study-admin", { admin: true }),
+    );
     expect(rejected.status).toBe("rejected"); // the row as it now is
     expect((await getTable("study-requests"))[0].status).toBe("rejected");
   });
@@ -214,9 +229,9 @@ describe("proposal rejection (ADM-16)", () => {
       rows: [],
     });
 
-    await expect(rejectStudy(req.id)).rejects.toSatisfy(
-      (e) => e instanceof AppError && e.code === "NOT_FOUND",
-    );
+    await expect(
+      rejectStudy(req.id, await seedStudyActor("study-admin", { admin: true })),
+    ).rejects.toSatisfy((e) => e instanceof AppError && e.code === "NOT_FOUND");
   });
 });
 
@@ -224,8 +239,18 @@ describe("sessions (STU-06, manual only)", () => {
   it("creation is idempotent on the study+date key — never double-creates", async () => {
     const s = await seedStudy();
     const date = past();
-    await createStudySession(s, date, { autoGenerated: false });
-    await createStudySession(s, date, { autoGenerated: false });
+    await createStudySession(
+      s,
+      date,
+      { autoGenerated: false },
+      await seedStudyActor("org"),
+    );
+    await createStudySession(
+      s,
+      date,
+      { autoGenerated: false },
+      await seedStudyActor("org"),
+    );
 
     const events = (await getTable("events")).filter((e) => e.studyId === s.id);
     expect(events).toHaveLength(1);
@@ -234,8 +259,18 @@ describe("sessions (STU-06, manual only)", () => {
 
   it("numbers sessions sequentially", async () => {
     const s = await seedStudy();
-    await createStudySession(s, past(), { autoGenerated: false });
-    await createStudySession(s, future(), { autoGenerated: false });
+    await createStudySession(
+      s,
+      past(),
+      { autoGenerated: false },
+      await seedStudyActor("org"),
+    );
+    await createStudySession(
+      s,
+      future(),
+      { autoGenerated: false },
+      await seedStudyActor("org"),
+    );
 
     const numbers = (await getTable("events"))
       .filter((e) => e.studyId === s.id)
@@ -247,12 +282,22 @@ describe("sessions (STU-06, manual only)", () => {
   it("cancelled sessions are terminal", async () => {
     const s = await seedStudy();
     const date = past();
-    const event = await createStudySession(s, date, { autoGenerated: false });
-    await cancelSession(s.id, event.id);
+    const event = await createStudySession(
+      s,
+      date,
+      { autoGenerated: false },
+      await seedStudyActor("org"),
+    );
+    await cancelSession(s.id, event.id, await seedStudyActor("org"));
 
     expect((await getTable("events"))[0].status).toBe("cancelled");
     await expect(
-      createStudySession(s, date, { autoGenerated: false }),
+      createStudySession(
+        s,
+        date,
+        { autoGenerated: false },
+        await seedStudyActor("org"),
+      ),
     ).rejects.toSatisfy((e) => e instanceof AppError && e.code === "CONFLICT");
   });
 
@@ -270,14 +315,14 @@ describe("organizer handover (STU-07 / BE-50)", () => {
   it("two-phase: propose → accept replaces organizer and records history", async () => {
     await seedMember("m-new", "김수학");
     const s = await seedStudy();
-    await proposeTransfer(s.id, "org", "m-new");
+    await proposeTransfer(s.id, "org", "m-new", await seedStudyActor("org"));
 
     // duplicate proposal blocked
-    await expect(proposeTransfer(s.id, "org", "m-new")).rejects.toSatisfy(
-      (e) => e instanceof AppError && e.code === "CONFLICT",
-    );
+    await expect(
+      proposeTransfer(s.id, "org", "m-new", await seedStudyActor("org")),
+    ).rejects.toSatisfy((e) => e instanceof AppError && e.code === "CONFLICT");
 
-    await acceptTransfer(s.id, "m-new");
+    await acceptTransfer(s.id, "m-new", await seedStudyActor("m-new"));
     const updated = (await getTable("studies"))[0];
     expect(updated.organizerIds).toEqual(["m-new"]);
     expect(updated.participantIds).toContain("m-new");
@@ -291,10 +336,14 @@ describe("organizer handover (STU-07 / BE-50)", () => {
 
   it("blocks self-transfer and unknown/withdrawn targets", async () => {
     const s = await seedStudy();
-    await expect(proposeTransfer(s.id, "org", "org")).rejects.toSatisfy(
+    await expect(
+      proposeTransfer(s.id, "org", "org", await seedStudyActor("org")),
+    ).rejects.toSatisfy(
       (e) => e instanceof AppError && e.code === "VALIDATION_FAILED",
     );
-    await expect(proposeTransfer(s.id, "org", "ghost")).rejects.toSatisfy(
+    await expect(
+      proposeTransfer(s.id, "org", "ghost", await seedStudyActor("org")),
+    ).rejects.toSatisfy(
       (e) => e instanceof AppError && e.code === "VALIDATION_FAILED",
     );
   });
@@ -302,12 +351,18 @@ describe("organizer handover (STU-07 / BE-50)", () => {
   it("decline clears the proposal; a stranger cannot accept", async () => {
     await seedMember("m-new");
     const s = await seedStudy();
-    await proposeTransfer(s.id, "org", "m-new");
+    await proposeTransfer(s.id, "org", "m-new", await seedStudyActor("org"));
 
-    await expect(acceptTransfer(s.id, "someone-else")).rejects.toSatisfy(
+    await expect(
+      acceptTransfer(
+        s.id,
+        "someone-else",
+        await seedStudyActor("someone-else"),
+      ),
+    ).rejects.toSatisfy(
       (e) => e instanceof AppError && e.code === "FORBIDDEN", // §6-5
     );
-    await declineTransfer(s.id, "m-new");
+    await declineTransfer(s.id, "m-new", await seedStudyActor("m-new"));
     expect((await getTable("studies"))[0].pendingTransfer).toBeNull();
     expect((await getTable("studies"))[0].organizerIds).toEqual(["org"]);
   });
@@ -316,22 +371,37 @@ describe("organizer handover (STU-07 / BE-50)", () => {
 describe("attendance (STU-05 / BE-51)", () => {
   it("merge rule: walk-in check-ins survive the organizer's save", async () => {
     const s = await seedStudy({ participantIds: ["org", "p1", "p2"] });
-    const event = await createStudySession(s, future(), {
-      autoGenerated: false,
-    });
+    const event = await createStudySession(
+      s,
+      future(),
+      {
+        autoGenerated: false,
+      },
+      await seedStudyActor("org"),
+    );
     await mutate("activities", (rows) =>
       rows.map((a) =>
         a.id === event.activityId ? { ...a, attendeeIds: ["walkin"] } : a,
       ),
     );
 
-    await saveStudyAttendance(s, event.id, ["p1"]);
+    await saveStudyAttendance(
+      s.id,
+      event.id,
+      ["p1"],
+      await seedStudyActor("org"),
+    );
     expect([...(await getTable("activities"))[0].attendeeIds].sort()).toEqual(
       ["p1", "walkin"].sort(),
     );
 
     await expect(
-      saveStudyAttendance(s, event.id, ["outsider"]),
+      saveStudyAttendance(
+        s.id,
+        event.id,
+        ["outsider"],
+        await seedStudyActor("org"),
+      ),
     ).rejects.toSatisfy(
       (e) => e instanceof AppError && e.code === "VALIDATION_FAILED",
     );
@@ -341,12 +411,19 @@ describe("attendance (STU-05 / BE-51)", () => {
   // still wrote attendance onto its activity.
   it("refuses a cancelled session", async () => {
     const s = await seedStudy({ participantIds: ["org", "p1"] });
-    const event = await createStudySession(s, future(), {
-      autoGenerated: false,
-    });
-    await cancelSession(s.id, event.id);
+    const event = await createStudySession(
+      s,
+      future(),
+      {
+        autoGenerated: false,
+      },
+      await seedStudyActor("org"),
+    );
+    await cancelSession(s.id, event.id, await seedStudyActor("org"));
 
-    await expect(saveStudyAttendance(s, event.id, ["p1"])).rejects.toSatisfy(
+    await expect(
+      saveStudyAttendance(s.id, event.id, ["p1"], await seedStudyActor("org")),
+    ).rejects.toSatisfy(
       (e) =>
         e instanceof AppError &&
         e.code === "CONFLICT" &&
@@ -358,12 +435,17 @@ describe("attendance (STU-05 / BE-51)", () => {
   it("rejects a session belonging to another study", async () => {
     const s1 = await seedStudy();
     const s2 = await seedStudy({ title: "대수학" });
-    const event = await createStudySession(s1, future(), {
-      autoGenerated: false,
-    });
-    await expect(saveStudyAttendance(s2, event.id, [])).rejects.toSatisfy(
-      (e) => e instanceof AppError && e.code === "NOT_FOUND",
+    const event = await createStudySession(
+      s1,
+      future(),
+      {
+        autoGenerated: false,
+      },
+      await seedStudyActor("org"),
     );
+    await expect(
+      saveStudyAttendance(s2.id, event.id, [], await seedStudyActor("org")),
+    ).rejects.toSatisfy((e) => e instanceof AppError && e.code === "NOT_FOUND");
   });
 });
 
@@ -374,7 +456,9 @@ describe("status transitions (#4/#20, LB31-3)", () => {
   it("refuses a transition the domain rule does not list", async () => {
     const s = await seedStudy(); // recruiting
     for (const status of ["finished", "recruiting"] as const) {
-      await expect(setStudyStatus(s.id, status)).rejects.toSatisfy(
+      await expect(
+        setStudyStatus(s.id, status, await seedStudyActor("org")),
+      ).rejects.toSatisfy(
         (e) =>
           e instanceof AppError &&
           e.code === "CONFLICT" &&
@@ -383,10 +467,10 @@ describe("status transitions (#4/#20, LB31-3)", () => {
     }
     expect((await getTable("studies"))[0].status).toBe("recruiting");
 
-    await setStudyStatus(s.id, "ongoing");
-    await setStudyStatus(s.id, "recruiting"); // reopened
-    await setStudyStatus(s.id, "ongoing");
-    await setStudyStatus(s.id, "finished");
+    await setStudyStatus(s.id, "ongoing", await seedStudyActor("org"));
+    await setStudyStatus(s.id, "recruiting", await seedStudyActor("org")); // reopened
+    await setStudyStatus(s.id, "ongoing", await seedStudyActor("org"));
+    await setStudyStatus(s.id, "finished", await seedStudyActor("org"));
     expect((await getTable("studies"))[0].status).toBe("finished");
   });
 
@@ -394,11 +478,13 @@ describe("status transitions (#4/#20, LB31-3)", () => {
   // becomes "cancelled", which is as terminal as "finished".
   it("cancels a recruiting study, and cancelled is terminal", async () => {
     const s = await seedStudy();
-    await setStudyStatus(s.id, "cancelled");
+    await setStudyStatus(s.id, "cancelled", await seedStudyActor("org"));
     expect((await getTable("studies"))[0].status).toBe("cancelled");
 
     for (const status of ["recruiting", "ongoing", "finished"] as const) {
-      await expect(setStudyStatus(s.id, status)).rejects.toSatisfy(
+      await expect(
+        setStudyStatus(s.id, status, await seedStudyActor("org")),
+      ).rejects.toSatisfy(
         (e) =>
           e instanceof AppError &&
           e.code === "CONFLICT" &&
@@ -416,9 +502,9 @@ describe("status transitions (#4/#20, LB31-3)", () => {
     await mutate("studies", (rows) =>
       rows.map((r) => ({ ...r, pendingParticipantIds: ["waiting"] })),
     );
-    await proposeTransfer(s.id, "org", "m-new");
+    await proposeTransfer(s.id, "org", "m-new", await seedStudyActor("org"));
 
-    await setStudyStatus(s.id, "finished");
+    await setStudyStatus(s.id, "finished", await seedStudyActor("org"));
     const closed = (await getTable("studies"))[0];
     expect(closed.pendingParticipantIds).toEqual([]);
     expect(closed.pendingTransfer).toBeNull();
@@ -442,9 +528,14 @@ describe("a closed study is immutable (#4/#20, LB31-2)", () => {
         status: "ongoing",
         participantIds: ["org", "p1"],
       });
-      const event = await createStudySession(s, past(), {
-        autoGenerated: false,
-      });
+      const event = await createStudySession(
+        s,
+        past(),
+        {
+          autoGenerated: false,
+        },
+        await seedStudyActor("org"),
+      );
       // closed by the admin record editor, with state the organizer's own
       // close would have dropped
       await mutate("studies", (rows) =>
@@ -458,12 +549,35 @@ describe("a closed study is immutable (#4/#20, LB31-2)", () => {
       const before = (await getTable("studies"))[0];
 
       const attempts: [string, () => Promise<unknown>][] = [
-        ["accept", () => acceptParticipant(s.id, "waiting")],
-        ["remove", () => removeParticipant(s.id, "p1")],
-        ["leave", () => leaveStudy(s.id, "p1")],
-        ["propose", () => proposeTransfer(s.id, "org", "m-new")],
-        ["acceptTransfer", () => acceptTransfer(s.id, "m-new")],
-        ["cancelSession", () => cancelSession(s.id, event.id)],
+        [
+          "accept",
+          async () =>
+            acceptParticipant(s.id, "waiting", await seedStudyActor("org")),
+        ],
+        [
+          "remove",
+          async () =>
+            removeParticipant(s.id, "p1", await seedStudyActor("org")),
+        ],
+        [
+          "leave",
+          async () => leaveStudy(s.id, "p1", await seedStudyActor("p1")),
+        ],
+        [
+          "propose",
+          async () =>
+            proposeTransfer(s.id, "org", "m-new", await seedStudyActor("org")),
+        ],
+        [
+          "acceptTransfer",
+          async () =>
+            acceptTransfer(s.id, "m-new", await seedStudyActor("m-new")),
+        ],
+        [
+          "cancelSession",
+          async () =>
+            cancelSession(s.id, event.id, await seedStudyActor("org")),
+        ],
       ];
       for (const [name, attempt] of attempts) {
         await expect(attempt(), name).rejects.toSatisfy(
@@ -485,13 +599,23 @@ describe("a closed study is immutable (#4/#20, LB31-2)", () => {
       status: "ongoing",
       participantIds: ["org", "p1"],
     });
-    const event = await createStudySession(s, past(), {
-      autoGenerated: false,
-    });
-    await setStudyStatus(s.id, "finished");
+    const event = await createStudySession(
+      s,
+      past(),
+      {
+        autoGenerated: false,
+      },
+      await seedStudyActor("org"),
+    );
+    await setStudyStatus(s.id, "finished", await seedStudyActor("org"));
     const finished = (await getTable("studies"))[0];
 
-    await saveStudyAttendance(finished, event.id, ["p1"]);
+    await saveStudyAttendance(
+      finished.id,
+      event.id,
+      ["p1"],
+      await seedStudyActor("org"),
+    );
     expect((await getTable("activities"))[0].attendeeIds).toEqual(["p1"]);
   });
 });

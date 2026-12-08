@@ -1,9 +1,10 @@
 import { AppError } from "$lib/server/core/errors";
 import { newId, randomToken } from "$lib/server/core/id";
 import { isKstInstant, nowKstIso } from "$lib/server/core/time";
-import { getTable, getTableFresh, mutate } from "$lib/server/data/tables";
+import { getTable, mutate } from "$lib/server/data/tables";
 import { getDirectoryIndex } from "$lib/server/data/directory";
-import { mergeAttendees } from "$lib/server/attendance";
+import type { AuthenticatedActor } from "$lib/server/core/actor";
+import { currentTerm } from "$lib/server/core/semester";
 import { callFlow, type FlowResult } from "$lib/server/data/flows";
 import {
   StudyRequestSchema,
@@ -11,11 +12,6 @@ import {
   type Study,
   type StudyRequest,
 } from "$lib/server/data/schemas";
-import {
-  isStudyClosed,
-  nextStudyStatuses,
-  STUDY_STATUS_LABELS,
-} from "$lib/domain/studies";
 import { effectiveStatus } from "./events";
 
 /**
@@ -58,28 +54,29 @@ export async function withdrawStudyRequest(
 }
 
 /** ADM-16: approval creates the study with the requester as organizer. */
-export async function approveStudy(id: string): Promise<StudyRequest> {
+export async function approveStudy(
+  id: string,
+  actor: AuthenticatedActor,
+): Promise<StudyRequest> {
   // The study and the request's flip in one transaction, judged on the
   // request as it is now (flow_approve_study_request).
   const { request } = await callFlow<FlowResult & { request: unknown }>(
     "flow_approve_study_request",
-    { id, studyId: newId() },
+    { id, studyId: newId(), actor },
   );
   return StudyRequestSchema.parse(request);
 }
 
 /** Found and judged on the stored row (not the cache), like the withdrawal. */
-export async function rejectStudy(id: string): Promise<StudyRequest> {
-  let rejected: StudyRequest | undefined;
-  await mutate("study-requests", (rows) => {
-    const idx = rows.findIndex((r) => r.id === id);
-    if (idx === -1) throw new AppError("NOT_FOUND");
-    if (rows[idx].status !== "pending") throw new AppError("CONFLICT");
-    rejected = { ...rows[idx], status: "rejected" };
-    rows[idx] = rejected;
-    return rows;
-  });
-  return rejected!;
+export async function rejectStudy(
+  id: string,
+  actor: AuthenticatedActor,
+): Promise<StudyRequest> {
+  const { request } = await callFlow<FlowResult & { request: unknown }>(
+    "flow_reject_study_request_authorized",
+    { id, actor },
+  );
+  return StudyRequestSchema.parse(request);
 }
 
 // ---- participation (STU-02 / STU-04) ---------------------------------------
@@ -90,137 +87,59 @@ const CLOSED_STUDY_MESSAGES = {
   "study-cancelled": "취소된 스터디는 수정할 수 없습니다.",
 } as const;
 
-/**
- * A finished or cancelled study is immutable (#4/#20, audit LB31-2). The
- * exceptions go around this on purpose: attendance on an existing session
- * (saveStudyAttendance) and the admin record editor (records-admin.ts).
- */
-function assertStudyOpen(s: Study): void {
-  if (s.status === "finished" || s.status === "cancelled") {
-    throw new AppError("CONFLICT", {
-      userMessage: CLOSED_STUDY_MESSAGES[`study-${s.status}`],
-    });
-  }
+/** Only resource IDs cross the final boundary; display snapshots carry no grant. */
+async function studyMutation(
+  studyId: string,
+  op: string,
+  actor: AuthenticatedActor,
+  values: Record<string, unknown> = {},
+): Promise<void> {
+  await callFlow(
+    "flow_study_mutation",
+    { ...values, studyId, op, actor, term: currentTerm(), at: nowKstIso() },
+    {
+      messages: {
+        ...CLOSED_STUDY_MESSAGES,
+        "study-transition": "해당 상태로 바꿀 수 없습니다.",
+        "session-cancelled": "취소된 회차에는 출석을 기록할 수 없습니다.",
+      },
+    },
+  );
 }
-
-/**
- * Every write here is judged on the stored row, and none reaches a closed
- * study — `judgesClosed` only for a caller whose own check already refuses
- * one with a better code (joinStudy's STUDY_NOT_RECRUITING).
- */
-async function patchStudy(
-  id: string,
-  fn: (s: Study) => Study,
-  { judgesClosed = false } = {},
-): Promise<Study> {
-  let updated: Study | undefined;
-  await mutate("studies", (rows) => {
-    const idx = rows.findIndex((s) => s.id === id);
-    if (idx === -1) throw new AppError("NOT_FOUND");
-    if (!judgesClosed) assertStudyOpen(rows[idx]);
-    updated = fn(rows[idx]);
-    rows[idx] = updated;
-    return rows;
-  });
-  return updated!;
-}
-
 export async function joinStudy(
   studyId: string,
   memberId: string,
+  actor: AuthenticatedActor,
 ): Promise<void> {
-  await patchStudy(
-    studyId,
-    (s) => {
-      if (s.status !== "recruiting") throw new AppError("STUDY_NOT_RECRUITING");
-      if (
-        s.participantIds.includes(memberId) ||
-        s.pendingParticipantIds.includes(memberId)
-      ) {
-        return s; // idempotent
-      }
-      return {
-        ...s,
-        pendingParticipantIds: [...s.pendingParticipantIds, memberId],
-      };
-    },
-    { judgesClosed: true },
-  );
+  await studyMutation(studyId, "join", actor, { memberId });
 }
-
 export async function leaveStudy(
   studyId: string,
   memberId: string,
+  actor: AuthenticatedActor,
 ): Promise<void> {
-  await patchStudy(studyId, (s) => {
-    if (s.organizerIds.includes(memberId)) throw new AppError("CONFLICT"); // hand over first
-    return {
-      ...s,
-      participantIds: s.participantIds.filter((id) => id !== memberId),
-      pendingParticipantIds: s.pendingParticipantIds.filter(
-        (id) => id !== memberId,
-      ),
-    };
-  });
+  await studyMutation(studyId, "leave", actor, { memberId });
 }
-
 export async function acceptParticipant(
   studyId: string,
   memberId: string,
+  actor: AuthenticatedActor,
 ): Promise<void> {
-  await patchStudy(studyId, (s) => {
-    if (s.participantIds.includes(memberId)) return s; // idempotent
-    // §6-4 pending → participants: only someone who asked and still waits
-    if (!s.pendingParticipantIds.includes(memberId)) {
-      throw new AppError("NOT_FOUND", {
-        userMessage: "참여 신청 대기 중인 회원이 아닙니다.",
-      });
-    }
-    return {
-      ...s,
-      pendingParticipantIds: s.pendingParticipantIds.filter(
-        (id) => id !== memberId,
-      ),
-      participantIds: [...s.participantIds, memberId],
-    };
-  });
+  await studyMutation(studyId, "approve-participant", actor, { memberId });
 }
-
 export async function removeParticipant(
   studyId: string,
   memberId: string,
+  actor: AuthenticatedActor,
 ): Promise<void> {
-  await patchStudy(studyId, (s) => {
-    if (s.organizerIds.includes(memberId)) throw new AppError("CONFLICT");
-    return {
-      ...s,
-      participantIds: s.participantIds.filter((id) => id !== memberId),
-      pendingParticipantIds: s.pendingParticipantIds.filter(
-        (id) => id !== memberId,
-      ),
-    };
-  });
+  await studyMutation(studyId, "remove", actor, { memberId });
 }
-
 export async function setStudyStatus(
   studyId: string,
   status: Study["status"],
+  actor: AuthenticatedActor,
 ): Promise<void> {
-  await patchStudy(studyId, (s) => {
-    // The domain rule, and only it (#4/#20, audit LB31-3): recruiting ↔
-    // ongoing → finished, recruiting → cancelled. A closed study never gets
-    // here (patchStudy); admin plenary updateStudy stays unrestricted.
-    if (!nextStudyStatuses(s.status).includes(status)) {
-      throw new AppError("CONFLICT", {
-        userMessage: `‘${STUDY_STATUS_LABELS[s.status]}’ 스터디를 ‘${STUDY_STATUS_LABELS[status]}’ 상태로 바꿀 수 없습니다.`,
-      });
-    }
-    // Closing is the organizer's last write: join requests and a handover
-    // still in flight could never be answered afterwards, so they go with it.
-    return isStudyClosed(status)
-      ? { ...s, status, pendingParticipantIds: [], pendingTransfer: null }
-      : { ...s, status };
-  });
+  await studyMutation(studyId, "status", actor, { status });
 }
 
 // ---- sessions (STU-03 / STU-06 / BE-49) -------------------------------------
@@ -237,6 +156,7 @@ export async function createStudySession(
   study: Study,
   dateIso: string,
   opts: { title?: string; autoGenerated: boolean },
+  actor: AuthenticatedActor,
 ): Promise<Event> {
   // The flow stores this date on the activity and the event with no zod
   // gate — a value the schema refuses would make both tables unreadable.
@@ -245,6 +165,8 @@ export async function createStudySession(
     "flow_create_study_session",
     {
       studyId: study.id,
+      actor,
+      term: currentTerm(),
       date: dateIso,
       title: opts.title ?? "",
       autoGenerated: opts.autoGenerated,
@@ -277,6 +199,7 @@ export async function updateSession(
   studyId: string,
   eventId: string,
   patch: { title?: string; dateIso?: string },
+  actor: AuthenticatedActor,
 ): Promise<void> {
   // stored by the flow without a zod gate (see createStudySession)
   if (patch.dateIso !== undefined && !isKstInstant(patch.dateIso)) {
@@ -286,6 +209,8 @@ export async function updateSession(
     "flow_update_study_session",
     {
       studyId,
+      actor,
+      term: currentTerm(),
       eventId,
       title: patch.title ?? "",
       date: patch.dateIso ?? "",
@@ -293,6 +218,7 @@ export async function updateSession(
     {
       messages: {
         ...CLOSED_STUDY_MESSAGES,
+        "study-transition": "해당 상태로 바꿀 수 없습니다.",
         "session-cancelled": "취소된 회차는 정정할 수 없습니다.",
       },
     },
@@ -303,21 +229,9 @@ export async function updateSession(
 export async function cancelSession(
   studyId: string,
   eventId: string,
+  actor: AuthenticatedActor,
 ): Promise<void> {
-  // A closed study's sessions stay as they ran (#4/#20, audit LB31-2). Read
-  // fresh; closing is terminal for the organizer, so a cancel racing the
-  // close is one that came just before it.
-  const study = (await getTableFresh("studies")).find((s) => s.id === studyId);
-  if (!study) throw new AppError("NOT_FOUND");
-  assertStudyOpen(study);
-  await mutate("events", (rows) => {
-    const idx = rows.findIndex(
-      (e) => e.id === eventId && e.studyId === studyId,
-    );
-    if (idx === -1) throw new AppError("NOT_FOUND");
-    rows[idx] = { ...rows[idx], status: "cancelled" };
-    return rows;
-  });
+  await studyMutation(studyId, "cancel-session", actor, { eventId });
 }
 
 // ---- organizer handover (STU-07 / BE-50) ------------------------------------
@@ -325,9 +239,8 @@ export async function cancelSession(
 /**
  * Who may organize a study: a member on the roster who is not withdrawing. A
  * ghost or grace-period member as sole organizer leaves the study
- * unmanageable (review M6). The one check for every way a study gets an
- * organizer — creation, the two-phase proposal, the admin's direct transfer
- * (audit LB28-4).
+ * unmanageable (review M6). This read helper grants no write authority;
+ * mutations enforce current eligibility in the SQL transaction.
  */
 export async function assertOrganizerCandidates(
   memberIds: readonly string[],
@@ -343,8 +256,8 @@ export async function assertOrganizerCandidates(
 /**
  * The study after `to` takes it over: the sole organizer, also a participant
  * (the organizer is on the attendance sheet like the approve flow's
- * requester), no proposal left in flight, the handover recorded. The one
- * write for the member's acceptance and the admin's transfer (audit LB28-4).
+ * requester), no proposal left in flight, the handover recorded. This pure
+ * helper grants no authority; stored handovers use app_study_handover.
  */
 export function handOver(
   study: Study,
@@ -367,45 +280,33 @@ export function handOver(
 
 export async function proposeTransfer(
   studyId: string,
-  organizerId: string,
+  _organizerId: string,
   toMemberId: string,
+  actor: AuthenticatedActor,
 ): Promise<void> {
-  if (toMemberId === organizerId) throw new AppError("VALIDATION_FAILED"); // self-transfer
-  await assertOrganizerCandidates([toMemberId]);
-
-  await patchStudy(studyId, (s) => {
-    if (s.pendingTransfer) throw new AppError("CONFLICT");
-    return { ...s, pendingTransfer: { toMemberId, requestedAt: nowKstIso() } };
+  await studyMutation(studyId, "propose-transfer", actor, {
+    memberId: toMemberId,
   });
 }
-
-export async function cancelTransfer(studyId: string): Promise<void> {
-  await patchStudy(studyId, (s) => ({ ...s, pendingTransfer: null }));
+export async function cancelTransfer(
+  studyId: string,
+  actor: AuthenticatedActor,
+): Promise<void> {
+  await studyMutation(studyId, "cancel-transfer", actor);
 }
-
-/** The target's acceptance completes the handover atomically in one mutate. */
 export async function acceptTransfer(
   studyId: string,
   memberId: string,
+  actor: AuthenticatedActor,
 ): Promise<void> {
-  await patchStudy(studyId, (s) => {
-    if (!s.pendingTransfer) throw new AppError("NOT_FOUND"); // withdrawn/expired proposal
-    if (s.pendingTransfer.toMemberId !== memberId)
-      throw new AppError("FORBIDDEN"); // §6-5
-    return handOver(s, memberId, { byAdmin: false });
-  });
+  await studyMutation(studyId, "accept-transfer", actor, { memberId });
 }
-
 export async function declineTransfer(
   studyId: string,
   memberId: string,
+  actor: AuthenticatedActor,
 ): Promise<void> {
-  await patchStudy(studyId, (s) => {
-    if (!s.pendingTransfer) throw new AppError("NOT_FOUND");
-    if (s.pendingTransfer.toMemberId !== memberId)
-      throw new AppError("FORBIDDEN");
-    return { ...s, pendingTransfer: null };
-  });
+  await studyMutation(studyId, "decline-transfer", actor, { memberId });
 }
 
 // ---- attendance (STU-05 / BE-51) --------------------------------------------
@@ -446,29 +347,10 @@ export async function getAttendanceSheet(study: Study) {
  * closed study on purpose: attendance gets corrected after the end (#4/#20).
  */
 export async function saveStudyAttendance(
-  study: Study,
+  studyId: string,
   eventId: string,
   selectedIds: string[],
+  actor: AuthenticatedActor,
 ): Promise<void> {
-  const event = (await getTable("events")).find((e) => e.id === eventId);
-  if (!event || event.studyId !== study.id) throw new AppError("NOT_FOUND");
-  // Cancelled is terminal, so the cached read can only be late to see it —
-  // a save racing the cancel is one that came just before it.
-  if (event.status === "cancelled") {
-    throw new AppError("CONFLICT", {
-      userMessage: "취소된 회차에는 출석을 기록할 수 없습니다.",
-    });
-  }
-
-  await mutate("activities", (rows) => {
-    const idx = rows.findIndex((a) => a.id === event.activityId);
-    if (idx === -1) throw new AppError("NOT_FOUND");
-    const next = mergeAttendees(
-      rows[idx].attendeeIds,
-      study.participantIds,
-      selectedIds,
-    );
-    rows[idx] = { ...rows[idx], attendeeIds: next };
-    return rows;
-  });
+  await studyMutation(studyId, "attendance", actor, { eventId, selectedIds });
 }

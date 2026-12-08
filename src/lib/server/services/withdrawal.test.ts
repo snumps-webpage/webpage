@@ -1,4 +1,8 @@
+import { currentTerm } from "$lib/server/core/semester";
+import { createHash } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("$env/dynamic/private", () => ({ env: {} }));
 
 vi.mock(
   "$lib/server/data/store",
@@ -21,6 +25,40 @@ import {
   getWithdrawalState,
   requestWithdrawal,
 } from "./withdrawal";
+
+const actorFor = (memberId: string) => ({
+  kind: "member" as const,
+  memberId,
+  emailHash: createHash("sha256")
+    .update(`${memberId}@example.invalid`.toLowerCase())
+    .digest("hex"),
+});
+async function seedIdentity(memberId: string) {
+  await mutate("private-info", (rows) => [
+    ...rows,
+    {
+      id: `p-${memberId}`,
+      memberId,
+      email: `${memberId}@example.invalid`,
+      phone: "",
+      background: "",
+      studentId: "",
+      mailPrefs: { announcements: true },
+      hidePublicPhone: false,
+      sourceRequestId: null,
+    },
+  ]);
+  await mutate("registrations", (rows) => [
+    ...rows,
+    {
+      id: `r-${memberId}`,
+      memberId,
+      term: currentTerm(),
+      registeredAt: nowKstIso(),
+      sourceRequestId: null,
+    },
+  ]);
+}
 
 const makeMember = (over: Partial<Member> = {}): Member => ({
   id: newId(),
@@ -51,13 +89,15 @@ const ok = (name: string) => ({
 async function seed(over: Partial<Member> = {}): Promise<Member> {
   const m = makeMember(over);
   await mutate("members", (rows) => [...rows, m]);
+  await seedIdentity(m.id);
   return m;
 }
 
 beforeEach(async () => {
   __reset();
   _resetDataLayerForTests({ backoffBaseMs: 1 });
-  for (const t of ["members", "studies"]) await invalidateCache(`table_${t}`);
+  for (const t of ["members", "studies", "private-info", "registrations"])
+    await invalidateCache(`table_${t}`);
 });
 
 describe("requestWithdrawal — triple confirmation (MEM-07)", () => {
@@ -68,7 +108,9 @@ describe("requestWithdrawal — triple confirmation (MEM-07)", () => {
       { ...ok(m.name), ackDataPolicy: false },
       { ...ok("다른이름") },
     ]) {
-      await expect(requestWithdrawal(m.id, bad)).rejects.toSatisfy(
+      await expect(
+        requestWithdrawal(m.id, bad, actorFor(m.id)),
+      ).rejects.toSatisfy(
         (e) => e instanceof AppError && e.code === "VALIDATION_FAILED",
       );
     }
@@ -79,7 +121,7 @@ describe("requestWithdrawal — triple confirmation (MEM-07)", () => {
     const m = await seed({ status: "associate" });
     const auditBefore = (await __auditRows()).length;
 
-    await requestWithdrawal(m.id, ok(m.name));
+    await requestWithdrawal(m.id, ok(m.name), actorFor(m.id));
 
     const updated = (await getTable("members"))[0];
     expect(updated.status).toBe("withdrawn");
@@ -113,31 +155,31 @@ describe("requestWithdrawal — triple confirmation (MEM-07)", () => {
     };
     await mutate("studies", (rows) => [...rows, study]);
 
-    await expect(requestWithdrawal(m.id, ok(m.name))).rejects.toSatisfy(
-      (e) => e instanceof AppError && e.code === "CONFLICT",
-    );
+    await expect(
+      requestWithdrawal(m.id, ok(m.name), actorFor(m.id)),
+    ).rejects.toSatisfy((e) => e instanceof AppError && e.code === "CONFLICT");
 
     // A FINISHED study no longer blocks.
     await mutate("studies", (rows) =>
       rows.map((s) => ({ ...s, status: "finished" as const })),
     );
-    await requestWithdrawal(m.id, ok(m.name));
+    await requestWithdrawal(m.id, ok(m.name), actorFor(m.id));
     expect((await getTable("members"))[0].status).toBe("withdrawn");
   });
 
   it("double request is CONFLICT", async () => {
     const m = await seed();
-    await requestWithdrawal(m.id, ok(m.name));
-    await expect(requestWithdrawal(m.id, ok(m.name))).rejects.toSatisfy(
-      (e) => e instanceof AppError && e.code === "CONFLICT",
-    );
+    await requestWithdrawal(m.id, ok(m.name), actorFor(m.id));
+    await expect(
+      requestWithdrawal(m.id, ok(m.name), actorFor(m.id)),
+    ).rejects.toSatisfy((e) => e instanceof AppError && e.code === "CONFLICT");
   });
 });
 
 describe("cancelWithdrawal", () => {
   it("restores the pre-withdrawal status — with no deadline (anonymization deferred)", async () => {
     const m = await seed({ status: "associate" });
-    await requestWithdrawal(m.id, ok(m.name));
+    await requestWithdrawal(m.id, ok(m.name), actorFor(m.id));
 
     // Simulate the grace deadline passing long ago: cancellation still works.
     await mutate("members", (rows) =>
@@ -149,7 +191,7 @@ describe("cancelWithdrawal", () => {
       })),
     );
 
-    await cancelWithdrawal(m.id);
+    await cancelWithdrawal(m.id, actorFor(m.id));
     const updated = (await getTable("members"))[0];
     expect(updated.status).toBe("associate");
     expect(updated.withdrawal).toBeNull();
@@ -157,7 +199,7 @@ describe("cancelWithdrawal", () => {
 
   it("cancelling without a request is NOT_FOUND", async () => {
     const m = await seed();
-    await expect(cancelWithdrawal(m.id)).rejects.toSatisfy(
+    await expect(cancelWithdrawal(m.id, actorFor(m.id))).rejects.toSatisfy(
       (e) => e instanceof AppError && e.code === "NOT_FOUND",
     );
   });

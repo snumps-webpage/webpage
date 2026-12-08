@@ -1,4 +1,4 @@
-import { getTable } from "$lib/server/data/tables";
+import { getTableFresh } from "$lib/server/data/tables";
 import { listAssetOwners } from "./asset-owners";
 
 /**
@@ -7,8 +7,8 @@ import { listAssetOwners } from "./asset-owners";
  * 공개 버킷을 비공개로 돌리면 "URL을 아는 사람"이 더는 권한이 아니게 된다.
  * 그 자리를 이 함수가 대신한다 — 규칙은 화면과 같다(결정: 페이지와 동일 규칙).
  *
- * - `public`: 공개된 세미나의 자료·사진·포스터, 스터디·회식 사진 — 게스트 포함
- * - `admin` : 미공개·취소된 세미나의 자산, 심사 중인 신청의 포스터
+ * - `public`: 공개된 세미나의 자료·사진·포스터, 취소되지 않은 스터디·회식 사진 — 게스트 포함
+ * - `admin` : 미공개·취소된 세미나의 자산, 취소 스터디 사진, 심사 중인 신청의 포스터
  * - `none`  : **어느 기록에도 속하지 않는 키** — 지워진 기록의 잔여 파일,
  *             오타 경로, 추측 경로. 기본값이 허용이면 그것들이 그대로 샌다.
  */
@@ -19,7 +19,7 @@ export async function resolveAssetAccess(key: string): Promise<AssetAccess> {
 
   // Which records own which keys is one list shared with asset-cleanup.ts
   // (audit LB17-1); the verdict over them is decided here.
-  const owners = (await listAssetOwners(getTable)).filter((o) =>
+  const owners = (await listAssetOwners(getTableFresh)).filter((o) =>
     o.keys.includes(key),
   );
 

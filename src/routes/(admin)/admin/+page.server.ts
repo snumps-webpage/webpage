@@ -1,3 +1,4 @@
+import { requireActor } from "$lib/server/auth-guards";
 import { ensureAdmin, handleAdminAction } from "$lib/server/auth-guards";
 import { getTable } from "$lib/server/data/tables";
 import { getMemberById, getPrivateInfoOf } from "$lib/server/data/repos";
@@ -415,7 +416,7 @@ export const actions = {
     return handleAdminAction(locals, async () => {
       const { ids, failure } = readIds(data, "id");
       if (failure) return failure;
-      const req = await approveStudy(ids.id);
+      const req = await approveStudy(ids.id, await requireActor(locals));
       return notifyMember(req.requesterId, "study", req.title, "approved");
     });
   },
@@ -425,7 +426,7 @@ export const actions = {
     return handleAdminAction(locals, async () => {
       const { ids, failure } = readIds(data, "id");
       if (failure) return failure;
-      const req = await rejectStudy(ids.id);
+      const req = await rejectStudy(ids.id, await requireActor(locals));
       return notifyMember(req.requesterId, "study", req.title, "rejected");
     });
   },

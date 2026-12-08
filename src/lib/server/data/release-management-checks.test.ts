@@ -33,6 +33,20 @@ describe("production release management checks", () => {
     expect(row.admin_authenticated_can_exec).toBe(false);
   });
 
+  it("detects anonymous authority RPC access before accepting a release", async () => {
+    await __sql(
+      "grant execute on function flow_set_admin_authorized(jsonb) to anon",
+    );
+    try {
+      const [row] = await __sql<Record<string, unknown>>(sql);
+      expect(row.authority_anon_can_exec).toBe(true);
+    } finally {
+      await __sql(
+        "revoke execute on function flow_set_admin_authorized(jsonb) from anon",
+      );
+    }
+  });
+
   it("detects missing and dangling seminar-series links before accepting a release", async () => {
     await put("seminar-series", [{ id: "series" }]);
     await put("seminars", [

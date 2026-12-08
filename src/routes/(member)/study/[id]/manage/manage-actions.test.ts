@@ -1,3 +1,5 @@
+vi.mock("$env/dynamic/private", () => ({ env: {} }));
+import { seedStudyActor } from "$lib/server/services/study-actor-fixture";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock(
@@ -123,6 +125,7 @@ beforeEach(async () => {
     member("p2", "대기자"),
   ]);
   await mutate("studies", () => [study]);
+  await seedStudyActor(ORG, { email: "org@snu.ac.kr" });
 });
 
 describe("setStudyStatus", () => {

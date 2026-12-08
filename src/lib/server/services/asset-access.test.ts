@@ -6,8 +6,12 @@ vi.mock(
   () => import("$lib/server/data/store-memory"),
 );
 
-import { __reset } from "$lib/server/data/store-memory";
-import { _resetDataLayerForTests, mutate } from "$lib/server/data/tables";
+import { __reset, __putRawDoc, __docs } from "$lib/server/data/store-memory";
+import {
+  _resetDataLayerForTests,
+  getTable,
+  mutate,
+} from "$lib/server/data/tables";
 import { invalidateCache } from "$lib/server/cache";
 import { newId } from "$lib/server/core/id";
 import { nowKstIso } from "$lib/server/core/time";
@@ -232,4 +236,64 @@ describe("resolveAssetAccess", () => {
     expect(await resolveAssetAccess("")).toBe("none");
     expect(await resolveAssetAccess("../../etc/passwd")).toBe("none");
   });
+});
+
+// A remote writer bypasses this process's cache invalidation.
+it("blocks newly resolved study photo access after a remote cancellation with a warm cache", async () => {
+  const key = "studies/stale/photo.jpg";
+  const [study] = await mutate("studies", () => [
+    {
+      id: newId(),
+      title: "Study",
+      semester: "26-2",
+      textbook: "",
+      description: "",
+      note: "",
+      status: "ongoing",
+      organizerIds: [newId()],
+      participantIds: [],
+      pendingParticipantIds: [],
+      pendingTransfer: null,
+      schedule: [],
+      transferHistory: [],
+      photos: [key],
+      sourceRequestId: null,
+    },
+  ]);
+  expect(await resolveAssetAccess(key)).toBe("public");
+  await getTable("studies");
+  const stored = (await __docs("table")).get("studies")!;
+  await __putRawDoc("table", "studies", {
+    ...(stored.doc as object),
+    rows: [{ ...study, status: "cancelled" }],
+  });
+  expect((await getTable("studies"))[0].status).toBe("ongoing");
+  expect(await resolveAssetAccess(key)).toBe("admin");
+});
+
+it("keeps a shared public gallery key admin-only when a cancelled study owns it", async () => {
+  const key = "gallery/shared/photo.jpg";
+  await mutate("studies", () => [
+    {
+      id: newId(),
+      title: "Study",
+      semester: "26-2",
+      textbook: "",
+      description: "",
+      note: "",
+      status: "cancelled",
+      organizerIds: [newId()],
+      participantIds: [],
+      pendingParticipantIds: [],
+      pendingTransfer: null,
+      schedule: [],
+      transferHistory: [],
+      photos: [key],
+      sourceRequestId: null,
+    },
+  ]);
+  await mutate("gallery-dinner", () => [
+    { id: newId(), year: "2026", photos: [key], activityId: null },
+  ]);
+  expect(await resolveAssetAccess(key)).toBe("admin");
 });

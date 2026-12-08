@@ -1,3 +1,4 @@
+import { requireActor } from "$lib/server/auth-guards";
 import { handleUserAction } from "$lib/server/auth-guards";
 import { nowKstIso } from "$lib/server/core/time";
 import { getTable } from "$lib/server/data/tables";
@@ -63,7 +64,11 @@ export const actions = {
   acceptTransfer: async ({ request, locals }: Ctx) => {
     const studyId = (await request.formData()).get("studyId") as string;
     return handleUserAction(locals, async () => {
-      await acceptTransfer(studyId, locals.member!.memberId);
+      await acceptTransfer(
+        studyId,
+        locals.member!.memberId,
+        await requireActor(locals),
+      );
       return {};
     });
   },
@@ -71,7 +76,11 @@ export const actions = {
   declineTransfer: async ({ request, locals }: Ctx) => {
     const studyId = (await request.formData()).get("studyId") as string;
     return handleUserAction(locals, async () => {
-      await declineTransfer(studyId, locals.member!.memberId);
+      await declineTransfer(
+        studyId,
+        locals.member!.memberId,
+        await requireActor(locals),
+      );
       return {};
     });
   },

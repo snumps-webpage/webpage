@@ -1,3 +1,5 @@
+vi.mock("$env/dynamic/private", () => ({ env: {} }));
+import { seedStudyActor } from "$lib/server/services/study-actor-fixture";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock(
@@ -102,7 +104,11 @@ describe("setOrganizer on a closed study", () => {
   ])(
     "lets %s take anyone in the merged directory (%s)",
     async (studyId, to) => {
-      await setOrganizer(studyId, to, "admin");
+      await setOrganizer(
+        studyId,
+        to,
+        await seedStudyActor("admin", { admin: true }),
+      );
 
       const s = await row(studyId);
       expect(s.organizerIds).toEqual([to]);
@@ -118,9 +124,13 @@ describe("setOrganizer on a closed study", () => {
   );
 
   it("still refuses an id no directory knows", async () => {
-    await expect(setOrganizer("fin", "ghost", "admin")).rejects.toSatisfy(
-      (e) => codeOf(e) === "VALIDATION_FAILED",
-    );
+    await expect(
+      setOrganizer(
+        "fin",
+        "ghost",
+        await seedStudyActor("admin", { admin: true }),
+      ),
+    ).rejects.toSatisfy((e) => codeOf(e) === "VALIDATION_FAILED");
     expect((await row("fin")).organizerIds).toEqual(["m1"]);
   });
 });
@@ -130,16 +140,20 @@ describe("setOrganizer on an open study", () => {
     ["ong", "L1"],
     ["rec", "w1"],
   ])("keeps the operating-roster rule: %s refuses %s", async (studyId, to) => {
-    await expect(setOrganizer(studyId, to, "admin")).rejects.toSatisfy(
-      (e) => codeOf(e) === "VALIDATION_FAILED",
-    );
+    await expect(
+      setOrganizer(studyId, to, await seedStudyActor("admin", { admin: true })),
+    ).rejects.toSatisfy((e) => codeOf(e) === "VALIDATION_FAILED");
     expect((await row(studyId)).organizerIds).toEqual(["m1"]);
     expect(await __auditRows()).toEqual([]);
   });
 
   it("refuses a study that does not exist", async () => {
-    await expect(setOrganizer("nope", "m1", "admin")).rejects.toSatisfy(
-      (e) => codeOf(e) === "NOT_FOUND",
-    );
+    await expect(
+      setOrganizer(
+        "nope",
+        "m1",
+        await seedStudyActor("admin", { admin: true }),
+      ),
+    ).rejects.toSatisfy((e) => codeOf(e) === "NOT_FOUND");
   });
 });

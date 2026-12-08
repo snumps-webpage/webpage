@@ -192,7 +192,8 @@ export function decide(routeId: string, ctx: GuardContext): GuardDecision {
 
     case "(admin)":
       // Existence is concealed from everyone below admin.
-      if (!ctx.member?.isAdmin) return { type: "notFound" };
+      if (!ctx.member?.isAdmin || ctx.member.status === "withdrawn")
+        return { type: "notFound" };
       return { type: "allow" };
   }
 }

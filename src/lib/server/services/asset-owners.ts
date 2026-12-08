@@ -21,8 +21,8 @@ export interface AssetOwner {
 type Reader = typeof getTable;
 
 /**
- * Every record that points at assets. `read` is getTable for the access
- * check and getTableFresh for the delete guard, which must not decide on a
+ * Every record that points at assets. Both the access
+ * check and delete guard use getTableFresh: neither may decide on a
  * cache that is behind another instance's write (audit LB18-1).
  */
 export async function listAssetOwners(read: Reader): Promise<AssetOwner[]> {
@@ -49,7 +49,7 @@ export async function listAssetOwners(read: Reader): Promise<AssetOwner[]> {
     ...studies.map((s): AssetOwner => ({
       table: "studies",
       keys: present(s.photos),
-      access: "public",
+      access: s.status === "cancelled" ? "admin" : "public",
     })),
     ...dinners.map((g): AssetOwner => ({
       table: "gallery-dinner",

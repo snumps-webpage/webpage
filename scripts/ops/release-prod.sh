@@ -32,7 +32,7 @@
 #   7 배포                 전제 재확인 → 5단계의 빌드로 운영 도메인 승격(vercel promote) → main push
 #   8 배포 확인            운영 도메인이 그 빌드를 가리키는지 vercel inspect로 대조, 첫 화면 200
 #   9 사후 보정            백필 3개 재실행 (6~8 사이 옛 코드가 지운 키를 되살린다)
-#  10 확인 쿼리            흐름 26개·백필/회차 연결 누락 0·권한·버킷 비공개 — 통과 후 10분 뒤 9·10을 한 번 더
+#  10 확인 쿼리            흐름 31개·백필/회차 연결 누락 0·권한·버킷 비공개 — 통과 후 10분 뒤 9·10을 한 번 더
 #  11 공개 스모크          공개 페이지 200, 버킷 상태 (읽기 전용)
 #  12 3-0 복구 미리보기    배포 전 쓰기로 사라진 세미나 복구값이 있는지 (미리보기만)
 #
@@ -88,6 +88,9 @@ readonly EXPECTED_MIGRATIONS=(
   20261103000000
   20261103000100
   20261104000000
+  20261111000000
+  20261111000100
+  20261111000200
 )
 readonly BACKFILLS=(
   supabase/migrations/20260928000100_seminar_publication_status.sql
@@ -98,6 +101,10 @@ readonly BACKFILLS=(
   supabase/migrations/20261103000100_seminar_series.sql
   # Older backfill files also replace SQL functions. Restore current guards last.
   supabase/migrations/20261104000000_audit_integrity.sql
+  # Restore the current authorization protocol after older function backfills.
+  supabase/migrations/20261111000000_actor_authority.sql
+  supabase/migrations/20261111000100_member_lifecycle_authority.sql
+  supabase/migrations/20261111000200_study_authority.sql
 )
 readonly PUBLIC_PAGES=(/ /about /archive /archive/seminars /archive/studies /archive/projects /login)
 readonly BACKUP_MAX_AGE_SECONDS=$((6 * 3600))
@@ -449,6 +456,16 @@ select
     where n.nspname = 'public' and p.proname like 'flow_admin_%'
       and has_function_privilege('authenticated', p.oid, 'execute')
   )) as admin_authenticated_can_exec,
+  (select exists (
+    select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and (p.proname like 'flow\_%' or p.proname like 'app\_%')
+      and has_function_privilege('anon',p.oid,'execute')
+  )) as authority_anon_can_exec,
+  (select exists (
+    select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and (p.proname like 'flow\_%' or p.proname like 'app\_%')
+      and has_function_privilege('authenticated',p.oid,'execute')
+  )) as authority_authenticated_can_exec,
   (select has_function_privilege('anon', 'flow_publish_seminar(jsonb)', 'execute')) as anon_can_exec,
   (select public from storage.buckets where id = 'assets') as assets_public;
 SQL
@@ -617,7 +634,7 @@ repair_and_check() {
       const rows = JSON.parse(s);
       if (rows.length !== 1) { console.error("행이 1개가 아니다"); process.exit(2); }
       const r = rows[0];
-      const want = { flow_fns: 26, sem_no_status: 0, sem_bad_fields: 0, sem_no_videos: 0, members_no_reason: 0, act_no_study_key: 0, sem_bad_series: 0, sem_duplicate_session_slots: 0, admin_anon_can_exec: false, admin_authenticated_can_exec: false, anon_can_exec: false, assets_public: false };
+      const want = { flow_fns: 31, sem_no_status: 0, sem_bad_fields: 0, sem_no_videos: 0, members_no_reason: 0, act_no_study_key: 0, sem_bad_series: 0, sem_duplicate_session_slots: 0, admin_anon_can_exec: false, admin_authenticated_can_exec: false, authority_anon_can_exec: false, authority_authenticated_can_exec: false, anon_can_exec: false, assets_public: false };
       console.log("결과:", JSON.stringify(r));
       const bad = Object.entries(want).filter(([k, v]) => String(r[k]) !== String(v));
       if (bad.length) { console.error("기대와 다름:", bad.map(([k, v]) => k + "=" + r[k] + " (기대 " + v + ")").join(", ")); process.exit(3); }

@@ -1,3 +1,4 @@
+import { nowKstIso } from "$lib/server/core/time";
 import { AppError, definedOnly } from "$lib/server/core/errors";
 import { newId } from "$lib/server/core/id";
 import { getTable, mutate } from "$lib/server/data/tables";
@@ -5,10 +6,9 @@ import { audit } from "$lib/server/data/audit";
 import { getDirectoryIndex } from "$lib/server/data/directory";
 import { promoteSeminarPoster } from "$lib/server/services/uploads";
 import { forgetUnreferencedAssets } from "./asset-cleanup";
-import { assertOrganizerCandidates, handOver } from "./studies";
-import { isStudyClosed } from "$lib/domain/studies";
+import type { AuthenticatedActor } from "$lib/server/core/actor";
 import { callFlow, type FlowResult } from "$lib/server/data/flows";
-import { SeminarSchema } from "$lib/server/data/schemas";
+import { SeminarSchema, StudySchema } from "$lib/server/data/schemas";
 import { isStudyLinkType } from "$lib/constants";
 import type {
   Activity,
@@ -375,13 +375,11 @@ export async function createStudy(
     Study,
     "title" | "semester" | "textbook" | "description" | "note" | "organizerIds"
   >,
+  actor: AuthenticatedActor,
 ): Promise<Study> {
   if (input.organizerIds.length === 0) throw new AppError("VALIDATION_FAILED");
-  // The same organizer rule as a handover, and the organizer is a participant
-  // as the approve flow makes the requester one — an admin-made study left
-  // its organizer off the attendance sheet and put them on the waiting list
-  // when they joined (audit LB28-4).
-  await assertOrganizerCandidates(input.organizerIds);
+  // Candidate eligibility is checked by the flow on locked member rows.
+  // The organizer also belongs on the attendance sheet (audit LB28-4).
   const row: Study = {
     id: newId(),
     ...input,
@@ -394,7 +392,13 @@ export async function createStudy(
     status: "recruiting",
     sourceRequestId: null,
   };
-  await mutate("studies", (rows) => [...rows, row]);
+  if (!StudySchema.safeParse(row).success)
+    throw new AppError("VALIDATION_FAILED");
+  await callFlow("flow_admin_study_authorized", {
+    op: "create",
+    study: row,
+    actor,
+  });
   return row;
 }
 
@@ -406,18 +410,25 @@ export async function updateStudy(
       "title" | "semester" | "textbook" | "description" | "note" | "status"
     >
   >,
+  actor: AuthenticatedActor,
 ): Promise<void> {
-  await mutate("studies", (rows) => {
-    const idx = rows.findIndex((s) => s.id === id);
-    if (idx === -1) throw new AppError("NOT_FOUND");
-    const next = { ...rows[idx], ...definedOnly(patch) };
-    // Closing here (the admin exception to #4/#20) clears what no one could
-    // answer on a closed study, as the organizer's close does.
-    rows[idx] =
-      isStudyClosed(next.status) && !isStudyClosed(rows[idx].status)
-        ? { ...next, pendingParticipantIds: [], pendingTransfer: null }
-        : next;
-    return rows;
+  const parsed = StudySchema.pick({
+    title: true,
+    semester: true,
+    textbook: true,
+    description: true,
+    note: true,
+    status: true,
+  })
+    .partial()
+    .strict()
+    .safeParse(definedOnly(patch));
+  if (!parsed.success) throw new AppError("VALIDATION_FAILED");
+  await callFlow("flow_admin_study_authorized", {
+    op: "update",
+    studyId: id,
+    patch: parsed.data,
+    actor,
   });
 }
 
@@ -447,39 +458,17 @@ export async function deleteStudy(id: string): Promise<void> {
 export async function setOrganizer(
   studyId: string,
   newOrganizerId: string,
-  actorId: string,
+  actor: AuthenticatedActor,
 ): Promise<void> {
-  // Same target check and same handover write as the two-phase proposal and
-  // its acceptance (studies.ts, audit LB28-4).
-  const [operating, directory] = await Promise.all([
-    assertOrganizerCandidates([newOrganizerId]).then(
-      () => true,
-      (e: unknown) => {
-        if (e instanceof AppError && e.code === "VALIDATION_FAILED")
-          return false;
-        throw e;
-      },
-    ),
-    getDirectoryIndex(),
-  ]);
-
-  await mutate("studies", (rows) => {
-    const idx = rows.findIndex((s) => s.id === studyId);
-    if (idx === -1) throw new AppError("NOT_FOUND");
-    const allowed = isStudyClosed(rows[idx].status)
-      ? directory.has(newOrganizerId)
-      : operating;
-    if (!allowed)
-      throw new AppError("VALIDATION_FAILED", {
-        userMessage: isStudyClosed(rows[idx].status)
-          ? "명부에 없는 사람은 주최자로 지정할 수 없습니다."
-          : "모집 중·진행 중인 스터디의 주최자는 운영 명단의 회원만 맡을 수 있습니다.",
-      });
-    rows[idx] = handOver(rows[idx], newOrganizerId, { byAdmin: true });
-    return rows;
+  await callFlow("flow_admin_study_authorized", {
+    op: "set-organizer",
+    studyId,
+    memberId: newOrganizerId,
+    actor,
+    at: nowKstIso(),
   });
   await audit({
-    actorMemberId: actorId,
+    actorMemberId: actor.memberId,
     action: "study.set-organizer",
     targetTable: "studies",
     targetId: studyId,

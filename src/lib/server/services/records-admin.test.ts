@@ -1,3 +1,5 @@
+vi.mock("$env/dynamic/private", () => ({ env: {} }));
+import { seedStudyActor } from "$lib/server/services/study-actor-fixture";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock(
@@ -284,14 +286,17 @@ describe("삭제는 그 기록이 가진 파일만, 아무도 안 쓰는 것만"
 
   it("스터디를 지우면 사진도 함께 지운다", async () => {
     await seedMember("org");
-    const study = await createStudy({
-      title: "스터디",
-      semester: "26-2",
-      textbook: "",
-      description: "",
-      note: "",
-      organizerIds: ["org"],
-    });
+    const study = await createStudy(
+      {
+        title: "스터디",
+        semester: "26-2",
+        textbook: "",
+        description: "",
+        note: "",
+        organizerIds: ["org"],
+      },
+      await seedStudyActor("study-admin", { admin: true }),
+    );
     __stage("pending/y.jpg", 10, "image/jpeg");
     await promoteToAssets("pending/y.jpg", "studies/st1/dd-photo.jpg");
     await setStudyPhotos(study.id, { add: "studies/st1/dd-photo.jpg" });
@@ -597,14 +602,17 @@ describe("referential-integrity deletes", () => {
 
   it("refuses to delete a study that still has sessions", async () => {
     await seedMember("org");
-    const study = await createStudy({
-      title: "해석학",
-      semester: "26-2",
-      textbook: "",
-      description: "",
-      note: "",
-      organizerIds: ["org"],
-    });
+    const study = await createStudy(
+      {
+        title: "해석학",
+        semester: "26-2",
+        textbook: "",
+        description: "",
+        note: "",
+        organizerIds: ["org"],
+      },
+      await seedStudyActor("study-admin", { admin: true }),
+    );
     await mutate("events", (rows) => [
       ...rows,
       {
@@ -684,22 +692,41 @@ describe("setOrganizer target validation (review M6)", () => {
     await seedMember("org");
     await seedMember("m-ok");
     await seedMember("m-gone", "withdrawn");
-    const study = await createStudy({
-      title: "해석학",
-      semester: "26-2",
-      textbook: "",
-      description: "",
-      note: "",
-      organizerIds: ["org"],
-    });
+    const study = await createStudy(
+      {
+        title: "해석학",
+        semester: "26-2",
+        textbook: "",
+        description: "",
+        note: "",
+        organizerIds: ["org"],
+      },
+      await seedStudyActor("study-admin", { admin: true }),
+    );
 
-    await expect(setOrganizer(study.id, "ghost", "admin")).rejects.toSatisfy(
+    await expect(
+      setOrganizer(
+        study.id,
+        "ghost",
+        await seedStudyActor("admin", { admin: true }),
+      ),
+    ).rejects.toSatisfy(
       (e) => e instanceof AppError && e.code === "VALIDATION_FAILED",
     );
-    await expect(setOrganizer(study.id, "m-gone", "admin")).rejects.toSatisfy(
+    await expect(
+      setOrganizer(
+        study.id,
+        "m-gone",
+        await seedStudyActor("admin", { admin: true }),
+      ),
+    ).rejects.toSatisfy(
       (e) => e instanceof AppError && e.code === "VALIDATION_FAILED",
     );
-    await setOrganizer(study.id, "m-ok", "admin");
+    await setOrganizer(
+      study.id,
+      "m-ok",
+      await seedStudyActor("admin", { admin: true }),
+    );
     expect((await getTable("studies"))[0].organizerIds).toEqual(["m-ok"]);
   });
 });
@@ -724,7 +751,10 @@ describe("every way a study gets an organizer keeps one rule (LB28-4)", () => {
   it("createStudy makes the organizer a participant", async () => {
     await seedMember("org");
 
-    const study = await createStudy(input(["org"]));
+    const study = await createStudy(
+      input(["org"]),
+      await seedStudyActor("study-admin", { admin: true }),
+    );
 
     expect(study.participantIds).toEqual(["org"]);
     expect((await getTable("studies"))[0].participantIds).toEqual(["org"]);
@@ -735,15 +765,28 @@ describe("every way a study gets an organizer keeps one rule (LB28-4)", () => {
     const refused = (e: unknown) =>
       e instanceof AppError && e.code === "VALIDATION_FAILED";
 
-    await expect(createStudy(input(["ghost"]))).rejects.toSatisfy(refused);
-    await expect(createStudy(input(["m-gone"]))).rejects.toSatisfy(refused);
+    await expect(
+      createStudy(
+        input(["ghost"]),
+        await seedStudyActor("study-admin", { admin: true }),
+      ),
+    ).rejects.toSatisfy(refused);
+    await expect(
+      createStudy(
+        input(["m-gone"]),
+        await seedStudyActor("study-admin", { admin: true }),
+      ),
+    ).rejects.toSatisfy(refused);
     expect(await getTable("studies")).toEqual([]);
   });
 
   it("setOrganizer writes the same handover as an accepted proposal", async () => {
     await seedMember("org");
     await seedMember("next");
-    const study = await createStudy(input(["org"]));
+    const study = await createStudy(
+      input(["org"]),
+      await seedStudyActor("study-admin", { admin: true }),
+    );
     await mutate("studies", (rows) =>
       rows.map((s) => ({
         ...s,
@@ -751,7 +794,11 @@ describe("every way a study gets an organizer keeps one rule (LB28-4)", () => {
       })),
     );
 
-    await setOrganizer(study.id, "next", "admin");
+    await setOrganizer(
+      study.id,
+      "next",
+      await seedStudyActor("admin", { admin: true }),
+    );
 
     const [row] = await getTable("studies");
     expect(row.organizerIds).toEqual(["next"]);
@@ -1009,14 +1056,17 @@ describe("updateStudy closing a study", () => {
     "clears pending requests and handover when set to %s",
     async (status) => {
       await seedMember("m-org");
-      const s = await createStudy({
-        title: "해석학",
-        semester: "26-2",
-        textbook: "",
-        description: "",
-        note: "",
-        organizerIds: ["m-org"],
-      });
+      const s = await createStudy(
+        {
+          title: "해석학",
+          semester: "26-2",
+          textbook: "",
+          description: "",
+          note: "",
+          organizerIds: ["m-org"],
+        },
+        await seedStudyActor("study-admin", { admin: true }),
+      );
       await mutate("studies", (rows) =>
         rows.map((r) =>
           r.id === s.id
@@ -1033,7 +1083,11 @@ describe("updateStudy closing a study", () => {
         ),
       );
 
-      await updateStudy(s.id, { status });
+      await updateStudy(
+        s.id,
+        { status },
+        await seedStudyActor("study-admin", { admin: true }),
+      );
 
       const row = (await getTable("studies")).find((r) => r.id === s.id);
       expect(row).toMatchObject({

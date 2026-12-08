@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("$env/dynamic/private", () => ({ env: {} }));
+
 vi.mock(
   "$lib/server/data/store",
   () => import("$lib/server/data/store-memory"),
@@ -88,8 +90,22 @@ const statusOf = async () =>
 beforeEach(async () => {
   __reset();
   _resetDataLayerForTests({ backoffBaseMs: 1 });
-  for (const t of ["members", "studies"]) await invalidateCache(`table_${t}`);
+  for (const t of ["members", "studies", "private-info", "registrations"])
+    await invalidateCache(`table_${t}`);
   await mutate("members", () => [member]);
+  await mutate("private-info", () => [
+    {
+      id: "p1",
+      memberId: MEMBER_ID,
+      email: "m1@snu.ac.kr",
+      phone: "",
+      background: "",
+      studentId: "",
+      mailPrefs: { announcements: true },
+      hidePublicPhone: false,
+      sourceRequestId: null,
+    },
+  ]);
   notifyExecutivesOfWithdrawal.mockClear();
 });
 

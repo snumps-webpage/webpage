@@ -2,26 +2,20 @@ import { AppError } from "$lib/server/core/errors";
 import { newId, randomToken } from "$lib/server/core/id";
 import { isKstInstant, nowKstIso } from "$lib/server/core/time";
 import { callFlow, type FlowResult } from "$lib/server/data/flows";
-import { getTableFresh } from "$lib/server/data/tables";
+import type { AuthenticatedActor } from "$lib/server/core/actor";
 import type { Event } from "$lib/server/data/schemas";
 
-/** Actor is the authenticated admin's memberId, never an organizer substitute. */
-export async function assertStudyAdmin(actorId: string): Promise<void> {
-  const actor = (await getTableFresh("members")).find((m) => m.id === actorId);
-  if (!actor?.isAdmin) throw new AppError("FORBIDDEN");
-}
 async function run(
   studyId: string,
-  actorId: string,
+  actor: AuthenticatedActor,
   args: Record<string, unknown>,
 ) {
-  await assertStudyAdmin(actorId);
   return callFlow<FlowResult & { event: Event }>(
     "flow_admin_study_session",
     {
       ...args,
       studyId,
-      actorId,
+      actor,
       auditId: newId(),
       auditAt: nowKstIso(),
     },
@@ -38,12 +32,12 @@ export async function createAdminStudySession(
   studyId: string,
   dateIso: string,
   title: string,
-  actorId: string,
+  actor: AuthenticatedActor,
 ): Promise<Event> {
   if (!isKstInstant(dateIso) || title.length > 120)
     throw new AppError("VALIDATION_FAILED");
   return (
-    await run(studyId, actorId, {
+    await run(studyId, actor, {
       op: "create",
       date: dateIso,
       title: title.trim(),
@@ -58,14 +52,14 @@ export async function updateAdminStudySession(
   studyId: string,
   eventId: string,
   patch: { title?: string; dateIso?: string },
-  actorId: string,
+  actor: AuthenticatedActor,
 ): Promise<void> {
   if (
     (patch.dateIso !== undefined && !isKstInstant(patch.dateIso)) ||
     (patch.title?.length ?? 0) > 120
   )
     throw new AppError("VALIDATION_FAILED");
-  await run(studyId, actorId, {
+  await run(studyId, actor, {
     op: "update",
     eventId,
     title: patch.title?.trim() ?? "",
@@ -75,17 +69,17 @@ export async function updateAdminStudySession(
 export async function cancelAdminStudySession(
   studyId: string,
   eventId: string,
-  actorId: string,
+  actor: AuthenticatedActor,
 ): Promise<void> {
-  await run(studyId, actorId, { op: "cancel", eventId });
+  await run(studyId, actor, { op: "cancel", eventId });
 }
 export async function saveAdminStudyAttendance(
   studyId: string,
   eventId: string,
   selectedIds: string[],
-  actorId: string,
+  actor: AuthenticatedActor,
 ): Promise<void> {
-  await run(studyId, actorId, {
+  await run(studyId, actor, {
     op: "attendance",
     eventId,
     selectedIds: [...new Set(selectedIds)],

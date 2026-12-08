@@ -1,4 +1,8 @@
+import { currentTerm } from "$lib/server/core/semester";
+import { createHash } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("$env/dynamic/private", () => ({ env: {} }));
 
 vi.mock(
   "$lib/server/data/store",
@@ -31,6 +35,40 @@ import type { Member } from "$lib/server/data/schemas";
 import { cancelWithdrawal, requestWithdrawal } from "./withdrawal";
 import { holdWithdrawal, releaseWithdrawalHold } from "./members-admin";
 
+const actorFor = (memberId: string) => ({
+  kind: "member" as const,
+  memberId,
+  emailHash: createHash("sha256")
+    .update(`${memberId}@example.invalid`.toLowerCase())
+    .digest("hex"),
+});
+async function seedIdentity(memberId: string) {
+  await mutate("private-info", (rows) => [
+    ...rows,
+    {
+      id: `p-${memberId}`,
+      memberId,
+      email: `${memberId}@example.invalid`,
+      phone: "",
+      background: "",
+      studentId: "",
+      mailPrefs: { announcements: true },
+      hidePublicPhone: false,
+      sourceRequestId: null,
+    },
+  ]);
+  await mutate("registrations", (rows) => [
+    ...rows,
+    {
+      id: `r-${memberId}`,
+      memberId,
+      term: currentTerm(),
+      registeredAt: nowKstIso(),
+      sourceRequestId: null,
+    },
+  ]);
+}
+
 /**
  * Withdrawal-lifecycle audit rows are destruction evidence (API-SPEC §1-5):
  * "audit failure fails the action". The status change used to commit first
@@ -60,6 +98,7 @@ async function seed(over: Partial<Member> = {}): Promise<Member> {
     ...over,
   };
   await mutate("members", (rows) => [...rows, m]);
+  await seedIdentity(m.id);
   return m;
 }
 const confirm = (name: string) => ({
@@ -81,7 +120,8 @@ beforeEach(async () => {
   await __reset();
   _resetDataLayerForTests({ backoffBaseMs: 1 });
   stamp.id = null;
-  for (const t of ["members", "studies"]) await invalidateCache(`table_${t}`);
+  for (const t of ["members", "studies", "private-info", "registrations"])
+    await invalidateCache(`table_${t}`);
 });
 afterEach(expectTablesValid);
 
@@ -90,14 +130,16 @@ describe("the change and its audit row commit together", () => {
     const m = await seed();
     stamp.id = await takenAuditId();
 
-    await expect(requestWithdrawal(m.id, confirm(m.name))).rejects.toThrow();
+    await expect(
+      requestWithdrawal(m.id, confirm(m.name), actorFor(m.id)),
+    ).rejects.toThrow();
 
     expect((await getTable("members"))[0].status).toBe("regular");
   });
 
   it("request: success writes exactly one withdrawal.request row", async () => {
     const m = await seed();
-    await requestWithdrawal(m.id, confirm(m.name)); // name is trimmed
+    await requestWithdrawal(m.id, confirm(m.name), actorFor(m.id)); // name is trimmed
 
     const rows = (await __auditRows()).filter((r) =>
       r.action.startsWith("withdrawal."),
@@ -109,16 +151,19 @@ describe("the change and its audit row commit together", () => {
 
   it("cancel, hold and release: each audited, none without its row", async () => {
     const m = await seed({ status: "associate" });
-    await requestWithdrawal(m.id, confirm(m.name));
+    await requestWithdrawal(m.id, confirm(m.name), actorFor(m.id));
 
-    await holdWithdrawal(m.id, "admin-1");
+    await seed({ id: "admin-1", isAdmin: true });
+    await holdWithdrawal(m.id, actorFor("admin-1"));
     stamp.id = await takenAuditId();
-    await expect(releaseWithdrawalHold(m.id, "admin-1")).rejects.toThrow();
+    await expect(
+      releaseWithdrawalHold(m.id, actorFor("admin-1")),
+    ).rejects.toThrow();
     expect((await getTable("members"))[0].withdrawal?.holdBy).toBe("admin-1");
 
     stamp.id = null;
-    await releaseWithdrawalHold(m.id, "admin-1");
-    await cancelWithdrawal(m.id);
+    await releaseWithdrawalHold(m.id, actorFor("admin-1"));
+    await cancelWithdrawal(m.id, actorFor(m.id));
 
     const member = (await getTable("members"))[0];
     expect(member.status).toBe("associate"); // previous status restored
@@ -166,9 +211,9 @@ describe("request: an organizer listed by their legacy id", () => {
       },
     ]);
 
-    await expect(requestWithdrawal(m.id, confirm(m.name))).rejects.toThrow(
-      "CONFLICT",
-    );
+    await expect(
+      requestWithdrawal(m.id, confirm(m.name), actorFor(m.id)),
+    ).rejects.toThrow("CONFLICT");
     expect((await getTable("members"))[0].status).toBe("regular");
   });
 });
@@ -196,9 +241,9 @@ describe("request: an organizer must hand over first", () => {
       },
     ]);
 
-    await expect(requestWithdrawal(m.id, confirm(m.name))).rejects.toThrow(
-      "CONFLICT",
-    );
+    await expect(
+      requestWithdrawal(m.id, confirm(m.name), actorFor(m.id)),
+    ).rejects.toThrow("CONFLICT");
     expect((await getTable("members"))[0].status).toBe("regular");
     expect(await __auditRows()).toEqual([]);
   });
@@ -232,7 +277,7 @@ describe("request: a closed study needs no handover", () => {
         },
       ]);
 
-      await requestWithdrawal(m.id, confirm(m.name));
+      await requestWithdrawal(m.id, confirm(m.name), actorFor(m.id));
       expect((await getTable("members"))[0].status).toBe("withdrawn");
     },
   );

@@ -4,12 +4,12 @@ import {
 } from "$lib/server/core/admin-bootstrap";
 import { capabilitiesFor } from "$lib/server/core/capabilities";
 import { currentTerm } from "$lib/server/core/semester";
-import { getTable } from "$lib/server/data/tables";
+import { getTable, getTableFresh } from "$lib/server/data/tables";
 import type { MemberContext } from "./zone";
 
 /**
  * Session-hook member matching (IMPLEMENTATION-SPEC BE-21):
- * email → private-info row → members row, all through the cached table layer.
+ * email → private-info row → members row, through uncached authorization reads.
  * Explicitly exempt from audit logging (API-SPEC §1-5) — it runs on every request.
  *
  * S9: members/private-info는 학기별 등록제의 "새 DB"다 — 노션 이주분은
@@ -22,7 +22,7 @@ export async function resolveMember(
 ): Promise<MemberContext | null> {
   const normalized = email.trim().toLowerCase();
 
-  const infos = await getTable("private-info");
+  const infos = await getTableFresh("private-info");
   const info = infos.find((i) => i.email.toLowerCase() === normalized);
   if (!info) {
     // 관리자 부트스트랩(회원 행이 없는 동안만): 관리자 존 접근 + 가입 신청.
@@ -42,13 +42,13 @@ export async function resolveMember(
     }
     return null;
   }
-  const member = (await getTable("members")).find(
+  const member = (await getTableFresh("members")).find(
     (m) => m.id === info.memberId,
   );
   if (!member) return null;
 
   const term = currentTerm();
-  const registered = (await getTable("registrations")).some(
+  const registered = (await getTableFresh("registrations")).some(
     (r) => r.memberId === member.id && r.term === term,
   );
 
@@ -58,7 +58,7 @@ export async function resolveMember(
     name: member.name,
     status: member.status,
     // D4: 회원 행이 있으면 isAdmin은 레코드가 유일 진실 (env는 부트스트랩 전용)
-    isAdmin: member.isAdmin,
+    isAdmin: member.isAdmin && member.status !== "withdrawn",
     isAlumni: member.isAlumni,
     registered,
     capabilities: capabilitiesFor({

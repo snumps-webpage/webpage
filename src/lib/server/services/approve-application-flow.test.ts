@@ -61,14 +61,16 @@ describe("bootstrap admin stamp", () => {
     expect(await adminOf("plain@snu.ac.kr")).toBe(false);
   });
 
-  it("stamps a returning member too, and never takes it away", async () => {
+  it("does not restore a returning member's revoked authority from env", async () => {
     await approveApplication((await apply("back@snu.ac.kr")).id);
     expect((await getTable("members"))[0].isAdmin).toBe(false);
-
     testEnv.ADMINS_EMAILS = "back@snu.ac.kr";
     await approveApplication((await apply("back@snu.ac.kr")).id);
-    expect((await getTable("members"))[0].isAdmin).toBe(true);
-
+    expect((await getTable("members"))[0].isAdmin).toBe(false);
+  });
+  it("retains a current administrator during registration after env removal", async () => {
+    testEnv.ADMINS_EMAILS = "back@snu.ac.kr";
+    await approveApplication((await apply("back@snu.ac.kr")).id);
     testEnv.ADMINS_EMAILS = "";
     await approveApplication((await apply("back@snu.ac.kr")).id);
     expect((await getTable("members"))[0].isAdmin).toBe(true);

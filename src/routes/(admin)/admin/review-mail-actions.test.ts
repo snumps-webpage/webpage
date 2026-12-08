@@ -36,7 +36,7 @@ import { actions } from "./+page.server";
 const admin = {
   member: {
     memberId: "admin",
-    privateInfoId: null,
+    privateInfoId: "pi-admin",
     name: "관리자",
     status: "regular",
     isAdmin: true,

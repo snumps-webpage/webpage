@@ -1,3 +1,4 @@
+import { requireActor } from "$lib/server/auth-guards";
 import { ensureAdmin, handleAdminAction } from "$lib/server/auth-guards";
 import { getTable } from "$lib/server/data/tables";
 import { directoryPickers, memberPickers } from "$lib/server/data/repos";
@@ -140,14 +141,17 @@ export const actions = {
         return invalid("record-create", parsed.error, values);
       const { title, term, material, description, note, organizerId } =
         parsed.data;
-      await createStudy({
-        title,
-        semester: term,
-        textbook: material,
-        description,
-        note,
-        organizerIds: [organizerId],
-      });
+      await createStudy(
+        {
+          title,
+          semester: term,
+          textbook: material,
+          description,
+          note,
+          organizerIds: [organizerId],
+        },
+        await requireActor(locals),
+      );
       return { operation: "studyRecordCreated" };
     });
   },
@@ -166,14 +170,18 @@ export const actions = {
       if (status && !status.success) throw new AppError("VALIDATION_FAILED");
       // 편집기가 보내지 않는 칸은 그대로 둔다 — 빈 값으로 지우지 않는다.
       const sent = (key: string) => data.has(key);
-      await updateStudy(id, {
-        title,
-        semester: term,
-        textbook: sent("textbook") ? material : undefined,
-        description: sent("description") ? description : undefined,
-        note: sent("note") ? note : undefined,
-        status: status?.data,
-      });
+      await updateStudy(
+        id,
+        {
+          title,
+          semester: term,
+          textbook: sent("textbook") ? material : undefined,
+          description: sent("description") ? description : undefined,
+          note: sent("note") ? note : undefined,
+          status: status?.data,
+        },
+        await requireActor(locals),
+      );
       return { operation: "studyRecordUpdated" };
     });
   },
@@ -193,7 +201,7 @@ export const actions = {
       await setOrganizer(
         data.get("id") as string,
         data.get("organizerId") as string,
-        locals.member!.memberId,
+        await requireActor(locals),
       );
       return { operation: "studyOrganizerSet" };
     });

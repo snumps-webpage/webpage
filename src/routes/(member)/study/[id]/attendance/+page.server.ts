@@ -1,3 +1,4 @@
+import { requireActor } from "$lib/server/auth-guards";
 import { ensureOrganizer, handleUserAction } from "$lib/server/auth-guards";
 import { httpGuard } from "$lib/server/core/http";
 import {
@@ -27,11 +28,12 @@ export const actions = {
   }) => {
     const data = await request.formData();
     return handleUserAction(locals, async () => {
-      const study = await ensureOrganizer(params.id, locals.member!.memberId);
+      await ensureOrganizer(params.id, locals.member!.memberId);
       await saveStudyAttendance(
-        study,
+        params.id,
         data.get("eventId") as string,
         (data.getAll("attendeeIds") as string[]).filter(Boolean),
+        await requireActor(locals),
       );
       return {};
     });

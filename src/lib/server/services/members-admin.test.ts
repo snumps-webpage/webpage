@@ -1,4 +1,8 @@
+import { currentTerm } from "$lib/server/core/semester";
+import { createHash } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("$env/dynamic/private", () => ({ env: {} }));
 
 vi.mock(
   "$lib/server/data/store",
@@ -25,6 +29,41 @@ import {
   setStatus,
 } from "./members-admin";
 import { setOrganizer } from "./records-admin";
+import { requestWithdrawal } from "./withdrawal";
+
+const actorFor = (memberId: string) => ({
+  kind: "member" as const,
+  memberId,
+  emailHash: createHash("sha256")
+    .update(`${memberId}@example.invalid`.toLowerCase())
+    .digest("hex"),
+});
+async function seedIdentity(memberId: string) {
+  await mutate("private-info", (rows) => [
+    ...rows,
+    {
+      id: `p-${memberId}`,
+      memberId,
+      email: `${memberId}@example.invalid`,
+      phone: "",
+      background: "",
+      studentId: "",
+      mailPrefs: { announcements: true },
+      hidePublicPhone: false,
+      sourceRequestId: null,
+    },
+  ]);
+  await mutate("registrations", (rows) => [
+    ...rows,
+    {
+      id: `r-${memberId}`,
+      memberId,
+      term: currentTerm(),
+      registeredAt: nowKstIso(),
+      sourceRequestId: null,
+    },
+  ]);
+}
 
 const makeMember = (over: Partial<Member> = {}): Member => ({
   id: newId(),
@@ -49,6 +88,7 @@ const makeMember = (over: Partial<Member> = {}): Member => ({
 async function seedMember(over: Partial<Member> = {}): Promise<Member> {
   const m = makeMember(over);
   await mutate("members", (rows) => [...rows, m]);
+  await seedIdentity(m.id);
   return m;
 }
 
@@ -57,7 +97,8 @@ const auditKeyCount = async () => (await __auditRows()).length;
 beforeEach(async () => {
   __reset();
   _resetDataLayerForTests({ backoffBaseMs: 1 });
-  for (const t of ["members", "studies"]) await invalidateCache(`table_${t}`);
+  for (const t of ["members", "studies", "private-info", "registrations"])
+    await invalidateCache(`table_${t}`);
 });
 
 describe("status axis (D4 / §1-1)", () => {
@@ -89,8 +130,9 @@ describe("status axis (D4 / §1-1)", () => {
   it("audits every status/privilege mutation", async () => {
     const m = await seedMember();
     const before = await auditKeyCount();
+    await seedMember({ id: "admin-1", isAdmin: true });
     await setStatus(m.id, "regular", "admin-1");
-    await setAdmin(m.id, true, "admin-1");
+    await setAdmin(m.id, true, actorFor("admin-1"));
     expect(await auditKeyCount()).toBe(before + 2);
   });
 });
@@ -98,10 +140,10 @@ describe("status axis (D4 / §1-1)", () => {
 describe("admin flag", () => {
   it("refuses self-revocation — the last admin must not vanish", async () => {
     const admin = await seedMember({ isAdmin: true });
-    await expect(setAdmin(admin.id, false, admin.id)).rejects.toSatisfy(
-      (e) => e instanceof AppError && e.code === "CONFLICT",
-    );
-    await setAdmin(admin.id, true, admin.id); // self no-op grant is fine
+    await expect(
+      setAdmin(admin.id, false, actorFor(admin.id)),
+    ).rejects.toSatisfy((e) => e instanceof AppError && e.code === "CONFLICT");
+    await setAdmin(admin.id, true, actorFor(admin.id)); // self no-op grant is fine
   });
 
   // Two admins revoking each other both passed the self check (each is the
@@ -111,8 +153,8 @@ describe("admin flag", () => {
     const a = await seedMember({ isAdmin: true });
     const b = await seedMember({ isAdmin: true });
     const [first, second] = await Promise.allSettled([
-      setAdmin(b.id, false, a.id),
-      setAdmin(a.id, false, b.id),
+      setAdmin(b.id, false, actorFor(a.id)),
+      setAdmin(a.id, false, actorFor(b.id)),
     ]);
     const outcomes = [first.status, second.status].sort();
     expect(outcomes).toEqual(["fulfilled", "rejected"]);
@@ -121,7 +163,7 @@ describe("admin flag", () => {
       rejected?.status === "rejected" &&
         rejected.reason instanceof AppError &&
         rejected.reason.code,
-    ).toBe("CONFLICT");
+    ).toBe("FORBIDDEN");
     const members = await getTable("members");
     expect(members.filter((m) => m.isAdmin)).toHaveLength(1);
   });
@@ -141,12 +183,13 @@ describe("withdrawal hold (ADM-17)", () => {
 
   it("hold stops the clock; release restarts it from now", async () => {
     const m = await withdrawn();
-    await holdWithdrawal(m.id, "admin-1");
+    await seedMember({ id: "admin-1", isAdmin: true });
+    await holdWithdrawal(m.id, actorFor("admin-1"));
     let updated = (await getTable("members"))[0];
     expect(updated.withdrawal?.holdBy).toBe("admin-1");
 
     const oldRequestedAt = updated.withdrawal!.requestedAt;
-    await releaseWithdrawalHold(m.id, "admin-1");
+    await releaseWithdrawalHold(m.id, actorFor("admin-1"));
     updated = (await getTable("members"))[0];
     expect(updated.withdrawal?.holdBy).toBeNull();
     expect(updated.withdrawal!.requestedAt > oldRequestedAt).toBe(true); // re-based clock
@@ -154,7 +197,8 @@ describe("withdrawal hold (ADM-17)", () => {
 
   it("hold on a non-withdrawn member is CONFLICT", async () => {
     const m = await seedMember();
-    await expect(holdWithdrawal(m.id, "admin-1")).rejects.toSatisfy(
+    await seedMember({ id: "admin-1", isAdmin: true });
+    await expect(holdWithdrawal(m.id, actorFor("admin-1"))).rejects.toSatisfy(
       (e) => e instanceof AppError && e.code === "CONFLICT",
     );
   });
@@ -190,7 +234,8 @@ describe("admin plenary organizer transfer (§7-4)", () => {
     };
     await mutate("studies", (rows) => [...rows, study]);
 
-    await setOrganizer(study.id, "m-new", "admin-1");
+    await seedMember({ id: "admin-1", isAdmin: true });
+    await setOrganizer(study.id, "m-new", actorFor("admin-1"));
 
     const updated = (await getTable("studies"))[0];
     expect(updated.organizerIds).toEqual(["m-new"]);
@@ -204,9 +249,8 @@ describe("admin plenary organizer transfer (§7-4)", () => {
   });
 });
 
-// The last-admin guard counted every member row with isAdmin — a withdrawn
-// one included — and ignored the env bootstrap admin, who has no member row
-// and stays admin (adversarial review of the audit fixes, L2).
+// Legacy withdrawn administrators do not satisfy the last-active-admin invariant.
+// Bootstrap identity also requires validation beyond an actor-id prefix.
 describe("the last-admin guard counts admins who can still act", () => {
   it("does not count a withdrawn admin", async () => {
     const actor = await seedMember({ isAdmin: true });
@@ -221,17 +265,38 @@ describe("the last-admin guard counts admins who can still act", () => {
         holdAt: null,
       },
     });
-    await setAdmin(target.id, false, actor.id); // actor remains
-    await expect(setAdmin(actor.id, false, "someone")).rejects.toSatisfy(
-      (e) => e instanceof AppError && e.code === "CONFLICT",
-    );
+    await setAdmin(target.id, false, actorFor(actor.id)); // actor remains
+    await expect(
+      setAdmin(actor.id, false, actorFor(target.id)),
+    ).rejects.toSatisfy((e) => e instanceof AppError && e.code === "FORBIDDEN");
+    await expect(
+      requestWithdrawal(
+        actor.id,
+        {
+          ackInfo: true,
+          ackDataPolicy: true,
+          confirmName: actor.name,
+        },
+        actorFor(actor.id),
+      ),
+    ).rejects.toMatchObject({ code: "CONFLICT" });
+    expect(
+      (await getTable("members")).find((m) => m.id === actor.id),
+    ).toMatchObject({ isAdmin: true, status: "associate" });
   });
 
-  it("lets the env bootstrap admin revoke the only admin row", async () => {
+  it("rejects an unverified env-admin prefix without changing the only administrator", async () => {
     const only = await seedMember({ isAdmin: true });
-    await setAdmin(only.id, false, "env-admin-boot");
+    await expect(
+      setAdmin(only.id, false, {
+        kind: "bootstrap",
+        memberId: "env-admin-boot",
+        emailHash: "0".repeat(64),
+        bootstrapEmailHashes: [],
+      }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
     expect(
       (await getTable("members")).find((m) => m.id === only.id)?.isAdmin,
-    ).toBe(false);
+    ).toBe(true);
   });
 });
