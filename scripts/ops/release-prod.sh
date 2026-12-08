@@ -191,12 +191,12 @@ mutate() {
   "$@"
 }
 
-# Supabase CLI: stdin 없이, 작업 디렉터리 고정. 출력은 업데이트 안내만 빼고 그대로 보여 준다
-# (실패 원인이 가려지지 않게 — CLI는 비밀번호 값을 출력하지 않는다). 종료 코드는 CLI의 것.
+# Supabase CLI: stdin 없이, 작업 디렉터리 고정, .env.supabase-token이 있으면 프로젝트 전용 PAT로 인증.
+# 출력은 업데이트 안내만 빼고 그대로 보여 준다(실패 원인이 가려지지 않게 — CLI는 비밀값을 출력하지 않는다).
 sb() {
   local log rc=0
   log="$(mktemp "$TMP/cli.XXXXXX")"
-  supabase --workdir "$REPO" "$@" < /dev/null > "$log" 2>&1 || rc=$?
+  bash "$REPO/scripts/ops/sb.sh" "$@" < /dev/null > "$log" 2>&1 || rc=$?
   grep -vE 'A new version of Supabase CLI|We recommend updating regularly' "$log" || true
   return "$rc"
 }
@@ -505,7 +505,7 @@ SQL
   link_prod
   [ "$(linked_ref)" = "$PROD_REF" ] || die "링크가 prod가 아니다 — 백업 중단."
   log="$TMP/backup.out"
-  supabase --workdir "$REPO" db query --linked --output-format json -f "$TMP/backup.sql" \
+  bash "$REPO/scripts/ops/sb.sh" db query --linked --output-format json -f "$TMP/backup.sql" \
     < /dev/null > "$log" 2>&1 || rc=$?
   restore_dev_link
   if [ "$rc" -ne 0 ]; then
@@ -730,8 +730,8 @@ if run_step 1; then
   for f in "${BACKFILLS[@]}"; do
     [ -f "$f" ] || die "백필 파일이 없다: $f"
   done
-  sb projects list > "$TMP/projects.txt" || die "supabase 로그인 필요: supabase login"
-  grep -q "$PROD_REF" "$TMP/projects.txt" || die "이 계정에서 prod 프로젝트가 보이지 않는다."
+  sb projects list > "$TMP/projects.txt" || die "supabase 인증 필요: .env.supabase-token 설정 또는 supabase login"
+  grep -q "$PROD_REF" "$TMP/projects.txt" || die "현재 Supabase 계정에서 prod 프로젝트($PROD_REF)가 보이지 않는다 — .env.supabase-token(SNUMPS PAT) 또는 supabase login 계정을 확인할 것."
   if [ "$(linked_ref)" = "$PROD_REF" ]; then
     warn "이 폴더가 prod에 링크된 채다 (이전 실행이 중간에 끊겼을 수 있다) — dev로 되돌린다."
     LINKED_PROD=1

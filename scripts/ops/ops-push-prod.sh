@@ -24,9 +24,9 @@ readonly PROD_REF="rwlvnttpaqkhpebtebif"
 readonly DEV_REF="gcahkryexewswzvtfltj"
 unset SUPABASE_WORKDIR SUPABASE_PROFILE SUPABASE_PROJECT_ID SUPABASE_DB_PASSWORD SUPABASE_DB_URL
 
-# stdin 없이(숨은 프롬프트에서 멈추지 않게), 작업 디렉터리 고정. 업데이트 안내만 거른다.
+# stdin 없이(숨은 프롬프트에서 멈추지 않게), 작업 디렉터리 고정, .env.supabase-token 자동 로드.
 sb() {
-  supabase --workdir "$REPO" "$@" < /dev/null 2>&1 | { grep -vE 'A new version of Supabase CLI|We recommend updating regularly' || true; }
+  bash "$REPO/scripts/ops/sb.sh" "$@" < /dev/null 2>&1 | { grep -vE 'A new version of Supabase CLI|We recommend updating regularly' || true; }
 }
 linked_ref() { cat supabase/.temp/project-ref 2> /dev/null || true; }
 
