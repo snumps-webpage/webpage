@@ -6,6 +6,7 @@
     inMemberView,
   } from "$lib/domain/member-activity";
   import { formatArchiveTerm } from "$lib/domain/public-content";
+  import { formatKstShortDate } from "$lib/domain/date-format";
 
   import type { PageData } from "../../routes/(public)/members/[id]/$types";
 
@@ -31,14 +32,7 @@
       : "기록 없음";
   }
 
-  function dateLabel(value: string) {
-    return new Intl.DateTimeFormat("ko-KR", {
-      timeZone: "Asia/Seoul",
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-    }).format(new Date(value));
-  }
+  const dateLabel = formatKstShortDate;
 </script>
 
 <article class="paper-document detail-paper" class:embedded>

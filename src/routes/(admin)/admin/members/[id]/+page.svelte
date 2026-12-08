@@ -13,6 +13,7 @@
     STUDY_MIN_SESSIONS,
   } from "$lib/domain/member-activity";
   import { formatArchiveTerm } from "$lib/domain/public-content";
+  import { formatKstShortDate as activityDate } from "$lib/domain/date-format";
 
   let { data } = $props();
   const activity = $derived(data.activity);
@@ -32,15 +33,6 @@
   const storedLabel = $derived(STORED_STATUS_LABELS[data.member.status]);
   // 탈퇴 회원도 계산 지위(동문·이전 회원)를 '저장 지위 탈퇴' 옆에 보인다 (D-000093)
   const standingLabel = $derived(MEMBER_STANDING_LABELS[data.standing]);
-
-  function activityDate(value: string) {
-    return new Intl.DateTimeFormat("ko-KR", {
-      timeZone: "Asia/Seoul",
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-    }).format(new Date(value));
-  }
   // The load is the record authority; successful actions re-run it (update()),
   // so the page state is derived and the editable drafts resync afterwards.
   const member = $derived(data.member);

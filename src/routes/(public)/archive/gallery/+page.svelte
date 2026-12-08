@@ -2,6 +2,7 @@
   import ManuscriptHeader from "$lib/components/ManuscriptHeader.svelte";
   import PublicDirectoryNav from "$lib/components/public/PublicDirectoryNav.svelte";
   import { MANUSCRIPT } from "$lib/constants";
+  import { formatKstMediumDate } from "$lib/domain/date-format";
   import { thumbSrcset } from "$lib/image";
   import { ARCHIVE_NAV } from "$lib/public-navigation";
   let { data } = $props();
@@ -19,10 +20,7 @@
       value.includes("T") ? value : `${value}T00:00:00+09:00`,
     );
     if (Number.isNaN(parsed.getTime())) return value;
-    return new Intl.DateTimeFormat("ko-KR", {
-      dateStyle: "medium",
-      timeZone: "Asia/Seoul",
-    }).format(parsed);
+    return formatKstMediumDate(parsed);
   }
 </script>
 

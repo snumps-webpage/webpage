@@ -3,6 +3,7 @@
   import PublicDirectoryNav from "$lib/components/public/PublicDirectoryNav.svelte";
   import { MANUSCRIPT } from "$lib/constants";
   import { formatArchiveTerm } from "$lib/domain/public-content";
+  import { formatKstSchedule } from "$lib/domain/date-format";
   import { thumbSrcset, thumbUrl } from "$lib/image";
   import { ARCHIVE_NAV } from "$lib/public-navigation";
   import { externalLabel, speakerLine } from "$lib/domain/speakers";
@@ -43,16 +44,10 @@
    */
   function dateTimeLabel(value: string | null, timeKnown = true) {
     if (!value) return "기록 없음";
-    return new Intl.DateTimeFormat("ko-KR", {
-      timeZone: "Asia/Seoul",
-      year: "numeric",
-      month: "long",
-      day: "numeric",
-      weekday: "short",
-      ...(timeKnown
-        ? { hour: "2-digit" as const, minute: "2-digit" as const }
-        : {}),
-    }).format(new Date(value));
+    return formatKstSchedule(value, {
+      includeYear: true,
+      includeTime: timeKnown,
+    });
   }
 </script>
 

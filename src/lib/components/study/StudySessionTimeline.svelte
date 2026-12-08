@@ -2,6 +2,10 @@
   import { enhance } from "$app/forms";
   import { page } from "$app/state";
   import CopyButton from "$lib/components/CopyButton.svelte";
+  import {
+    formatKstLocalInput,
+    formatKstSchedule,
+  } from "$lib/domain/date-format";
   import StudySessionCorrectionDialog from "./StudySessionCorrectionDialog.svelte";
   import type { StudySession } from "./StudySessionCorrectionDialog.svelte";
 
@@ -27,30 +31,8 @@
 
   /** "YYYY-MM-DDTHH:mm" of the current instant in KST — the backend's
    * `createSession` reads the `date` field in datetime-local format. */
-  function nowKstLocal() {
-    return new Intl.DateTimeFormat("sv-SE", {
-      timeZone: "Asia/Seoul",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: false,
-    })
-      .format(new Date())
-      .replace(" ", "T");
-  }
-
-  function formatDate(value: string) {
-    return new Intl.DateTimeFormat("ko-KR", {
-      timeZone: "Asia/Seoul",
-      month: "long",
-      day: "numeric",
-      weekday: "short",
-      hour: "2-digit",
-      minute: "2-digit",
-    }).format(new Date(value));
-  }
+  const nowKstLocal = () => formatKstLocalInput();
+  const formatDate = (value: string) => formatKstSchedule(value);
 
   function statusLabel(status: StudySession["status"]) {
     return (

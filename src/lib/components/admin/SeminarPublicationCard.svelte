@@ -1,5 +1,6 @@
 <script lang="ts">
   import { enhance } from "$app/forms";
+  import { formatKstSchedule, formatKstTime } from "$lib/domain/date-format";
   import type {
     AdminSeminarItem,
     AdminSeminarOperationResult,
@@ -59,31 +60,16 @@
    * 원본에는 날짜만 적혀 있어 자정으로 저장되는데, 그것을 "오전 12:00"으로
    * 그리면 화면이 없던 사실을 말하게 된다.
    */
-  function formatSchedule(value: string, timeKnown: boolean) {
-    return new Intl.DateTimeFormat("ko-KR", {
-      timeZone: "Asia/Seoul",
-      month: "long",
-      day: "numeric",
-      weekday: "short",
-      ...(timeKnown
-        ? { hour: "2-digit" as const, minute: "2-digit" as const }
-        : {}),
-    }).format(new Date(value));
-  }
-
   function formatScheduleRange(
     startsAt: string,
     endsAt: string | null,
     startTime: string | null,
   ) {
-    const start = formatSchedule(startsAt, startTime !== null);
+    const start = formatKstSchedule(startsAt, {
+      includeTime: startTime !== null,
+    });
     if (!endsAt || startTime === null) return start;
-
-    return `${start} – ${new Intl.DateTimeFormat("ko-KR", {
-      timeZone: "Asia/Seoul",
-      hour: "2-digit",
-      minute: "2-digit",
-    }).format(new Date(endsAt))}`;
+    return `${start} – ${formatKstTime(endsAt)}`;
   }
 </script>
 

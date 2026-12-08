@@ -8,6 +8,7 @@
     type PresenterChip,
   } from "$lib/components/seminar/SpeakerFields.svelte";
   import type { ExternalSpeaker } from "$lib/domain/speakers";
+  import { formatKstMediumDateTime } from "$lib/domain/date-format";
   import { SvelteSet } from "svelte/reactivity";
 
   export interface SeminarRecordFormState {
@@ -112,14 +113,8 @@
   const kindText = (kind: AdminSeminarRecord["kind"]) =>
     kind ? kindLabel[kind] : "구분 미상";
 
-  function scheduleLabel(value: string | null) {
-    if (!value) return "일정 미정";
-    return new Intl.DateTimeFormat("ko-KR", {
-      dateStyle: "medium",
-      timeStyle: "short",
-      timeZone: "Asia/Seoul",
-    }).format(new Date(value));
-  }
+  const scheduleLabel = (value: string | null) =>
+    value ? formatKstMediumDateTime(value) : "일정 미정";
 </script>
 
 <section class="record-editor" aria-labelledby="seminar-record-heading">

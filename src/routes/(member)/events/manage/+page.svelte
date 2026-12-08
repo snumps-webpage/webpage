@@ -7,6 +7,7 @@
   import CopyButton from "$lib/components/CopyButton.svelte";
   import ManuscriptHeader from "$lib/components/ManuscriptHeader.svelte";
   import { MANUSCRIPT } from "$lib/constants";
+  import { formatKstSchedule } from "$lib/domain/date-format";
   import type { PresenterAttendanceOperationResult } from "$lib/domain/attendance";
 
   let { data } = $props();
@@ -101,17 +102,8 @@
     goto(`${next.pathname}${next.search}`);
   }
 
-  function formatDate(value: string) {
-    return new Intl.DateTimeFormat("ko-KR", {
-      timeZone: "Asia/Seoul",
-      year: "numeric",
-      month: "long",
-      day: "numeric",
-      weekday: "short",
-      hour: "2-digit",
-      minute: "2-digit",
-    }).format(new Date(value));
-  }
+  const formatDate = (value: string) =>
+    formatKstSchedule(value, { includeYear: true });
 
   function statusLabel(status: string) {
     return (

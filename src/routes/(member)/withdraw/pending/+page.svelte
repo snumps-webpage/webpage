@@ -3,17 +3,10 @@
   import { signOut } from "@auth/sveltekit/client";
   import ManuscriptHeader from "$lib/components/ManuscriptHeader.svelte";
   import { MANUSCRIPT } from "$lib/constants";
+  import { formatKstLongDateTime as dateTime } from "$lib/domain/date-format";
 
   let { data, form } = $props();
   let cancelling = $state(false);
-
-  function dateTime(value: string) {
-    return new Intl.DateTimeFormat("ko-KR", {
-      dateStyle: "long",
-      timeStyle: "short",
-      timeZone: "Asia/Seoul",
-    }).format(new Date(value));
-  }
 </script>
 
 <svelte:head>
