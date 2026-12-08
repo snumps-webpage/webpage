@@ -31,9 +31,12 @@
   옛 값을 볼 수 있다. 그래서 로컬 상한이 짧다.
 - Redis 백필 전 세대 토큰(`gen:<key>`)을 재확인해, 쓰기 직전 시작한 느린 fetcher가 무효화 뒤에 옛 값을 Redis에
   덮어쓰는 경쟁을 막는다. `skipCache: true`는 L1·L2 모두 최신 값으로 갱신한다.
-- 캐시 아래에는 **version 조건부 읽기**가 한 겹 더 있다 (`data/tables.ts`, `versionCache` 최대 200개 상한):
-  콜드 스타트에는 `readDoc`을 1회만 호출하고, 이미 캐시된 버전이 있을 때만 `readVersion`으로 바뀐 경우에만
-  문서를 다시 내려받아 파싱된 행을 재사용한다. `getTableFresh`도 이 버전 확인을 재사용한다.
+- 캐시 아래에는 **배칭 조건부 버전 읽기**가 한 겹 더 있다 (`data/tables.ts`, `versionCache` 최대 200개 상한):
+  같은 틱의 동시 `getTable`/`getTableFresh` 미스들을 microtask 단위로 모아 `flow_read_tables` 단일 RPC로 전송한다.
+  버전이 같으면 `doc` 전송과 Zod 재디코딩을 생략하고, 변경된 테이블만 같은 1 RTT 응답에서 갱신한다.
+- 인증(`resolveMember`, `hasApplication`)과 대기 출석(`listPendingQueues`)은 테이블 전체 캐시 대신
+  `rel_*` B-tree/부분 인덱스 RPC(`flow_resolve_member_by_email`, `flow_has_application_by_email`,
+  `flow_list_pending_attendance`)로 실시간 단일 조회한다.
 - 만료 정리: 읽을 때 만료 확인 + 쓰기 시 5% 확률로 가지치기, 1,000개 초과분은 오래된 것부터 제거.
 - Redis 오류는 전부 조용히 무시하고 원본을 읽는다.
 

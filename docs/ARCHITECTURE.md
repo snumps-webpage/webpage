@@ -17,6 +17,7 @@ src/
 └── lib/
     ├── domain/              # 순수 로직·뷰 타입·입력 스키마 (브라우저 안전, $lib/server 금지)
     │   ├── term.ts          # 학기 규칙의 단일 정의 (termOf, termOfDateString, termLabel)
+    │   ├── date-format.ts   # 모듈 캐시된 KST Intl.DateTimeFormat 포맷터
     │   └── form-data.ts     # formText(필드 읽기), fieldIssues(zod 실패 → 필드별 메시지)
     ├── client/              # 브라우저 전용 — REST 호출, 관리자 큐 폴러
     ├── components/          # UI (Svelte 5 runes)
@@ -69,7 +70,7 @@ throw한 오류는 Kit의 치명 오류 경로로 나가 cacheShield를 건너�
 
 ## 🔐 Identity & Capabilities (결정 S9)
 
-매 요청 `email → private-info → members → registrations(현재 학기)`를 읽어 `MemberContext`를 만든다.
+매 인증 요청마다 `flow_resolve_member_by_email` 인덱스 RPC가 `rel_private_info(lower(email))` → `rel_members(id)` → `rel_registrations(member_id, term)`를 단일 조회해 `MemberContext`를 만든다(신청 대기 판정은 `flow_has_application_by_email`).
 권한은 지위가 아니라 파생된 capability로 판정한다 (`core/capabilities.ts`).
 
 | 상태            | capability                                         |
@@ -96,12 +97,15 @@ throw한 오류는 Kit의 치명 오류 경로로 나가 cacheShield를 건너�
 
 ## 💾 Data Layer
 
-- **저장 형식**: Postgres `app_tables(name, version, doc jsonb)` — 테이블당 문서 1개
-  `{schemaVersion: 1, rows: [...]}`. 출석 큐만 이벤트별 `app_queues(event_id, …)`. 약 600행 규모에서
-  의도한 선택이며, 정규화는 별도 과제다.
+- **저장 형식**: Postgres `app_tables(name, version, doc jsonb)`·`app_queues(event_id, version, doc jsonb)`와 함께,
+  24개 정규화 관계형 테이블(`rel_*`, B-tree/부분 인덱스·deny-all RLS)을 동일 트랜잭션 트리거로 자동 동기화한다
+  (`docs/specs/2026-12-08-relational-normalization-design.md`, Phase 1 무중단 Expand).
 - **경계**: Supabase 클라이언트는 `data/supabase.ts`에서만 만들고, 데이터 접근은 `data/store.ts`,
   파일은 `data/storage.ts`만 한다. RLS는 켜져 있고 정책 0개(deny-all) — 서버의 `sb_secret` 키가 유일한 경로.
-- **읽기** `getTable(name)`: 캐시 → version 조회 → 바뀐 경우에만 문서 읽기 → zod 검증.
+- **읽기** `getTable(name)` / `getTableFresh(name)`: 캐시 미스 시 같은 microtask 틱의 동시 읽기를
+  `flow_read_tables` 단일 조건부 RPC로 자동 배칭한다(버전 일치 시 `doc` 전송·디코딩 생략). 핫패스 단일/필터 조회
+  (`resolveMember`, `hasApplication`, `listPendingQueues`)는 `rel_*` 인덱스 RPC(`flow_resolve_member_by_email`,
+  `flow_has_application_by_email`, `flow_list_pending_attendance`)를 직접 사용한다.
   저장소 장애는 `SERVICE_UNAVAILABLE`(503), 문서가 스키마를 어기면 500.
 - **쓰기(문서 하나)** `mutate(name, fn)`: 캐시 없이 읽기 → `fn` → 변경 없으면 생략 → **쓰기 전 zod 검증** →
   `version` 조건부 쓰기 → 캐시 무효화. 저장·캐시하는 것은 게이트가 파싱한 행이다(기본값이 채워진 모양 —

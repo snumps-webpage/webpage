@@ -34,15 +34,15 @@ SNUMPS 웹페이지의 데이터 계층은 Notion 이주 시점(2026-09)에 채�
 
 ## 4. 프로젝트 구조
 
-| 경로 | 역할 |
-| --- | --- |
+| 경로                                                              | 역할                                                                                                       |
+| ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | `supabase/migrations/20261208020000_relational_normalization.sql` | 24개 `rel_*` 테이블 DDL, 인덱스, deny-all RLS, 트랜잭션 동기화 트리거, 멱등 백필, 인덱스 기반 조회 RPC 4종 |
-| `src/lib/server/data/store.ts` | Supabase RPC 호출 래퍼 (`resolveMemberByEmail`, `hasApplicationByEmail`, `listPendingAttendance`) |
-| `src/lib/server/data/store-memory.ts` | PGlite 구현 및 `__reset()` 내 `rel_*` 테이블 초기화 |
-| `src/lib/server/guards/resolve-member.ts` | 인증 핫패스를 `flow_resolve_member_by_email` / `flow_has_application_by_email` 인덱스 조회로 전환 |
-| `src/lib/server/data/tables.ts` | `listPendingQueues()`를 `flow_list_pending_attendance` 단일 인덱스 조회로 전환 |
-| `src/lib/server/data/relational-normalization.test.ts` | 백필·트리거 동기화·인덱스 조회 RPC·권한 잠금·오류 격리 검증 테스트 |
-| `scripts/ops/release-prod.sh` | `EXPECTED_MIGRATIONS`, `BACKFILLS`, `flow_fns` 카운트 및 `rel_*` 무결성 확인 쿼리 동기화 |
+| `src/lib/server/data/store.ts`                                    | Supabase RPC 호출 래퍼 (`resolveMemberByEmail`, `hasApplicationByEmail`, `listPendingAttendance`)          |
+| `src/lib/server/data/store-memory.ts`                             | PGlite 구현 및 `__reset()` 내 `rel_*` 테이블 초기화                                                        |
+| `src/lib/server/guards/resolve-member.ts`                         | 인증 핫패스를 `flow_resolve_member_by_email` / `flow_has_application_by_email` 인덱스 조회로 전환          |
+| `src/lib/server/data/tables.ts`                                   | `listPendingQueues()`를 `flow_list_pending_attendance` 단일 인덱스 조회로 전환                             |
+| `src/lib/server/data/relational-normalization.test.ts`            | 백필·트리거 동기화·인덱스 조회 RPC·권한 잠금·오류 격리 검증 테스트                                         |
+| `scripts/ops/release-prod.sh`                                     | `EXPECTED_MIGRATIONS`, `BACKFILLS`, `flow_fns` 카운트 및 `rel_*` 무결성 확인 쿼리 동기화                   |
 
 ## 5. 설계
 
@@ -50,32 +50,32 @@ SNUMPS 웹페이지의 데이터 계층은 Notion 이주 시점(2026-09)에 채�
 
 모든 테이블은 `payload jsonb not null`에 정규 스키마 행 전체를 보존하면서 조회·조인·필터에 쓰이는 핵심 속성을 타입 컬럼과 B-tree 인덱스로 투영한다. (`id` 외 컬럼은 테스트의 비정상 raw doc fixture가 트리거를 깨지 않도록 안전하게 nullable 처리하며, 도메인 스키마 유효성은 Zod 읽기/쓰기 게이트와 `flow_*` 검증이 강제한다.)
 
-| 기존 문서/큐 | 정규화 테이블 | PK | 주요 인덱스 컬럼 |
-| --- | --- | --- | --- |
-| `members` | `rel_members` | `id` | `status`, `is_admin`, `is_alumni`, `legacy_member_id` |
-| `legacy-members` | `rel_legacy_members` | `id` | `status`, `name` |
-| `private-info` | `rel_private_info` | `id` | `lower(email)`, `member_id` |
-| `legacy-private-info` | `rel_legacy_private_info` | `id` | `lower(email)`, `member_id` |
-| `registrations` | `rel_registrations` | `id` | `(member_id, term)`, `term` |
-| `applications` | `rel_applications` | `id` | `lower(email)`, `created_at` |
-| `role-titles` | `rel_role_titles` | `id` | `title` |
-| `executive-profiles` | `rel_executive_profiles` | `id` | `member_id` |
-| `seminar-series` | `rel_seminar_series` | `id` | `title` |
-| `seminars` | `rel_seminars` | `id` | `(series_id, session_no)`, `(publication_status, semester)`, `activity_id` |
-| `seminar-requests` | `rel_seminar_requests` | `id` | `status`, `requester_id`, `created_at` |
-| `speakers` | `rel_speakers` | `id` | `name`, `lower(email)` |
-| `studies` | `rel_studies` | `id` | `(status, semester)` |
-| `study-requests` | `rel_study_requests` | `id` | `status`, `requester_id`, `semester` |
-| `activities` | `rel_activities` | `id` | `study_id`, `type`, `starts_at` |
-| `events` | `rel_events` | `id` | `path_id`, `activity_id`, `study_id`, `status` |
-| `gallery-dinner` | `rel_gallery_dinner` | `id` | `year`, `activity_id` |
-| `mail-templates` | `rel_mail_templates` | `id` | `key` |
-| `mail-rules` | `rel_mail_rules` | `id` | `(event, enabled)` |
-| `mail-rule-history` | `rel_mail_rule_history` | `event` | `updated_at` |
-| `mail-variables` | `rel_mail_variables` | `id` | `key` |
-| `mail-broadcasts` | `rel_mail_broadcasts` | `id` | `message_id`, `status`, `started_at` |
-| `mail-broadcast-drafts` | `rel_mail_broadcast_drafts` | `id` | `message_id`, `saved_at` |
-| `app_queues` | `rel_attendance_records` | `id` | `(event_id, status)`, `status` (partial `WHERE status = 'pending'`), `member_id` |
+| 기존 문서/큐            | 정규화 테이블               | PK      | 주요 인덱스 컬럼                                                                 |
+| ----------------------- | --------------------------- | ------- | -------------------------------------------------------------------------------- |
+| `members`               | `rel_members`               | `id`    | `status`, `is_admin`, `is_alumni`, `legacy_member_id`                            |
+| `legacy-members`        | `rel_legacy_members`        | `id`    | `status`, `name`                                                                 |
+| `private-info`          | `rel_private_info`          | `id`    | `lower(email)`, `member_id`                                                      |
+| `legacy-private-info`   | `rel_legacy_private_info`   | `id`    | `lower(email)`, `member_id`                                                      |
+| `registrations`         | `rel_registrations`         | `id`    | `(member_id, term)`, `term`                                                      |
+| `applications`          | `rel_applications`          | `id`    | `lower(email)`, `created_at`                                                     |
+| `role-titles`           | `rel_role_titles`           | `id`    | `title`                                                                          |
+| `executive-profiles`    | `rel_executive_profiles`    | `id`    | `member_id`                                                                      |
+| `seminar-series`        | `rel_seminar_series`        | `id`    | `title`                                                                          |
+| `seminars`              | `rel_seminars`              | `id`    | `(series_id, session_no)`, `(publication_status, semester)`, `activity_id`       |
+| `seminar-requests`      | `rel_seminar_requests`      | `id`    | `status`, `requester_id`, `created_at`                                           |
+| `speakers`              | `rel_speakers`              | `id`    | `name`, `lower(email)`                                                           |
+| `studies`               | `rel_studies`               | `id`    | `(status, semester)`                                                             |
+| `study-requests`        | `rel_study_requests`        | `id`    | `status`, `requester_id`, `semester`                                             |
+| `activities`            | `rel_activities`            | `id`    | `study_id`, `type`, `starts_at`                                                  |
+| `events`                | `rel_events`                | `id`    | `path_id`, `activity_id`, `study_id`, `status`                                   |
+| `gallery-dinner`        | `rel_gallery_dinner`        | `id`    | `year`, `activity_id`                                                            |
+| `mail-templates`        | `rel_mail_templates`        | `id`    | `key`                                                                            |
+| `mail-rules`            | `rel_mail_rules`            | `id`    | `(event, enabled)`                                                               |
+| `mail-rule-history`     | `rel_mail_rule_history`     | `event` | `updated_at`                                                                     |
+| `mail-variables`        | `rel_mail_variables`        | `id`    | `key`                                                                            |
+| `mail-broadcasts`       | `rel_mail_broadcasts`       | `id`    | `message_id`, `status`, `started_at`                                             |
+| `mail-broadcast-drafts` | `rel_mail_broadcast_drafts` | `id`    | `message_id`, `saved_at`                                                         |
+| `app_queues`            | `rel_attendance_records`    | `id`    | `(event_id, status)`, `status` (partial `WHERE status = 'pending'`), `member_id` |
 
 ### 5.2 트랜잭션 동기화 및 멱등 백필
 
@@ -88,12 +88,12 @@ SNUMPS 웹페이지의 데이터 계층은 Notion 이주 시점(2026-09)에 채�
 
 ### 5.3 인덱스 기반 핫패스 조회 RPC (Phase 1)
 
-| RPC | 대체 대상 | 성능 효과 |
-| --- | --- | --- |
-| `flow_resolve_member_by_email(p jsonb)` | `resolveMember()`의 3개 전체 테이블(`private-info`, `members`, `registrations`) 스캔 | `lower(email)` + PK + `(member_id, term)` B-tree 인덱스 3회 조회 (~300B 응답, < 1ms) |
-| `flow_has_application_by_email(p jsonb)` | `hasApplication()`의 전체 `applications` 테이블 스캔 | `lower(email)` 인덱스 `EXISTS` 조회 |
-| `flow_list_pending_attendance(p jsonb)` | `listPendingQueues()`의 `listQueueIds()` + N개 `getQueue()` (N+1) | 부분 인덱스(`status = 'pending'`) 단일 SQL 조회 |
-| `flow_get_event_by_path(p jsonb)` | `/events/[id]/[type]` 체크인 경로의 전체 `events` 스캔 | `path_id` B-tree 인덱스 단일 행 조회 |
+| RPC                                      | 대체 대상                                                                            | 성능 효과                                                                            |
+| ---------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
+| `flow_resolve_member_by_email(p jsonb)`  | `resolveMember()`의 3개 전체 테이블(`private-info`, `members`, `registrations`) 스캔 | `lower(email)` + PK + `(member_id, term)` B-tree 인덱스 3회 조회 (~300B 응답, < 1ms) |
+| `flow_has_application_by_email(p jsonb)` | `hasApplication()`의 전체 `applications` 테이블 스캔                                 | `lower(email)` 인덱스 `EXISTS` 조회                                                  |
+| `flow_list_pending_attendance(p jsonb)`  | `listPendingQueues()`의 `listQueueIds()` + N개 `getQueue()` (N+1)                    | 부분 인덱스(`status = 'pending'`) 단일 SQL 조회                                      |
+| `flow_get_event_by_path(p jsonb)`        | `/events/[id]/[type]` 체크인 경로의 전체 `events` 스캔                               | `path_id` B-tree 인덱스 단일 행 조회                                                 |
 
 모든 신규 `flow_*` 및 `app_*` 함수는 `public`, `anon`, `authenticated`에서 `REVOKE ALL`하고 `service_role`에만 `EXECUTE`를 부여한다.
 

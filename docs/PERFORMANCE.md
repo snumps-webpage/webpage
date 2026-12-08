@@ -92,3 +92,27 @@
 
 - TS/Svelte 변경은 해당 커밋 단위로 `git revert` 가능.
 - SQL 마이그레이션 `20261208000000`은 기존 함수의 시그니처와 반환 계약을 유지(단 `flow_create_event_with_activity` 신규 추가)하므로, 롤백 시 이전 마이그레이션 함수 정의를 재적용하고 `events.ts`의 `createEventWithActivity`를 되돌리면 된다.
+
+## 3. 리전 정렬·배칭 RPC·SSR 경량화·관계형 인덱스 핫패스 (2026-12-08)
+
+### 적용 항목
+
+- **Vercel 서버리스 리전 고정 (`svelte.config.js`)**:
+  - 기존 프로덕션 함수가 `iad1`(미국 동부)에서 실행되어 Supabase Tokyo(`ap-northeast-1`)와 태평양 횡단 왕복이 발생하던 병목을 제거하기 위해 `adapter({ regions: ["hnd1"] })`로 도쿄 리전에 고정(`.vc-config.json` 검증 완료).
+- **다중 테이블 조건부 일괄 조회 (`20261208010000_batch_table_read.sql`, `data/tables.ts`)**:
+  - `flow_read_tables(p jsonb)` RPC + `tables.ts` 자동 microtask 배칭을 도입해 동시 `getTable`/`getTableFresh` 미스 N건을 단일 PostgREST 왕복(1 RTT)으로 병합.
+  - 버전이 동일한 테이블은 `doc` 전송과 Zod 재디코딩을 생략하고, 변경된 테이블은 별도 2차 RTT 없이 같은 응답에서 수신.
+- **공개 SSR DOM 경량화 및 공용 자산 정리**:
+  - `/members/+page.svelte`: 데스크톱 테이블과 모바일 카드 이중 SSR 마크업을 단일 반응형 시맨틱 테이블로 통합해 SSR DOM 크기를 절반 가까이 절감.
+  - `src/lib/manuscript.css`: 0-특이도(`:where(...)`) 공용 페이지·배너·관리자 레코드 편집기 기본 스타일을 수합해 29개 Svelte 파일의 중복 CSS 제거.
+  - `src/lib/domain/date-format.ts`: 10개 컴포넌트에서 렌더당 생성되던 `Intl.DateTimeFormat`을 모듈 단위 캐시 싱글턴으로 통합.
+- **관계형 Postgres 정규화 Phase 1 (`20261208020000_relational_normalization.sql`, [설계 명세](specs/2026-12-08-relational-normalization-design.md))**:
+  - 24개 정규화 테이블(`rel_*`)·B-tree/부분 인덱스·deny-all RLS·트랜잭션 동기화 트리거·멱등 백필 구축.
+  - `resolveMember()` → `flow_resolve_member_by_email` (3개 전체 테이블 스캔 → 단일 인덱스 조회 ~300B).
+  - `hasApplication()` → `flow_has_application_by_email` (전체 스캔 → `lower(email)` 인덱스 `EXISTS`).
+  - `listPendingQueues()` → `flow_list_pending_attendance` (`1 + N` 큐 조회 → `status = 'pending'` 부분 인덱스 단일 조회).
+
+### 롤백 방법
+
+- 리전·프론트엔드·캐시 배칭 변경은 커밋 단위 `git revert` 가능.
+- `20261208010000`·`20261208020000`은 기존 `app_tables`/`app_queues` 계약과 32개 기존 `flow_*` 함수를 그대로 유지하는 무중단 Expand 마이그레이션이므로, 앱 코드만 이전 커밋으로 되돌려도 기존 문서 경로로 즉시 복귀한다.

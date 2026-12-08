@@ -8,17 +8,17 @@
 
 ## 기술 스택
 
-| 영역       | 사용                                                                                                                        |
-| ---------- | --------------------------------------------------------------------------------------------------------------------------- |
-| 프레임워크 | SvelteKit 2 + Svelte 5 (runes 전용), TypeScript strict                                                                      |
-| 인증       | Auth.js — Google OAuth, SNU Workspace 계정만 (`@snu.ac.kr` + `email_verified` + `hd`)                                       |
-| 데이터     | Supabase Postgres — 테이블당 JSONB 문서 1개, version CAS 쓰기, zod 검증. 여러 문서를 바꾸는 흐름은 plpgsql 함수 한 트랜잭션 |
-| 파일       | Supabase Storage — `staging` → 검증 후 `assets` 승격, `/media/<key>` 프록시로만 서빙                                        |
-| 캐시       | 인스턴스 메모리 + 선택적 Redis (`REDIS_URL`)                                                                                |
-| 메일       | Gmail API (이벤트 → 규칙 → 템플릿 3층, 관리자 화면에서 편집)                                                                |
-| 배포       | Vercel (`adapter-vercel`, nodejs22.x) + cron-job.org + Healthchecks.io                                                      |
-| 테스트     | Vitest (jsdom), 데이터 계층은 `store-memory` — PGlite가 같은 마이그레이션을 적용한 Postgres                                 |
-| 도구       | pnpm (`packageManager`), prettier(저장소 전체, CI에서 검사)                                                                 |
+| 영역       | 사용                                                                                                                                                            |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 프레임워크 | SvelteKit 2 + Svelte 5 (runes 전용), TypeScript strict                                                                                                          |
+| 인증       | Auth.js — Google OAuth, SNU Workspace 계정만 (`@snu.ac.kr` + `email_verified` + `hd`)                                                                           |
+| 데이터     | Supabase Postgres — version CAS JSONB 문서(`app_tables`/`app_queues`) + 트랜잭션 동기화되는 24개 정규화 테이블(`rel_*`)·인덱스 핫패스 RPC·plpgsql 트랜잭션 흐름 |
+| 파일       | Supabase Storage — `staging` → 검증 후 `assets` 승격, `/media/<key>` 프록시로만 서빙                                                                            |
+| 캐시       | 인스턴스 메모리 + 선택적 Redis (`REDIS_URL`), microtask 자동 배칭 조건부 읽기(`flow_read_tables`)                                                               |
+| 메일       | Gmail API (이벤트 → 규칙 → 템플릿 3층, 관리자 화면에서 편집)                                                                                                    |
+| 배포       | Vercel (`adapter-vercel`, `nodejs24.x`, `regions: ["hnd1"]`) + cron-job.org + Healthchecks.io                                                                   |
+| 테스트     | Vitest (jsdom), 데이터 계층은 `store-memory` — PGlite가 같은 마이그레이션을 적용한 Postgres                                                                     |
+| 도구       | pnpm (`packageManager`), prettier(저장소 전체, CI에서 검사)                                                                                                     |
 
 ## 빠른 시작
 
