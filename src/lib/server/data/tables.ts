@@ -12,6 +12,7 @@ import {
 } from "./schemas";
 import {
   readDoc,
+  readRpc,
   readTablesBatch,
   readVersion,
   writeDocIf,
@@ -391,13 +392,23 @@ export async function listQueues(): Promise<
 export async function listPendingQueues(): Promise<
   { eventId: string; rows: AttendanceRecord[] }[]
 > {
-  const all = await listQueues();
-  return all
-    .map(({ eventId, rows }) => ({
-      eventId,
-      rows: rows.filter((r) => r.status === "pending"),
-    }))
-    .filter(({ rows }) => rows.length > 0);
+  // Single partial-index query on rel_attendance_records (WHERE status='pending'),
+  // eliminating the 1 + N per-event queue reads on the admin dashboard.
+  const res = await unavailable(() =>
+    readRpc<{ queues?: { eventId: string; rows: unknown[] }[] }>(
+      "flow_list_pending_attendance",
+      {},
+    ),
+  );
+  return (res?.queues ?? []).map(({ eventId, rows }) => {
+    const parsed = AttendanceRecordSchema.array().safeParse(rows);
+    if (!parsed.success) {
+      throw new Error(
+        `pending attendance validation failed (${eventId}): ${parsed.error.message}`,
+      );
+    }
+    return { eventId, rows: deepFreeze(parsed.data) };
+  });
 }
 
 // ---- test hooks (no production callers) ------------------------------------

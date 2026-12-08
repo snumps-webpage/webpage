@@ -3,13 +3,17 @@ import {
   isBootstrapAdminEmail,
 } from "$lib/server/core/admin-bootstrap";
 import { capabilitiesFor } from "$lib/server/core/capabilities";
+import { AppError } from "$lib/server/core/errors";
 import { currentTerm } from "$lib/server/core/semester";
-import { getTableFresh } from "$lib/server/data/tables";
+import { MemberSchema, PrivateInfoSchema } from "$lib/server/data/schemas";
+import { readRpc } from "$lib/server/data/store";
 import type { MemberContext } from "./zone";
 
 /**
  * Session-hook member matching (IMPLEMENTATION-SPEC BE-21):
- * email → private-info row → members row, through live-version-checked reads.
+ * email → rel_private_info → rel_members → rel_registrations via a single
+ * indexed Postgres RPC (`flow_resolve_member_by_email`), avoiding full-table
+ * scans on every authenticated request.
  * Explicitly exempt from audit logging (API-SPEC §1-5) — it runs on every request.
  *
  * S9: members/private-info는 학기별 등록제의 "새 DB"다 — 노션 이주분은
@@ -17,21 +21,32 @@ import type { MemberContext } from "./zone";
  * 이번 학기 등록 여부(registrations)에서 capability 집합이 파생된다.
  */
 
+interface ResolveMemberRpcResult {
+  found: boolean;
+  info?: unknown;
+  member?: unknown;
+  registered?: boolean;
+}
+
 export async function resolveMember(
   email: string,
 ): Promise<MemberContext | null> {
   const normalized = email.trim().toLowerCase();
+  const term = currentTerm();
 
-  // Fetch all three authorization tables in one parallel round-trip instead of
-  // 3 serial RTTs on every authenticated request.
-  const [infos, members, registrations] = await Promise.all([
-    getTableFresh("private-info"),
-    getTableFresh("members"),
-    getTableFresh("registrations"),
-  ]);
+  let res: ResolveMemberRpcResult;
+  try {
+    res = await readRpc<ResolveMemberRpcResult>(
+      "flow_resolve_member_by_email",
+      { email: normalized, term },
+    );
+  } catch (e) {
+    if (e instanceof AppError) throw e;
+    console.error("[auth] resolveMember store call failed:", e);
+    throw new AppError("SERVICE_UNAVAILABLE");
+  }
 
-  const info = infos.find((i) => i.email.toLowerCase() === normalized);
-  if (!info) {
+  if (!res?.found || !res.info) {
     // 관리자 부트스트랩(회원 행이 없는 동안만): 관리자 존 접근 + 가입 신청.
     // 회원 존 capability는 없음(등록 전) — 승인 전환이 isAdmin을 회원 행에
     // 스탬프하면 그때부터 D4(회원 레코드가 관리자 진실)로 복귀한다.
@@ -49,13 +64,17 @@ export async function resolveMember(
     }
     return null;
   }
-  const member = members.find((m) => m.id === info.memberId);
-  if (!member) return null;
 
-  const term = currentTerm();
-  const registered = registrations.some(
-    (r) => r.memberId === member.id && r.term === term,
-  );
+  if (!res.member) return null;
+
+  const parsedInfo = PrivateInfoSchema.safeParse(res.info);
+  const parsedMember = MemberSchema.safeParse(res.member);
+  if (!parsedInfo.success || !parsedMember.success) {
+    throw new Error("resolveMember row validation failed");
+  }
+  const info = parsedInfo.data;
+  const member = parsedMember.data;
+  const registered = res.registered === true;
 
   return {
     memberId: member.id,
@@ -75,10 +94,19 @@ export async function resolveMember(
 }
 
 export async function hasApplication(email: string): Promise<boolean> {
-  // Use fresh version-checked reads so newly submitted/withdrawn applications
-  // route accurately across instances, and let store outages propagate to the
-  // zone guard (503) instead of misrouting waiting applicants to /signup.
+  // Indexed live lookup on rel_applications (lower(email)) so newly submitted/
+  // withdrawn applications route accurately across instances, and store outages
+  // propagate to the zone guard (503) instead of misrouting waiting applicants.
   const normalized = email.trim().toLowerCase();
-  const apps = await getTableFresh("applications");
-  return apps.some((a) => a.email.toLowerCase() === normalized);
+  try {
+    const res = await readRpc<{ exists?: boolean }>(
+      "flow_has_application_by_email",
+      { email: normalized },
+    );
+    return res?.exists === true;
+  } catch (e) {
+    if (e instanceof AppError) throw e;
+    console.error("[auth] hasApplication store call failed:", e);
+    throw new AppError("SERVICE_UNAVAILABLE");
+  }
 }

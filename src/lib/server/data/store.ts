@@ -169,6 +169,22 @@ export async function listQueueIds(): Promise<string[]> {
 }
 
 /**
+ * Calls a read-only flow function `flow_*(p jsonb) returns jsonb` (indexed
+ * relational lookups, batched table reads). Separated from `rpc()` so test
+ * harnesses can distinguish read outages from write outages.
+ */
+export async function readRpc<T>(fn: string, args: unknown): Promise<T> {
+  if (isMemoryBackend()) return (await memory()).readRpc<T>(fn, args);
+  const { data, error } = await getSupabase().rpc(fn, { p: args ?? {} });
+  if (error)
+    throw Object.assign(new Error(error.message), {
+      detail: error.details || undefined,
+      pgCode: error.code || undefined,
+    });
+  return data as T;
+}
+
+/**
  * Calls a multi-document flow function `flow_*(p jsonb) returns jsonb`
  * (docs/spec/ATOMIC-FLOWS.md). A RAISEd app error code arrives as the error
  * message; callers go through data/flows.ts, which maps it to AppError.

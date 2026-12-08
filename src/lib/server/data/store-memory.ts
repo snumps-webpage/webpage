@@ -119,6 +119,18 @@ export async function readTablesBatch(
   return rows[0]?.out?.tables ?? {};
 }
 
+export async function readRpc<T>(fn: string, args: unknown): Promise<T> {
+  if (!/^flow_[a-z0-9_]+$/.test(fn)) throw new Error(`readRpc: bad name ${fn}`);
+  const pg = await ready();
+  await jitter();
+  if (readsFail) throw new Error("memory store: reads disabled for this test");
+  const { rows } = await pg.query<{ out: T }>(
+    `select ${fn}($1::jsonb) as out`,
+    [JSON.stringify(args ?? {})],
+  );
+  return rows[0].out;
+}
+
 export async function writeDocIf(
   kind: DocKind,
   key: string,
@@ -292,8 +304,36 @@ export function __reset(): Promise<void> {
   maxJitterMs = 3;
   return enqueue(async (pg) => {
     // audit_log is append-only by trigger — clear it underneath the trigger.
+    // TRUNCATE does not fire row-level DELETE triggers, so truncate the 24
+    // normalized projection tables alongside app_tables/app_queues.
     await pg.exec(`
-      truncate app_tables, app_queues;
+      truncate
+        app_tables,
+        app_queues,
+        rel_members,
+        rel_legacy_members,
+        rel_private_info,
+        rel_legacy_private_info,
+        rel_registrations,
+        rel_applications,
+        rel_role_titles,
+        rel_executive_profiles,
+        rel_seminar_series,
+        rel_seminars,
+        rel_seminar_requests,
+        rel_speakers,
+        rel_studies,
+        rel_study_requests,
+        rel_activities,
+        rel_events,
+        rel_gallery_dinner,
+        rel_mail_templates,
+        rel_mail_rules,
+        rel_mail_rule_history,
+        rel_mail_variables,
+        rel_mail_broadcasts,
+        rel_mail_broadcast_drafts,
+        rel_attendance_records;
       alter table audit_log disable trigger audit_log_immutable;
       delete from audit_log;
       alter table audit_log enable trigger audit_log_immutable;`);
