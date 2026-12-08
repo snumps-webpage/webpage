@@ -12,6 +12,9 @@ const config = {
   kit: {
     adapter: adapter({
       runtime: "nodejs24.x",
+      // Supabase Tokyo(ap-northeast-1)와 같은 도쿄 리전(hnd1)에 서버리스 함수를
+      // 배치해 DB 왕복 지연을 최소화한다(iad1 대비 ~150~200ms/RTT 절감).
+      regions: ["hnd1"],
       // Vercel 이미지 최적화(/_vercel/image) — 갤러리 그리드가 원본(수 MB)을
       // 엣지 리사이즈+WebP로 받게 한다. 원본 파일은 손대지 않는다.
       images: {
