@@ -16,6 +16,12 @@ import type { RequestHandler } from "./$types";
  * stagedInfo가 크기·타입을 재검증하므로 서명 URL만으로는 오염이 불가능하다.
  */
 export const POST: RequestHandler = async ({ request, locals }) => {
+  // Reject completely unauthenticated callers before parsing JSON body.
+  const session = await locals.auth();
+  if (!session?.user?.email) {
+    return json({ error: "FORBIDDEN" }, { status: 403 });
+  }
+
   let body: unknown;
   try {
     body = await request.json();

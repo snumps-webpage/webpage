@@ -1,3 +1,4 @@
+import { formText } from "$lib/domain/form-data";
 import { fail } from "@sveltejs/kit";
 import {
   parseExecutiveProfileForm,
@@ -46,7 +47,7 @@ export const actions = {
     return handleAdminAction(locals, async () => {
       const parsed = parseExecutiveProfileForm(data);
       if (!parsed.success) return fail(400, parsed.failure);
-      const memberId = ((data.get("memberId") as string) ?? "").trim();
+      const memberId = formText(data, "memberId").trim();
       await saveExecutiveProfile(memberId, parsed.data, {
         actorId: locals.member!.memberId,
         byAdmin: true,
@@ -67,7 +68,7 @@ export const actions = {
     return handleAdminAction(locals, async () => {
       const parsed = parseWithdrawnProfileForm(data);
       if (!parsed.success) return fail(400, parsed.failure);
-      const memberId = ((data.get("memberId") as string) ?? "").trim();
+      const memberId = formText(data, "memberId").trim();
       await saveWithdrawnProfile(
         memberId,
         parsed.data,

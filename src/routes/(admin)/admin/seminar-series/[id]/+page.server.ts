@@ -95,7 +95,9 @@ export const actions = {
         locals.member!.memberId,
         params.id,
         seminarId,
-        data.getAll("attendeeIds").map(String),
+        data
+          .getAll("attendeeIds")
+          .filter((v): v is string => typeof v === "string"),
       );
       return { operation: "attendanceSaved", seminarId };
     }),

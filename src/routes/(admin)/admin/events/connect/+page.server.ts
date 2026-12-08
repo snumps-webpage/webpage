@@ -1,4 +1,5 @@
 import { fail, redirect, type ActionFailure } from "@sveltejs/kit";
+import { compareSemesters } from "$lib/domain/semester-order";
 import { ensureAdmin, handleAdminAction } from "$lib/server/auth-guards";
 import { getTable } from "$lib/server/data/tables";
 import { connectActivity } from "$lib/server/services/events";
@@ -19,9 +20,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 
   const semesters = Array.from(
     new Set(activities.map((a) => termOf(new Date(a.date)))),
-  )
-    .sort()
-    .reverse();
+  ).sort(compareSemesters);
 
   return { activities, semesters };
 };

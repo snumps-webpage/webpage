@@ -3,6 +3,8 @@ import {
   DEFAULT_MAIL_PREFS,
   validateMailPreferenceForm,
 } from "$lib/domain/account";
+import { PUBLIC_EXECUTIVE_TITLES } from "$lib/domain/executive-profile";
+import { formText } from "$lib/domain/form-data";
 import { handleUserAction } from "$lib/server/auth-guards";
 import { AppError } from "$lib/server/core/errors";
 import { currentTerm } from "$lib/server/core/semester";
@@ -21,7 +23,9 @@ export const load: PageServerLoad = async ({ locals }) => {
   const me = members.find((m) => m.id === memberId);
   // 전화 공개 토글은 현 학기 회장/부회장에게만 의미가 있다 — 그때만 노출.
   const isCurrentExecutive = !!me?.roles.some(
-    (r) => r.term === currentTerm() && ["회장", "부회장"].includes(r.title),
+    (r) =>
+      r.term === currentTerm() &&
+      (PUBLIC_EXECUTIVE_TITLES as readonly string[]).includes(r.title),
   );
   return {
     mailPrefs: info?.mailPrefs ?? { ...DEFAULT_MAIL_PREFS },
@@ -70,7 +74,15 @@ export const actions = {
   }) => {
     const data = await request.formData();
     return handleUserAction(locals, async () => {
-      const hide = data.get("hide") === "true";
+      const rawHide = formText(data, "hide");
+      if (rawHide !== "true" && rawHide !== "false") {
+        return fail(400, {
+          error: "VALIDATION_FAILED" as const,
+          issues: { hide: "공개 설정 값이 올바르지 않습니다." },
+          values: { hide: rawHide },
+        });
+      }
+      const hide = rawHide === "true";
       const memberId = locals.member!.memberId;
       await mutate("private-info", (rows) => {
         const idx = rows.findIndex((p) => p.memberId === memberId);

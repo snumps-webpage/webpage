@@ -146,15 +146,15 @@ export function adminStudyRequestItem(
  *  null, never 0, so the editor shows no size rather than "0.0 KB". */
 export function contentFileFromKey(key: string, kind: "pdf" | "image") {
   const name = key.slice(key.lastIndexOf("/") + 1);
+  const dot = name.lastIndexOf(".");
+  const rawExt = dot > 0 ? name.slice(dot + 1).toLowerCase() : "";
+  const imageSubtype = rawExt === "jpg" || rawExt === "" ? "jpeg" : rawExt;
   return {
     id: key,
     name,
     kind,
     url: null as string | null,
-    contentType:
-      kind === "pdf"
-        ? "application/pdf"
-        : `image/${name.split(".").pop() ?? "jpeg"}`,
+    contentType: kind === "pdf" ? "application/pdf" : `image/${imageSubtype}`,
     size: null,
   };
 }

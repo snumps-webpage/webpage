@@ -118,3 +118,33 @@ describe("setMailPref action", () => {
     expect(await announcements()).toBe(true);
   });
 });
+
+describe("setPhonePublic action", () => {
+  const hidePublicPhone = async () =>
+    (await getTable("private-info"))[0].hidePublicPhone;
+
+  it("toggles hidePublicPhone only for explicit boolean strings", async () => {
+    expect(await actions.setPhonePublic(post({ hide: "true" }))).toMatchObject({
+      success: true,
+    });
+    expect(await hidePublicPhone()).toBe(true);
+
+    // Missing or malformed `hide` must never silently publish the phone number.
+    const bad = await actions.setPhonePublic(post({ hide: "yes" }));
+    expect(bad).toMatchObject({
+      status: 400,
+      data: {
+        error: "VALIDATION_FAILED",
+        issues: { hide: expect.any(String) },
+      },
+    });
+    expect(await hidePublicPhone()).toBe(true);
+
+    const missing = await actions.setPhonePublic(post({}));
+    expect(missing).toMatchObject({
+      status: 400,
+      data: { error: "VALIDATION_FAILED" },
+    });
+    expect(await hidePublicPhone()).toBe(true);
+  });
+});

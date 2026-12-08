@@ -40,8 +40,9 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const SUNDAY_KST = new Date("2026-08-23T04:00:00+09:00");
 const MONDAY_KST = new Date("2026-08-24T04:00:00+09:00");
 
+const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
 const dumpPathFor = (now: Date) =>
-  `dumps/${now.toISOString().slice(0, 10)}.json`;
+  `dumps/${new Date(now.getTime() + KST_OFFSET_MS).toISOString().slice(0, 10)}.json`;
 
 beforeEach(() => {
   _resetDataLayerForTests();

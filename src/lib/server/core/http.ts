@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "node:crypto";
 import { env } from "$env/dynamic/private";
 import { error, isHttpError, isRedirect, json } from "@sveltejs/kit";
 import { resolveAdminAccess } from "$lib/server/auth-guards";
@@ -58,10 +59,16 @@ export async function requireAdminRest(
  * all. Fail-closed is unchanged — with no secret nothing can authenticate, so
  * the job fails loudly and the dead-man's switch notices.
  */
+function sameSecret(a: string, b: string): boolean {
+  const ab = Buffer.from(a);
+  const bb = Buffer.from(b);
+  return ab.length === bb.length && timingSafeEqual(ab, bb);
+}
+
 export function requireCronAuth(request: Request): Response | null {
   const secret = env.CRON_SECRET;
   const header = request.headers.get("authorization");
-  if (!secret || header !== `Bearer ${secret}`)
+  if (!secret || !header || !sameSecret(header, `Bearer ${secret}`))
     return restError("UNAUTHORIZED");
   return null;
 }

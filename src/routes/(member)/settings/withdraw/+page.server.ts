@@ -53,16 +53,16 @@ export const actions = {
       // all three atomically — client steps are UX.
       const parsed = validateWithdrawalRequestForm(data, locals.member!.name);
       if (!parsed.success) return fail(400, parsed.failure);
-      // A past 회장·부회장 keeps a seat on the executive history; what it shows
-      // is what they tick here, recorded before the status flips. It is read
-      // only while withdrawn, so a refused request below leaves it inert.
-      await recordWithdrawalChoice(memberId, parseWithdrawalKeepForm(data));
-      // A member who still organizes a study gets CONFLICT from the service.
+      const keepFields = parseWithdrawalKeepForm(data);
+      // A member who still organizes a study (or is the last admin) gets CONFLICT
+      // from the service. Run the withdrawal FIRST so refused attempts never
+      // mutate executive-profiles or emit misleading withdrawal audit rows.
       await requestWithdrawal(
         memberId,
         parsed.data,
         await requireActor(locals),
       );
+      await recordWithdrawalChoice(memberId, keepFields);
 
       // Notification failure must not undo the withdrawal itself.
       const sent = await notifyExecutivesOfWithdrawal(locals.member!.name);

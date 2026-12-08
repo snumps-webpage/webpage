@@ -531,9 +531,9 @@ export async function sendBroadcast(
 
   let batchesSent = 0;
   let batchesFailed = 0;
+  const batches = chunk(emails, BATCH_SIZE);
   try {
     const accessToken = await getAdminAccessToken();
-    const batches = chunk(emails, BATCH_SIZE);
     for (const [i, batch] of batches.entries()) {
       try {
         const raw = await composeBroadcast(
@@ -550,11 +550,16 @@ export async function sendBroadcast(
       } catch (e) {
         batchesFailed++;
         console.error(`[Broadcast] batch ${i + 1} failed:`, describeError(e));
-        if (e instanceof GmailQuotaError) break; // 남은 묶음 중단
+        if (e instanceof GmailQuotaError) {
+          // Account for the remaining skipped batches so batchesSent + batchesFailed === batches.length.
+          batchesFailed += batches.length - i - 1;
+          break;
+        }
       }
     }
   } catch (e) {
     // 토큰 오류 등 첫 묶음 전 실패 — 아무에게도 나가지 않음
+    batchesFailed = batches.length;
     console.error("[Broadcast] could not start:", describeError(e));
   }
 

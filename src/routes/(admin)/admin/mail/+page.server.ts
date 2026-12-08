@@ -1,3 +1,4 @@
+import { formText } from "$lib/domain/form-data";
 import { ensureAdmin, handleAdminAction } from "$lib/server/auth-guards";
 import {
   addMailRule,
@@ -36,8 +37,7 @@ export const load: PageServerLoad = async ({ locals }) => {
   };
 };
 
-const str = (data: FormData, name: string) =>
-  ((data.get(name) as string) ?? "").trim();
+const str = (data: FormData, name: string) => formText(data, name).trim();
 
 export const actions = {
   save: async ({
@@ -51,8 +51,8 @@ export const actions = {
     return handleAdminAction(locals, async () => {
       await saveMailTemplate({
         key: str(data, "key"),
-        subject: (data.get("subject") as string) ?? "",
-        body: (data.get("body") as string) ?? "",
+        subject: formText(data, "subject"),
+        body: formText(data, "body"),
         enabled: data.get("enabled") === "on",
       });
       return { operation: "saved" };

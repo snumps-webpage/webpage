@@ -1,8 +1,8 @@
-import { requireActor } from "$lib/server/auth-guards";
 import { error } from "@sveltejs/kit";
-import { handleUserAction } from "$lib/server/auth-guards";
+import { handleUserAction, requireActor } from "$lib/server/auth-guards";
+import { httpGuard } from "$lib/server/core/http";
+import { getDirectoryIndex } from "$lib/server/data/directory";
 import { getTable } from "$lib/server/data/tables";
-import { memberPickers } from "$lib/server/data/repos";
 import { joinStudy, leaveStudy } from "$lib/server/services/studies";
 import { effectiveStatus } from "$lib/server/services/events";
 import type { PageServerLoad } from "./$types";
@@ -10,15 +10,21 @@ import type { PageServerLoad } from "./$types";
 /** STU-02: study detail — join/cancel for members, session list for everyone. */
 export const load: PageServerLoad = async ({ locals, params }) => {
   const memberId = locals.member!.memberId;
-  const study = (await getTable("studies")).find((s) => s.id === params.id);
+  const [studies, events, directory, members] = await httpGuard(() =>
+    Promise.all([
+      getTable("studies"),
+      getTable("events"),
+      getDirectoryIndex(),
+      getTable("members"),
+    ]),
+  );
+  const study = studies.find((s) => s.id === params.id);
   if (!study) throw error(404, "Not Found");
 
-  const [events, members] = await Promise.all([
-    getTable("events"),
-    memberPickers(),
-  ]);
-  const byId = new Map(members.map((m) => [m.id, m]));
-  const nameOf = (id: string) => byId.get(id)?.name ?? "Unknown";
+  const legacyId = members.find((m) => m.id === memberId)?.legacyMemberId;
+  const myIds = new Set([memberId, ...(legacyId ? [legacyId] : [])]);
+  const hasMine = (ids: readonly string[]) => ids.some((id) => myIds.has(id));
+  const nameOf = (id: string) => directory.get(id)?.name ?? "Unknown";
 
   return {
     study: {
@@ -32,13 +38,13 @@ export const load: PageServerLoad = async ({ locals, params }) => {
       organizers: study.organizerIds.map((id) => ({
         id,
         name: nameOf(id),
-        department: byId.get(id)?.department ?? "",
+        department: directory.get(id)?.department ?? "",
       })),
       organizerNames: study.organizerIds.map(nameOf),
       participantNames: study.participantIds.map(nameOf),
-      isOrganizer: study.organizerIds.includes(memberId),
-      isParticipant: study.participantIds.includes(memberId),
-      isPending: study.pendingParticipantIds.includes(memberId),
+      isOrganizer: hasMine(study.organizerIds),
+      isParticipant: hasMine(study.participantIds),
+      isPending: hasMine(study.pendingParticipantIds),
     },
     sessions: events
       .filter((e) => e.studyId === study.id && e.status !== "cancelled")

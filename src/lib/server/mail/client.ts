@@ -7,6 +7,11 @@ import { isSingleAddress } from "./address";
 
 let cachedAccessToken: string | null = null;
 let tokenExpiry = 0;
+let tokenInFlight: Promise<string> | null = null;
+
+const TOKEN_TIMEOUT_MS = 10_000;
+const SEND_TIMEOUT_MS = 30_000;
+const UPLOAD_SEND_TIMEOUT_MS = 90_000;
 
 /**
  * Exchanges the ADMIN_REFRESH_TOKEN for a fresh Access Token.
@@ -16,6 +21,7 @@ export async function getAdminAccessToken(): Promise<string> {
   if (cachedAccessToken && tokenExpiry > now) {
     return cachedAccessToken;
   }
+  if (tokenInFlight) return tokenInFlight;
 
   const refreshToken = env.ADMIN_REFRESH_TOKEN;
   const clientId = env.GOOGLE_CLIENT_ID;
@@ -25,27 +31,43 @@ export async function getAdminAccessToken(): Promise<string> {
     throw new Error("Missing admin email credentials in .env");
   }
 
-  const response = await fetch("https://oauth2.googleapis.com/token", {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      client_id: clientId,
-      client_secret: clientSecret,
-      refresh_token: refreshToken,
-      grant_type: "refresh_token",
-    }),
+  tokenInFlight = (async () => {
+    const response = await fetch("https://oauth2.googleapis.com/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      signal: AbortSignal.timeout(TOKEN_TIMEOUT_MS),
+      body: new URLSearchParams({
+        client_id: clientId,
+        client_secret: clientSecret,
+        refresh_token: refreshToken,
+        grant_type: "refresh_token",
+      }),
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      throw new Error(`Failed to refresh admin access token: ${errorText}`);
+    }
+
+    const data = (await response.json()) as {
+      access_token?: string;
+      expires_in?: number;
+    };
+    if (!data.access_token) {
+      throw new Error("OAuth token response missing access_token");
+    }
+    const expiresInSec =
+      typeof data.expires_in === "number" && Number.isFinite(data.expires_in)
+        ? data.expires_in
+        : 0;
+    cachedAccessToken = data.access_token;
+    tokenExpiry = now + Math.max(0, expiresInSec - 300) * 1000;
+    return data.access_token;
+  })().finally(() => {
+    tokenInFlight = null;
   });
 
-  if (!response.ok) {
-    const errorText = await response.text();
-    throw new Error(`Failed to refresh admin access token: ${errorText}`);
-  }
-
-  const data = await response.json();
-  cachedAccessToken = data.access_token;
-  tokenExpiry = now + (data.expires_in - 300) * 1000;
-
-  return data.access_token;
+  return tokenInFlight;
 }
 
 /**
@@ -117,13 +139,17 @@ export async function dispatchEmail(
         Authorization: `Bearer ${accessToken}`,
         "Content-Type": "application/json",
       },
+      signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
       body: JSON.stringify({ raw: encodedMessage }),
     },
   );
 
   if (!response.ok) {
-    const err = await response.json();
-    console.error("Google Gmail API Send Error:", JSON.stringify(err, null, 2));
+    const errText = await response.text().catch(() => "");
+    console.error(
+      `Google Gmail API Send Error (${response.status}):`,
+      errText.slice(0, 500),
+    );
     throw new Error("Gmail API failure");
   }
 }
@@ -172,6 +198,7 @@ export async function dispatchRaw(
       Authorization: `Bearer ${accessToken}`,
       "Content-Type": "message/rfc822",
     },
+    signal: AbortSignal.timeout(UPLOAD_SEND_TIMEOUT_MS),
     // Buffer is a Uint8Array at runtime; the DOM lib types reject its
     // ArrayBufferLike backing, so cast instead of copying up to 25 MB.
     body: raw as Uint8Array<ArrayBuffer>,

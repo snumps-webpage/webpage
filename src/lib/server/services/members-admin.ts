@@ -183,11 +183,18 @@ export async function updatePrivateInfo(
   patch: Partial<{ phone: string; background: string; email: string }>,
   actor: AuthenticatedActor,
 ): Promise<void> {
+  const cleanPatch = definedOnly(patch);
+  if (
+    cleanPatch.email !== undefined &&
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanPatch.email.trim())
+  ) {
+    throw new AppError("VALIDATION_FAILED");
+  }
   await callFlow(
     "flow_update_private_info_authorized",
     {
       targetId: targetMemberId,
-      patch: definedOnly(patch),
+      patch: cleanPatch,
       actor,
     },
     { messages: { "duplicate-email": "다른 회원이 이미 쓰는 이메일입니다." } },
@@ -197,7 +204,7 @@ export async function updatePrivateInfo(
     action: "private-info.update",
     targetTable: "private-info",
     targetId: targetMemberId,
-    detail: { fields: Object.keys(patch) }, // field NAMES only, never values
+    detail: { fields: Object.keys(cleanPatch) }, // field NAMES only, never values
   });
 }
 

@@ -75,6 +75,7 @@ export async function scheduleSeminar(
   id: string,
   schedule: SeminarSchedule,
 ): Promise<Seminar> {
+  assertStorableSchedule(schedule);
   let saved: Seminar | undefined;
   await mutate("seminars", (rows) => {
     const idx = rows.findIndex((s) => s.id === id);
@@ -222,6 +223,7 @@ export async function updateSeminarSchedule(
   let mailFailed = false;
   if (
     seminar.publicationStatus === "published" &&
+    seminar.announce &&
     out.changed &&
     new Date(schedule.startsAt).getTime() > Date.now()
   ) {

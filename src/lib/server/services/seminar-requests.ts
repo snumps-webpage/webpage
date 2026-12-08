@@ -4,9 +4,8 @@ import { newId } from "$lib/server/core/id";
 import { nowKstIso } from "$lib/server/core/time";
 import { currentTerm } from "$lib/server/core/semester";
 import { getTableFresh, mutate } from "$lib/server/data/tables";
-import { removeStaged } from "$lib/server/data/storage";
 import { callFlow, type FlowResult } from "$lib/server/data/flows";
-import { promoteSeminarPoster } from "$lib/server/services/uploads";
+import { withPromotedSeminarPoster } from "$lib/server/services/uploads";
 import { SPEAKER_LIMITS } from "$lib/domain/speakers";
 import {
   SEMINAR_TIMING_OPTIONS,
@@ -23,45 +22,7 @@ function normalizeTiming(value: string): string {
     : "";
 }
 
-/** Keep the uploaded source retryable until the database owns the final asset. */
-async function saveWithPoster<T>(
-  pendingKey: string,
-  save: (posterKey: string) => Promise<T>,
-): Promise<T> {
-  const posterKey = await promoteSeminarPoster(pendingKey, {
-    preserveStaging: true,
-  });
-  let result: T;
-  try {
-    result = await save(posterKey);
-  } catch (error) {
-    // Only a definite rejection proves that this operation will not commit.
-    // After a transport failure the write can STILL be running; even a fresh
-    // read could precede its commit. Retain the final copy in that case.
-    if (
-      error instanceof AppError &&
-      [
-        "NOT_FOUND",
-        "FORBIDDEN",
-        "CONFLICT",
-        "VALIDATION_FAILED",
-        "WRITE_CONFLICT",
-      ].includes(error.code)
-    ) {
-      await forgetUnreferencedAssets([posterKey]);
-    }
-    throw error;
-  }
-  if (posterKey) {
-    try {
-      await removeStaged([pendingKey.trim()]);
-    } catch (error) {
-      // Saving succeeded. The maintenance job can reap this retry source.
-      console.error("[seminar-request] staged poster cleanup failed:", error);
-    }
-  }
-  return result;
-}
+const saveWithPoster = withPromotedSeminarPoster;
 
 export async function submitSeminarRequest(input: {
   title: string;

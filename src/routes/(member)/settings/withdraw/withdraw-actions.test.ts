@@ -217,4 +217,31 @@ describe("requestWithdrawal — what a past executive's seat keeps", () => {
     );
     expect(await getTable("executive-profiles")).toEqual([]);
   });
+
+  it("records nothing when withdrawal is refused due to an active study", async () => {
+    const study = {
+      id: "s-active",
+      title: "해석학",
+      semester: "26-2",
+      textbook: "",
+      description: "",
+      note: "",
+      organizerIds: [MEMBER_ID],
+      participantIds: [MEMBER_ID],
+      pendingParticipantIds: [],
+      pendingTransfer: null,
+      schedule: [],
+      transferHistory: [],
+      photos: [],
+      status: "ongoing",
+      sourceRequestId: null,
+    } satisfies Study;
+    await mutate("studies", () => [study]);
+
+    const result = await actions.requestWithdrawal(
+      post({ ...valid, "keep.name": "on" }),
+    );
+    expect(result).toMatchObject({ status: 409, data: { error: "CONFLICT" } });
+    expect(await getTable("executive-profiles")).toEqual([]);
+  });
 });

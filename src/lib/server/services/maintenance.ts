@@ -112,6 +112,41 @@ export async function removeStaleDrafts(
 let warnedMissingBackupEnv = false;
 
 /** B2 (spec §7): push the dump to a private GitHub repo via the contents API. */
+const EXTERNAL_HTTP_TIMEOUT_MS = 15_000;
+
+async function existingGitHubSha(
+  repo: string,
+  path: string,
+  headers: Record<string, string>,
+): Promise<string | undefined> {
+  const res = await fetch(
+    `https://api.github.com/repos/${repo}/contents/${path}`,
+    { headers, signal: AbortSignal.timeout(EXTERNAL_HTTP_TIMEOUT_MS) },
+  );
+  if (res.ok) return ((await res.json()) as { sha?: string }).sha;
+  // Contents API returns 403 (too_large) for files > 1 MB; fall back to listing
+  // the parent directory, which returns sha without the blob body.
+  if (res.status === 403) {
+    const slash = path.lastIndexOf("/");
+    const dir = slash > 0 ? path.slice(0, slash) : "";
+    const name = slash > 0 ? path.slice(slash + 1) : path;
+    const dirRes = await fetch(
+      `https://api.github.com/repos/${repo}/contents/${dir}`,
+      { headers, signal: AbortSignal.timeout(EXTERNAL_HTTP_TIMEOUT_MS) },
+    );
+    if (dirRes.ok) {
+      const entries = (await dirRes.json()) as Array<{
+        name?: string;
+        sha?: string;
+      }>;
+      if (Array.isArray(entries)) {
+        return entries.find((e) => e.name === name)?.sha;
+      }
+    }
+  }
+  return undefined;
+}
+
 type PushOutcome = "pushed" | "skipped" | "failed";
 
 async function pushDumpToGitHub(
@@ -130,21 +165,18 @@ async function pushDumpToGitHub(
     // Not configured is not a failure — but it must not read as success either.
     return "skipped";
   }
-  const url = `https://api.github.com/repos/${repo}/contents/${path}`;
   const headers = {
     Authorization: `Bearer ${token}`,
     Accept: "application/vnd.github+json",
   };
   try {
     // The contents API requires the current sha to overwrite; 404 means new file.
-    let sha: string | undefined;
-    const existing = await fetch(url, { headers });
-    if (existing.ok) {
-      sha = ((await existing.json()) as { sha?: string }).sha;
-    }
+    const url = `https://api.github.com/repos/${repo}/contents/${path}`;
+    const sha = await existingGitHubSha(repo, path, headers);
     const res = await fetch(url, {
       method: "PUT",
       headers: { ...headers, "Content-Type": "application/json" },
+      signal: AbortSignal.timeout(EXTERNAL_HTTP_TIMEOUT_MS),
       body: JSON.stringify({
         message: `backup: ${path}`,
         content: Buffer.from(body, "utf-8").toString("base64"),
@@ -209,7 +241,10 @@ export async function runWeeklyBackup(now: Date = new Date()): Promise<{
     }
   >("flow_backup_snapshot", {});
   const body = JSON.stringify({ takenAt: now.toISOString(), tables });
-  const path = `${DUMPS_PREFIX}/${now.toISOString().slice(0, 10)}.json`;
+  const kstDate = new Date(now.getTime() + KST_OFFSET_MS)
+    .toISOString()
+    .slice(0, 10);
+  const path = `${DUMPS_PREFIX}/${kstDate}.json`;
 
   await uploadToBackups(path, body); // B1
   const push = await pushDumpToGitHub(path, body); // B2 — never throws
@@ -237,7 +272,7 @@ export async function pingHeartbeat(): Promise<void> {
   const url = env.HEALTHCHECKS_PING_URL;
   if (!url) return;
   try {
-    await fetch(url);
+    await fetch(url, { signal: AbortSignal.timeout(5_000) });
   } catch {
     // ignored — see above
   }

@@ -27,15 +27,24 @@ export async function requestWithdrawal(
   // must hand over first (STU-07 or admin transfer). The checks, the status
   // change and its audit row — destruction-lifecycle evidence (§1-5) — are
   // one transaction (flow_request_withdrawal).
-  await callFlow("flow_request_withdrawal", {
-    memberId,
-    actor,
-    ackInfo: confirmation.ackInfo,
-    ackDataPolicy: confirmation.ackDataPolicy,
-    confirmName: confirmation.confirmName.trim(),
-    now: nowKstIso(),
-    ...auditStamp(),
-  });
+  await callFlow(
+    "flow_request_withdrawal",
+    {
+      memberId,
+      actor,
+      ackInfo: confirmation.ackInfo,
+      ackDataPolicy: confirmation.ackDataPolicy,
+      confirmName: confirmation.confirmName.trim(),
+      now: nowKstIso(),
+      ...auditStamp(),
+    },
+    {
+      messages: {
+        "last-admin":
+          "마지막 관리자는 다른 관리자를 지정하기 전까지 탈퇴할 수 없습니다.",
+      },
+    },
+  );
 }
 
 /** Self-cancellation from /withdraw/pending — restores the pre-withdrawal status. */

@@ -4,7 +4,7 @@ import { newId } from "$lib/server/core/id";
 import { getTable, mutate } from "$lib/server/data/tables";
 import { audit } from "$lib/server/data/audit";
 import { getDirectoryIndex } from "$lib/server/data/directory";
-import { promoteSeminarPoster } from "$lib/server/services/uploads";
+import { withPromotedSeminarPoster } from "$lib/server/services/uploads";
 import { forgetUnreferencedAssets } from "./asset-cleanup";
 import type { AuthenticatedActor } from "$lib/server/core/actor";
 import { callFlow, type FlowResult } from "$lib/server/data/flows";
@@ -244,37 +244,38 @@ export async function createSeminar(
     videos = [],
     description = "",
   } = input;
-  const row: Seminar = {
-    id: newId(),
-    ...input,
-    kind,
-    durationMinutes,
-    prerequisites,
-    videos,
-    description,
-    materials: [],
-    photos: [],
-    // 이 경로에는 일정 입력 칸이 없다. 일정은 관리자 세미나 화면의 공개 흐름에서
-    // 따로 정한다.
-    publicationStatus: "published",
-    // 아카이브 기록이지 알릴 행사가 아니다 — 나중에 앞날의 일정을 줘도 전 회원
-    // 공지·일정 변경·취소 안내가 나가지 않는다 (#21, flow_publish_seminar).
-    announce: false,
-    schedule: null,
-    announcedAt: null,
-    // 관리자가 학기를 직접 입력하는 유일한 경로 — 이후 일정 변경이 덮지 않는다.
-    semesterPinned: true,
-    // 신청 흐름과 동일한 단일 소스 헬퍼 — 포스터 처리가 루트마다 갈라지지 않는다
-    posterKey: await promoteSeminarPoster(posterPendingKey),
-    preferredTiming: "",
-    activityId: null,
-    sourceRequestId: null,
-  };
-  const out = await callFlow<FlowResult & { seminar: Seminar }>(
-    "flow_create_standalone_seminar",
-    { seminar: row },
-  );
-  return out.seminar;
+  return withPromotedSeminarPoster(posterPendingKey, async (posterKey) => {
+    const row: Seminar = {
+      id: newId(),
+      ...input,
+      kind,
+      durationMinutes,
+      prerequisites,
+      videos,
+      description,
+      materials: [],
+      photos: [],
+      // 이 경로에는 일정 입력 칸이 없다. 일정은 관리자 세미나 화면의 공개 흐름에서
+      // 따로 정한다.
+      publicationStatus: "published",
+      // 아카이브 기록이지 알릴 행사가 아니다 — 나중에 앞날의 일정을 줘도 전 회원
+      // 공지·일정 변경·취소 안내가 나가지 않는다 (#21, flow_publish_seminar).
+      announce: false,
+      schedule: null,
+      announcedAt: null,
+      // 관리자가 학기를 직접 입력하는 유일한 경로 — 이후 일정 변경이 덮지 않는다.
+      semesterPinned: true,
+      posterKey,
+      preferredTiming: "",
+      activityId: null,
+      sourceRequestId: null,
+    };
+    const out = await callFlow<FlowResult & { seminar: Seminar }>(
+      "flow_create_standalone_seminar",
+      { seminar: row },
+    );
+    return out.seminar;
+  });
 }
 
 export async function updateSeminar(
@@ -302,22 +303,18 @@ export async function updateSeminar(
   // here, before it is written (the lesson of audit LA09-1).
   const checked = SeminarSchema.partial().safeParse(definedOnly(patch));
   if (!checked.success) throw new AppError("VALIDATION_FAILED");
-  const promotedPoster = posterPendingKey
-    ? await promoteSeminarPoster(posterPendingKey)
-    : null;
-  // One transaction: the row, and — for a published seminar — the title and
-  // presenters its activity and attendance event carry (audit LB28-1), with
-  // the presenters' automatic credit on the activity moving to the new ones
-  // (#14). The flow also pins a term the admin actually changed: the editor
-  // resends an unchanged term every time, and reading that as a decision
-  // would stop every record's term derivation after one save.
-  const { replacedPoster } = await callFlow<
-    FlowResult & { replacedPoster: string | null }
-  >("flow_update_seminar_record", {
-    id,
-    patch: definedOnly(checked.data),
-    posterKey: promotedPoster,
-  });
+  const { replacedPoster } = await withPromotedSeminarPoster(
+    posterPendingKey,
+    async (posterKey) =>
+      callFlow<FlowResult & { replacedPoster: string | null }>(
+        "flow_update_seminar_record",
+        {
+          id,
+          patch: definedOnly(checked.data),
+          posterKey: posterKey || null,
+        },
+      ),
+  );
   // 교체된 포스터는 어느 기록도 가리키지 않는다 — 남겨 두면 용량과 백업만 먹는다.
   await forgetUnreferencedAssets([replacedPoster]);
 }

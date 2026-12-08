@@ -13,8 +13,10 @@ import {
   createUploadUrl,
   promoteToAssets,
   readStagedHead,
+  removeStaged,
   stagedInfo,
 } from "$lib/server/data/storage";
+import { forgetUnreferencedAssets } from "./asset-cleanup";
 
 /**
  * 파일 시그니처(매직 바이트) — 확장자·Content-Type은 위조 가능하므로 실제
@@ -130,13 +132,26 @@ export async function createPresignedUpload(input: {
  * The promotion step editors call when registering a pending s3Key.
  * Returns the FINAL key to store on the record.
  */
+function hasUnsafePathChars(key: string): boolean {
+  if (key.includes("\\") || key.includes("\0")) return true;
+  for (let i = 0; i < key.length; i++) {
+    if (key.charCodeAt(i) < 0x20 || key.charCodeAt(i) === 0x7f) return true;
+  }
+  return key
+    .split("/")
+    .some((seg) => seg === "" || seg === "." || seg === "..");
+}
+
 export async function promotePendingUpload(
   pendingKey: string,
   purpose: UploadPurpose,
   recordId: string,
   options?: { preserveStaging?: boolean },
 ): Promise<string> {
-  if (!pendingKey.startsWith(`pending/${purpose}/`)) {
+  if (
+    !pendingKey.startsWith(`pending/${purpose}/`) ||
+    hasUnsafePathChars(pendingKey)
+  ) {
     throw new AppError("VALIDATION_FAILED");
   }
   const spec = uploadSpec(purpose);
@@ -186,10 +201,51 @@ export async function promoteSeminarPoster(
 ): Promise<string> {
   const key = pendingKey.trim();
   if (!key) return "";
-  if (!key.startsWith("pending/seminar-poster/")) {
+  if (!key.startsWith("pending/seminar-poster/") || hasUnsafePathChars(key)) {
     throw new AppError("VALIDATION_FAILED", {
       userMessage: "포스터 업로드 정보가 올바르지 않습니다.",
     });
   }
   return promotePendingUpload(key, "seminar-poster", newId(), options);
+}
+
+/**
+ * Promotes a staged seminar poster while keeping the staged copy retryable
+ * until the DB save commits. On definite rejection, removes the newly promoted
+ * asset so failed writes neither break retry nor leave orphaned assets.
+ */
+export async function withPromotedSeminarPoster<T>(
+  pendingKey: string,
+  save: (posterKey: string) => Promise<T>,
+): Promise<T> {
+  const posterKey = await promoteSeminarPoster(pendingKey, {
+    preserveStaging: true,
+  });
+  let result: T;
+  try {
+    result = await save(posterKey);
+  } catch (error) {
+    if (
+      posterKey &&
+      error instanceof AppError &&
+      [
+        "NOT_FOUND",
+        "FORBIDDEN",
+        "CONFLICT",
+        "VALIDATION_FAILED",
+        "WRITE_CONFLICT",
+      ].includes(error.code)
+    ) {
+      await forgetUnreferencedAssets([posterKey]);
+    }
+    throw error;
+  }
+  if (posterKey) {
+    try {
+      await removeStaged([pendingKey.trim()]);
+    } catch (error) {
+      console.error("[uploads] staged poster cleanup failed:", error);
+    }
+  }
+  return result;
 }
