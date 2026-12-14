@@ -31,8 +31,8 @@
 #   6 적용                 백업·쓰기 동결 확인 → db push (곧바로 7단계)
 #   7 배포                 전제 재확인 → 5단계의 빌드로 운영 도메인 승격(vercel promote) → main push
 #   8 배포 확인            운영 도메인이 그 빌드를 가리키는지 vercel inspect로 대조, 첫 화면 200
-#   9 사후 보정            백필 3개 재실행 (6~8 사이 옛 코드가 지운 키를 되살린다)
-#  10 확인 쿼리            흐름 37개·백필/회차 연결 누락 0·권한·버킷 비공개 — 통과 후 10분 뒤 9·10을 한 번 더
+#   9 사후 보정            BACKFILLS의 파일 전부 재실행 (6~8 사이 옛 코드가 지운 키를 되살리고, 함수·rel_* 투영을 다시 맞춘다)
+#  10 확인 쿼리            흐름 37개·백필/회차 연결 누락 0·권한·버킷 비공개·rel_* 트리거/권한/행 수 일치 — 통과 후 10분 뒤 9·10을 한 번 더
 #  11 공개 스모크          공개 페이지 200, 버킷 상태 (읽기 전용)
 #  12 3-0 복구 미리보기    배포 전 쓰기로 사라진 세미나 복구값이 있는지 (미리보기만)
 #
@@ -479,6 +479,25 @@ select
       and has_function_privilege('authenticated',p.oid,'execute')
   )) as authority_authenticated_can_exec,
   (select has_function_privilege('anon', 'flow_publish_seminar(jsonb)', 'execute')) as anon_can_exec,
+  (select count(*) from pg_trigger g
+    where not g.tgisinternal and g.tgenabled <> 'D'
+      and ((g.tgname = 'trg_app_tables_sync_rel' and g.tgrelid = 'public.app_tables'::regclass)
+        or (g.tgname = 'trg_app_queues_sync_rel' and g.tgrelid = 'public.app_queues'::regclass))) as rel_sync_triggers,
+  -- has_table_privilege('a,b') is true when ANY listed privilege is held, so ask one at a time.
+  (select has_table_privilege('service_role', 'public.rel_members', 'insert')
+      and has_table_privilege('service_role', 'public.rel_members', 'update')
+      and has_table_privilege('service_role', 'public.rel_members', 'delete')) as rel_service_can_write,
+  -- The projection keeps one row per non-empty id of an object row; count the documents the same way.
+  (select count(*) from (values
+      ('members', (select count(*) from rel_members)),
+      ('private-info', (select count(*) from rel_private_info)),
+      ('registrations', (select count(*) from rel_registrations)),
+      ('applications', (select count(*) from rel_applications))
+    ) v(name, rel_rows)
+    where v.rel_rows is distinct from (
+      select count(distinct r->>'id') from app_tables t, jsonb_array_elements(t.doc->'rows') r
+      where t.name = v.name and jsonb_typeof(r) = 'object' and nullif(r->>'id', '') is not null
+    )) as rel_count_mismatches,
   (select public from storage.buckets where id = 'assets') as assets_public;
 SQL
 }
@@ -646,7 +665,7 @@ repair_and_check() {
       const rows = JSON.parse(s);
       if (rows.length !== 1) { console.error("행이 1개가 아니다"); process.exit(2); }
       const r = rows[0];
-      const want = { flow_fns: 37, sem_no_status: 0, sem_bad_fields: 0, sem_no_videos: 0, members_no_reason: 0, act_no_study_key: 0, sem_bad_series: 0, sem_duplicate_session_slots: 0, admin_anon_can_exec: false, admin_authenticated_can_exec: false, authority_anon_can_exec: false, authority_authenticated_can_exec: false, anon_can_exec: false, assets_public: false };
+      const want = { flow_fns: 37, sem_no_status: 0, sem_bad_fields: 0, sem_no_videos: 0, members_no_reason: 0, act_no_study_key: 0, sem_bad_series: 0, sem_duplicate_session_slots: 0, admin_anon_can_exec: false, admin_authenticated_can_exec: false, authority_anon_can_exec: false, authority_authenticated_can_exec: false, anon_can_exec: false, rel_sync_triggers: 2, rel_service_can_write: true, rel_count_mismatches: 0, assets_public: false };
       console.log("결과:", JSON.stringify(r));
       const bad = Object.entries(want).filter(([k, v]) => String(r[k]) !== String(v));
       if (bad.length) { console.error("기대와 다름:", bad.map(([k, v]) => k + "=" + r[k] + " (기대 " + v + ")").join(", ")); process.exit(3); }
@@ -1003,7 +1022,7 @@ if run_step 9; then
   if done_for_head repaired_sha; then
     skip_note "백필과 확인 쿼리를 통과했다"
   else
-    confirm_prod "prod에서 재실행 안전한 백필 3개를 다시 돌리고 확인한다 (없는 키만 채운다)"
+    confirm_prod "prod에서 재실행 안전한 백필 ${#BACKFILLS[@]}개를 다시 돌리고 확인한다"
     repair_and_check
     state_set repaired_sha "$HEAD_SHA"
   fi

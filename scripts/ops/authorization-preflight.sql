@@ -9,6 +9,45 @@ from jsonb_array_elements(app_rows('members')) m;
 select m->>'id' as withdrawn_admin_id
 from jsonb_array_elements(app_rows('members')) m
 where coalesce((m->>'isAdmin')::boolean,false) and m->>'status'='withdrawn';
+-- app_require_actor (20261111000000) resolves the actor from private-info by email and requires
+-- that row's memberId to be the admin. An active admin with no such row, or with an email that
+-- resolves to another member's row first, is FORBIDDEN on every admin flow after rollout.
+-- active_admins_bound must equal active_admins. unbound_admin_id lists the difference.
+with info as (
+  select i->>'memberId' as member_id, lower(trim(i->>'email')) as email
+  from jsonb_array_elements(app_rows('private-info')) i
+), admins as (
+  select m->>'id' as id from jsonb_array_elements(app_rows('members')) m
+  where coalesce((m->>'isAdmin')::boolean,false) and m->>'status'<>'withdrawn'
+), bound as (
+  select a.id from admins a where
+    (select count(*) from info i where i.member_id=a.id)=1
+    and exists (select 1 from info i where i.member_id=a.id and coalesce(i.email,'')<>''
+      and (select count(*) from info d where d.email=i.email)=1)
+)
+select (select count(*) from bound) as active_admins_bound,
+  (select count(*) from admins) - (select count(*) from bound) as active_admins_unbound;
+with info as (
+  select i->>'memberId' as member_id, lower(trim(i->>'email')) as email
+  from jsonb_array_elements(app_rows('private-info')) i
+)
+select m->>'id' as unbound_admin_id
+from jsonb_array_elements(app_rows('members')) m
+where coalesce((m->>'isAdmin')::boolean,false) and m->>'status'<>'withdrawn'
+  and not ((select count(*) from info i where i.member_id=m->>'id')=1
+    and exists (select 1 from info i where i.member_id=m->>'id' and coalesce(i.email,'')<>''
+      and (select count(*) from info d where d.email=i.email)=1));
+-- Login and actor checks take the first row for an email, so duplicates make that choice ambiguous.
+select count(*) as duplicate_private_info_emails from (
+  select 1 from jsonb_array_elements(app_rows('private-info')) i
+  where coalesce(trim(i->>'email'),'')<>''
+  group by lower(trim(i->>'email')) having count(*)>1) d;
+-- 20261201000000_external_speakers wraps whichever flow_approve_seminar_request is live at first
+-- apply. It must be the series-aware wrapper (calls app_approve_seminar_request_without_series).
+select count(*) as approve_seminar_request_fns,
+  coalesce(bool_and(p.prosrc like '%without_series%'),false) as approve_seminar_request_series_aware
+from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+where n.nspname='public' and p.proname='flow_approve_seminar_request';
 -- Existing data may contain invalid open-study organizers. Do not invent a replacement.
 select s->>'id' as study_id, '<empty-organizer-list>' as invalid_organizer_id
 from jsonb_array_elements(app_rows('studies')) s
