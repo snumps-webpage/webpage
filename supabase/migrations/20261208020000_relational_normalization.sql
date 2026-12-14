@@ -397,14 +397,19 @@ returns void language plpgsql set search_path = public as $$
 declare
   v_rows jsonb;
 begin
-  -- Ignore malformed envelopes (e.g., negative validation tests writing raw docs).
+  -- A malformed envelope (not schemaVersion 1 with a `rows` array) must not
+  -- leave the previous projection in place: readers of rel_* (login) would keep
+  -- authorizing from rows the document no longer vouches for. Sync it as an
+  -- empty document instead, the same way the DELETE trigger path does, so the
+  -- projection is cleared. Never raise here: that would fail the document write.
   if p_doc is null
      or jsonb_typeof(p_doc) <> 'object'
      or coalesce(p_doc ->> 'schemaVersion', '') <> '1'
      or jsonb_typeof(p_doc -> 'rows') <> 'array' then
-    return;
+    v_rows := '[]'::jsonb;
+  else
+    v_rows := p_doc -> 'rows';
   end if;
-  v_rows := p_doc -> 'rows';
 
   if p_name = 'members' then
     with src as (
@@ -636,7 +641,7 @@ begin
         nullif(r ->> 'seriesId', '') as series_id,
         case
           when jsonb_typeof(r -> 'sessionNo') = 'number'
-           and (r ->> 'sessionNo') ~ '^[0-9]+$'
+           and (r ->> 'sessionNo') ~ '^[0-9]{1,9}$' -- always fits int4; larger -> null
           then (r ->> 'sessionNo')::integer
         end as session_no,
         r ->> 'title' as title,
@@ -808,7 +813,7 @@ begin
         nullif(r ->> 'studyId', '') as study_id,
         case
           when jsonb_typeof(r -> 'sessionNo') = 'number'
-           and (r ->> 'sessionNo') ~ '^[0-9]+$'
+           and (r ->> 'sessionNo') ~ '^[0-9]{1,9}$' -- always fits int4; larger -> null
           then (r ->> 'sessionNo')::integer
         end as session_no,
         r -> 'date' ->> 'start' as starts_at,
@@ -1006,13 +1011,15 @@ returns void language plpgsql set search_path = public as $$
 declare
   v_rows jsonb;
 begin
+  -- Malformed envelope: clear this queue's projection (see app_sync_relational_table).
   if p_doc is null
      or jsonb_typeof(p_doc) <> 'object'
      or coalesce(p_doc ->> 'schemaVersion', '') <> '1'
      or jsonb_typeof(p_doc -> 'rows') <> 'array' then
-    return;
+    v_rows := '[]'::jsonb;
+  else
+    v_rows := p_doc -> 'rows';
   end if;
-  v_rows := p_doc -> 'rows';
 
   with src as (
     select distinct on (r ->> 'id')
@@ -1066,21 +1073,47 @@ begin
   return null;
 end $$;
 
-drop trigger if exists trg_app_tables_sync_rel on app_tables;
-create trigger trg_app_tables_sync_rel
-  after insert or update or delete on app_tables
-  for each row execute function app_trg_sync_relational_table();
-
-drop trigger if exists trg_app_queues_sync_rel on app_queues;
-create trigger trg_app_queues_sync_rel
-  after insert or update or delete on app_queues
-  for each row execute function app_trg_sync_relational_queue();
+-- Create the triggers only when absent. This file is re-run against a live
+-- database (release-prod.sh step 9); drop + create would leave a window in
+-- which a committed document write is not projected. The trigger functions
+-- above are replaced in place, so an existing trigger picks up new bodies.
+do $$ begin
+  if not exists (
+    select 1 from pg_trigger
+    where tgname = 'trg_app_tables_sync_rel'
+      and tgrelid = 'public.app_tables'::regclass
+      and not tgisinternal
+  ) then
+    create trigger trg_app_tables_sync_rel
+      after insert or update or delete on app_tables
+      for each row execute function app_trg_sync_relational_table();
+  end if;
+  if not exists (
+    select 1 from pg_trigger
+    where tgname = 'trg_app_queues_sync_rel'
+      and tgrelid = 'public.app_queues'::regclass
+      and not tgisinternal
+  ) then
+    create trigger trg_app_queues_sync_rel
+      after insert or update or delete on app_queues
+      for each row execute function app_trg_sync_relational_queue();
+  end if;
+end $$;
 
 create or replace function app_sync_relational_all() returns void
 language plpgsql set search_path = public as $$
 declare
   rec record;
 begin
+  -- Block concurrent document writers for the rest of this transaction.
+  -- Without it the loop can read a row, a concurrent write can commit (its
+  -- trigger projecting the newer rows), and the loop then overwrites that
+  -- projection with the older row it read. SHARE ROW EXCLUSIVE conflicts with
+  -- the ROW EXCLUSIVE lock every insert/update/delete takes, and with itself
+  -- (two backfills serialize), but not with plain reads, and a transaction
+  -- never conflicts with its own locks. The loops below run after the lock is
+  -- granted, so under READ COMMITTED they see every write committed before it.
+  lock table app_tables, app_queues in share row exclusive mode;
   for rec in select name, doc from app_tables loop
     perform app_sync_relational_table(rec.name, rec.doc);
   end loop;
@@ -1109,6 +1142,10 @@ language sql stable set search_path = public as $$
     from rel_private_info i
     join target t on lower(i.email) = t.email
     where t.email <> ''
+    -- Deterministic when the same email appears twice. The projection does not
+    -- keep document array order (the previous TypeScript lookup took the first
+    -- row in array order), so the lowest id wins.
+    order by i.id
     limit 1
   ),
   matched_member as (
@@ -1210,4 +1247,20 @@ do $$ declare f text; begin
       execute format('grant execute on function %s to service_role', f);
     end if;
   end loop;
+end $$;
+
+-- The sync triggers are not security definer: they write rel_* as the role
+-- that wrote the document (service_role). Grant that explicitly instead of
+-- relying on Supabase default privileges for tables created by migrations.
+do $$ declare t text; begin
+  if exists(select 1 from pg_roles where rolname = 'service_role') then
+    for t in
+      select c.relname from pg_class c
+      join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname = 'public' and c.relkind = 'r' and c.relname like 'rel\_%'
+      order by c.relname
+    loop
+      execute format('grant select, insert, update, delete on table %I to service_role', t);
+    end loop;
+  end if;
 end $$;

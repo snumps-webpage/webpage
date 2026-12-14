@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("$env/dynamic/private", () => ({ env: {} }));
@@ -26,6 +27,11 @@ import { AppError } from "$lib/server/core/errors";
 import { newId } from "$lib/server/core/id";
 import { currentTerm } from "$lib/server/core/semester";
 import { nowKstIso } from "$lib/server/core/time";
+
+const MIGRATION_SQL = readFileSync(
+  "supabase/migrations/20261208020000_relational_normalization.sql",
+  "utf8",
+);
 
 const EXPECTED_REL_TABLES = [
   "rel_members",
@@ -169,6 +175,178 @@ describe("relational Postgres normalization (Phase 1)", () => {
       `select id from rel_gallery_dinner`,
     );
     expect(rows).toEqual([]);
+  });
+
+  it("clears the projection when a document envelope becomes malformed", async () => {
+    await __putRawDoc("table", "private-info", {
+      schemaVersion: 1,
+      rows: [{ id: "i1", memberId: "m1", email: "a@snu.ac.kr" }],
+    });
+    await __putRawDoc("queue", "ev1", {
+      schemaVersion: 1,
+      rows: [{ id: "r1", eventId: "ev1", status: "pending" }],
+    });
+    await __putRawDoc("queue", "ev2", {
+      schemaVersion: 1,
+      rows: [{ id: "r2", eventId: "ev2", status: "pending" }],
+    });
+    expect(await __sql(`select id from rel_private_info`)).toHaveLength(1);
+    expect(await __sql(`select id from rel_attendance_records`)).toHaveLength(
+      2,
+    );
+
+    // The stale rows must not keep answering login lookups.
+    await __putRawDoc("table", "private-info", {
+      schemaVersion: 99,
+      rows: [{ id: "i1", memberId: "m1", email: "a@snu.ac.kr" }],
+    });
+    await __putRawDoc("queue", "ev1", { schemaVersion: 1, rows: "broken" });
+
+    expect(await __sql(`select id from rel_private_info`)).toEqual([]);
+    expect(
+      await readRpc<{ found: boolean }>("flow_resolve_member_by_email", {
+        email: "a@snu.ac.kr",
+        term: currentTerm(),
+      }),
+    ).toEqual({ found: false });
+    // Only the malformed queue is cleared.
+    expect(await __sql(`select id from rel_attendance_records`)).toEqual([
+      { id: "r2" },
+    ]);
+  });
+
+  it("projects an out-of-range sessionNo as null instead of failing the write", async () => {
+    await __putRawDoc("table", "seminars", {
+      schemaVersion: 1,
+      rows: [
+        { id: "big", sessionNo: 99999999999 },
+        { id: "max9", sessionNo: 999999999 },
+      ],
+    });
+    await __putRawDoc("table", "events", {
+      schemaVersion: 1,
+      rows: [{ id: "big", sessionNo: 2147483648 }],
+    });
+    expect(
+      await __sql(`select id, session_no from rel_seminars order by id`),
+    ).toEqual([
+      { id: "big", session_no: null },
+      { id: "max9", session_no: 999999999 },
+    ]);
+    expect(await __sql(`select id, session_no from rel_events`)).toEqual([
+      { id: "big", session_no: null },
+    ]);
+  });
+
+  it("resolves a duplicated email to the lowest private-info id deterministically", async () => {
+    const row = (id: string) => ({
+      id,
+      memberId: `m-${id}`,
+      email: "D@snu.ac.kr",
+    });
+    // "b" is inserted first so physical order differs from id order.
+    await __putRawDoc("table", "private-info", {
+      schemaVersion: 1,
+      rows: [row("b")],
+    });
+    await __putRawDoc("table", "private-info", {
+      schemaVersion: 1,
+      rows: [row("b"), row("a")],
+    });
+    const res = await readRpc<{ info: { id: string } }>(
+      "flow_resolve_member_by_email",
+      { email: "d@snu.ac.kr", term: currentTerm() },
+    );
+    expect(res.info.id).toBe("a");
+  });
+
+  it("re-running the migration keeps the sync triggers and the projection", async () => {
+    const triggers = () =>
+      __sql<{ tgname: string; oid: number }>(
+        `select tgname, oid::int as oid from pg_trigger
+          where tgname in ('trg_app_tables_sync_rel', 'trg_app_queues_sync_rel')
+            and not tgisinternal
+          order by tgname`,
+      );
+    const counts = () =>
+      __sql(
+        `select (select count(*)::int from rel_members) as members,
+                (select count(*)::int from rel_attendance_records) as records`,
+      );
+    await __putRawDoc("table", "members", {
+      schemaVersion: 1,
+      rows: [{ id: "m1" }, { id: "m2" }],
+    });
+    await __putRawDoc("queue", "ev1", {
+      schemaVersion: 1,
+      rows: [{ id: "r1", eventId: "ev1", status: "pending" }],
+    });
+    const before = await triggers();
+    expect(before.map((t) => t.tgname)).toEqual([
+      "trg_app_queues_sync_rel",
+      "trg_app_tables_sync_rel",
+    ]);
+
+    await __sql(
+      `do $replay$ begin execute $file$${MIGRATION_SQL}$file$; end $replay$`,
+    );
+
+    // Same oids: the triggers were never dropped, so no write could slip past.
+    expect(await triggers()).toEqual(before);
+    expect(await counts()).toEqual([{ members: 2, records: 1 }]);
+    await __sql(`select app_sync_relational_all()`);
+    await __sql(`select app_sync_relational_all()`);
+    expect(await counts()).toEqual([{ members: 2, records: 1 }]);
+
+    // The triggers still project writes after the re-run.
+    await __putRawDoc("table", "members", {
+      schemaVersion: 1,
+      rows: [{ id: "m1" }],
+    });
+    expect(await counts()).toEqual([{ members: 1, records: 1 }]);
+  });
+
+  it("backfill holds a writer-blocking lock on both document tables", async () => {
+    // Session-level lock view inside one transaction: the lock the backfill
+    // takes must still be held after the function returns.
+    await __sql(`begin`);
+    try {
+      await __sql(`select app_sync_relational_all()`);
+      const rows = await __sql<{ relname: string }>(
+        `select c.relname from pg_locks l join pg_class c on c.oid = l.relation
+          where l.pid = pg_backend_pid() and l.granted
+            and l.mode = 'ShareRowExclusiveLock'
+          order by c.relname`,
+      );
+      expect(rows.map((r) => r.relname)).toEqual(["app_queues", "app_tables"]);
+    } finally {
+      await __sql(`rollback`);
+    }
+  });
+
+  it("grants service_role table privileges on every rel_* table", async () => {
+    await __sql(`do $$ declare r text; begin
+      foreach r in array array['anon', 'authenticated', 'service_role'] loop
+        if not exists (select 1 from pg_roles where rolname = r) then
+          execute format('create role %I', r);
+        end if;
+      end loop;
+    end $$`);
+    await __sql(
+      `do $replay$ begin execute $file$${MIGRATION_SQL}$file$; end $replay$`,
+    );
+    const rows = await __sql<{ relname: string; ok: boolean }>(
+      `select c.relname,
+              has_table_privilege('service_role', c.oid, 'select')
+              and has_table_privilege('service_role', c.oid, 'insert')
+              and has_table_privilege('service_role', c.oid, 'update')
+              and has_table_privilege('service_role', c.oid, 'delete') as ok
+         from pg_class c join pg_namespace n on n.oid = c.relnamespace
+        where n.nspname = 'public' and c.relkind = 'r'
+          and left(c.relname, 4) = 'rel_'`,
+    );
+    expect(rows).toHaveLength(EXPECTED_REL_TABLES.length);
+    expect(rows.filter((r) => !r.ok)).toEqual([]);
   });
 
   it("resolves members and applications via indexed RPCs", async () => {
