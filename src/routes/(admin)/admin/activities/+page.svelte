@@ -209,6 +209,9 @@
         <fieldset>
           <legend>참석자 전체 교체</legend>
           {#if isExpanded}
+            <!-- 명단이 화면에 있을 때만 함께 간다. 이 값 없이 온 요청은 서버가 거절한다 —
+                 명단이 그려지기 전의 제출이 참석자를 전부 지우지 않도록. -->
+            <input type="hidden" name="pickerRendered" value="1" />
             <div class="member-picker">
               {#each activity.formerAttendees as person (person.id)}<label
                   ><input
@@ -231,7 +234,9 @@
             </div>
           {/if}
         </fieldset>
-        <button class="paper-btn" type="submit">참석자 교체</button>
+        {#if isExpanded}
+          <button class="paper-btn" type="submit">참석자 교체</button>
+        {/if}
       </form>
       <form
         method="POST"

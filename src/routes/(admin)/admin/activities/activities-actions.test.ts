@@ -221,3 +221,37 @@ describe("?/update", () => {
     expect(row).toMatchObject({ title: "정기 회의", type: "회의" });
   });
 });
+
+// The attendee picker mounts only once its card is opened. A submit from
+// before that carries no checkboxes; without the picker's marker the action
+// must refuse instead of replacing the list with nothing.
+describe("?/setAttendees", () => {
+  beforeEach(async () => {
+    await actions.create(post(valid));
+    await mutate("activities", (rows) =>
+      rows.map((row) => ({ ...row, attendeeIds: ["m1"] })),
+    );
+  });
+  const first = async () => (await getTable("activities"))[0];
+
+  it("refuses a submit without the rendered picker and keeps the list", async () => {
+    const result = (await actions.setAttendees(
+      post({ id: (await first()).id }),
+    )) as unknown as Failure;
+
+    expect(result).toMatchObject({
+      status: 400,
+      data: { error: "VALIDATION_FAILED" },
+    });
+    expect((await first()).attendeeIds).toEqual(["m1"]);
+  });
+
+  it("clears the list when the rendered picker has nothing ticked", async () => {
+    const result = await actions.setAttendees(
+      post({ id: (await first()).id, pickerRendered: "1" }),
+    );
+
+    expect(result).toMatchObject({ operation: "attendeesReplaced" });
+    expect((await first()).attendeeIds).toEqual([]);
+  });
+});

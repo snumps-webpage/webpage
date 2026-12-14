@@ -189,6 +189,14 @@ export const actions = {
     const data = await request.formData();
     return handleAdminAction(locals, async () => {
       const id = data.get("id") as string;
+      // The picker mounts lazily. A submit from before it rendered carries no
+      // checkboxes and would replace the list with nothing — refuse it.
+      if (data.get("pickerRendered") !== "1") {
+        throw new AppError("VALIDATION_FAILED", {
+          userMessage:
+            "참석자 명단이 열리기 전에 제출됐습니다. 카드를 다시 펼친 뒤 시도해 주세요.",
+        });
+      }
       const attendeeIds = (data.getAll("attendeeIds") as string[]).filter(
         Boolean,
       );

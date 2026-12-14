@@ -306,7 +306,7 @@ const dashboardHas = async (cookie, title) =>
   const set = await action(
     "/admin/activities",
     "setAttendees",
-    { id: s.activityId, attendeeIds: [idC] },
+    { id: s.activityId, attendeeIds: [idC], pickerRendered: "1" },
     admin,
   );
   check("S5 setup: attendee credited", set.type === "success");
@@ -346,7 +346,7 @@ const dashboardHas = async (cookie, title) =>
   await action(
     "/admin/activities",
     "setAttendees",
-    { id: s.activityId },
+    { id: s.activityId, pickerRendered: "1" },
     admin,
   );
   const del2 = await action(
