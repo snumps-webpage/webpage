@@ -218,7 +218,11 @@ describe("requestWithdrawal — what a past executive's seat keeps", () => {
     expect(await getTable("executive-profiles")).toEqual([]);
   });
 
-  it("records nothing when withdrawal is refused due to an active study", async () => {
+  // The choice is written BEFORE the status flips: a withdrawal that committed
+  // without it would print the real name on the public executive pages. A
+  // refusal therefore leaves the choice behind, inert — it is read only while
+  // the member is withdrawn.
+  it("records the choice first, so a refusal leaves it inert on an active member", async () => {
     const study = {
       id: "s-active",
       title: "해석학",
@@ -242,6 +246,10 @@ describe("requestWithdrawal — what a past executive's seat keeps", () => {
       post({ ...valid, "keep.name": "on" }),
     );
     expect(result).toMatchObject({ status: 409, data: { error: "CONFLICT" } });
-    expect(await getTable("executive-profiles")).toEqual([]);
+    expect(await statusOf()).toBe("regular");
+    const [row] = await getTable("executive-profiles");
+    expect(row.afterWithdrawal).toMatchObject({
+      name: { source: "custom", value: NAME },
+    });
   });
 });
