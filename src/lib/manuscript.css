@@ -1655,11 +1655,15 @@ footer.guest-latex-footer .theme-btn.active {
  * rule naturally overrides these defaults regardless of stylesheet load order.
  * ============================================================================ */
 
-:where(.paper-document.static-paper) {
+/* Same specificity as the base `.paper-document` width above, so this later
+ * rule wins; a full `:where()` would lose to it. */
+.paper-document:where(.static-paper) {
   width: min(100%, 840px);
 }
 
-:where(.paper-document.archive-paper) {
+/* Same specificity as the base `.paper-document` width above, so this later
+ * rule wins; a full `:where()` would lose to it. */
+.paper-document:where(.archive-paper) {
   width: min(100%, 980px);
 }
 
