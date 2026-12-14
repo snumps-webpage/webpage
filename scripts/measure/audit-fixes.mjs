@@ -56,6 +56,8 @@ async function publishedSeminar(title, startsAtLocal, cookie, addr) {
       title,
       description: "설명",
       duration: "60분",
+      // 발표자 칸은 2026-12-01에 speakerIds → presenterIds (lib.mjs applySeminar와 같이 둘 다)
+      presenterIds: (await memberIdOf(addr)) ?? "",
       speakerIds: (await memberIdOf(addr)) ?? "",
     },
     cookie,
@@ -177,6 +179,7 @@ const [termYear] = ANCHOR.split("-");
       description: "설명",
       duration: "60분",
       preferredTiming: storedTiming,
+      presenterIds: idA ?? "",
       speakerIds: idA ?? "",
     },
     A,
@@ -367,6 +370,9 @@ const [termYear] = ANCHOR.split("-");
       id: s.seminarId ?? "",
       title: renamed,
       semester: TERM,
+      // 연사 칸은 편집기가 speakersSent를 실어 보낼 때만 읽는다 (외부 연사 설계 §10,
+      // SpeakerFields.svelte) — 없으면 저장된 발표자를 건드리지 않는다.
+      speakersSent: "1",
       presenterIds: idC,
     },
     admin,
@@ -486,7 +492,7 @@ const [termYear] = ANCHOR.split("-");
     failed(stranger, 404, "NOT_FOUND") &&
       !!stranger.data?.message &&
       !afterAccept?.participantIds?.includes(idA),
-    `${stranger.type} ${stranger.status ?? stranger.httpStatus} added=${!!afterAccept?.participantIds?.includes(idA)}`,
+    `${stranger.type} ${stranger.status ?? stranger.httpStatus} added=${!!afterAccept?.participantIds?.includes(idA)} ${brief(stranger)}`,
   );
   await action(`/study/${study?.id}`, "join", {}, C);
   const accepted = await action(
@@ -734,23 +740,61 @@ const [termYear] = ANCHOR.split("-");
       String(self.data?.message ?? "").includes("본인"),
     brief(self),
   );
-  // The env bootstrap admin has no member row and stays admin, so revoking
-  // the only admin row leaves an admin (57ec5f9). With a member-row actor the
-  // actor itself remains, so the "last admin" refusal is reachable only by
-  // two admins revoking each other at once — covered by the unit tests.
-  const last = await action(
-    `/admin/members/${idD}`,
+  // 57ec5f9 let the env bootstrap admin (no member row) revoke the only admin
+  // row. The authorization remediation reversed that on purpose: the count of
+  // non-withdrawn admin ROWS must stay ≥ 1 whoever asks, bootstrap included
+  // (plan 2026-11-11 T2-3, flow_set_admin_authorized 'last-admin'). The probe
+  // now asserts the new rule; the other half of 57ec5f9 — a withdrawn admin
+  // row does not count — is kept below.
+  const revokeD = () =>
+    action(`/admin/members/${idD}`, "setAdmin", { isAdmin: "false" }, admin);
+  const isAdminD = async () =>
+    (await table("members")).find((m) => m.id === idD)?.isAdmin;
+  const refusedLast = (r) =>
+    failed(r, 409, "CONFLICT") &&
+    String(r.data?.message ?? "").includes("마지막 관리자");
+  const last = await revokeD();
+  const afterLast = await isAdminD();
+  check(
+    "S12 the env admin revoking the only admin row → 409, row unchanged (authorization remediation T2, replaces 57ec5f9)",
+    refusedLast(last) && afterLast === true,
+    `${brief(last)} stillAdmin=${afterLast}`,
+  );
+  // A withdrawn row with isAdmin cannot act, so it does not keep D revocable.
+  await patchRow("members", (m) => m.id === idA, {
+    isAdmin: true,
+    status: "withdrawn",
+    withdrawal: {
+      requestedAt: `${ANCHOR.slice(0, 16)}:00+09:00`,
+      previousStatus: "regular",
+      holdBy: null,
+      holdAt: null,
+    },
+  });
+  const seeded = (await table("members")).find((m) => m.id === idA);
+  const withdrawnOnly = await revokeD();
+  const afterWithdrawn = await isAdminD();
+  check(
+    "S12 a withdrawn admin row does not count as a remaining admin (57ec5f9)",
+    seeded?.isAdmin === true &&
+      seeded?.status === "withdrawn" &&
+      refusedLast(withdrawnOnly) &&
+      afterWithdrawn === true,
+    `${brief(withdrawnOnly)} stillAdmin=${afterWithdrawn}`,
+  );
+  // The refusal is the count, not a ban: with a second acting admin it succeeds.
+  const grantC = await action(
+    `/admin/members/${idC}`,
     "setAdmin",
-    { isAdmin: "false" },
+    { isAdmin: "true" },
     admin,
   );
-  const stillAdmin = (await table("members")).find(
-    (m) => m.id === idD,
-  )?.isAdmin;
+  const ok = await revokeD();
+  const afterOk = await isAdminD();
   check(
-    "S12 the env admin may revoke the only admin row (57ec5f9)",
-    last.type === "success" && stillAdmin === false,
-    `${brief(last)} stillAdmin=${stillAdmin}`,
+    "S12 with another acting admin the env admin may revoke D (c16f7c4)",
+    grantC.type === "success" && ok.type === "success" && afterOk === false,
+    `${brief(grantC)} ${brief(ok)} stillAdmin=${afterOk}`,
   );
 }
 
