@@ -169,7 +169,10 @@ describe("participation (STU-02/04)", () => {
       await expect(
         acceptParticipant(s.id, id, await seedStudyActor("org")),
       ).rejects.toSatisfy(
-        (e) => e instanceof AppError && e.code === "NOT_FOUND",
+        (e) =>
+          e instanceof AppError &&
+          e.code === "NOT_FOUND" &&
+          e.userMessage === "참여 신청 대기 중인 회원이 아닙니다.",
       );
     }
     expect((await getTable("studies"))[0].participantIds).toEqual([

@@ -125,7 +125,18 @@ export async function acceptParticipant(
   memberId: string,
   actor: AuthenticatedActor,
 ): Promise<void> {
-  await studyMutation(studyId, "approve-participant", actor, { memberId });
+  try {
+    await studyMutation(studyId, "approve-participant", actor, { memberId });
+  } catch (e) {
+    // The flow raises a bare NOT_FOUND for someone who never asked (or no
+    // longer waits); the roster panel shows the message, not the code.
+    if (e instanceof AppError && e.code === "NOT_FOUND" && !e.userMessage) {
+      throw new AppError("NOT_FOUND", {
+        userMessage: "참여 신청 대기 중인 회원이 아닙니다.",
+      });
+    }
+    throw e;
+  }
 }
 export async function removeParticipant(
   studyId: string,
