@@ -1,5 +1,5 @@
 /**
- * Supabase CLI로 SQL을 돌리는 공용 부분 — `supabase login` 세션 하나로 dev·prod를
+ * Supabase CLI로 SQL을 돌리는 공용 부분 — scripts/ops/sb.sh(프로젝트 CLI + SNUMPS 토큰) 하나로 dev·prod를
  * 프로젝트 ref로 고른다(`db query --linked --project-ref`, 로컬 링크는 바꾸지 않는다).
  * ops-fix-approval-dates.mjs·ops-notion-backfill-body.mjs가 쓴다(같은 코드가
  * ops-add-member.mjs 안에도 있다).
@@ -75,11 +75,12 @@ export function queryFor(target) {
   return (sql) => {
     const file = path.join(workDir, "q.sql");
     writeFileSync(file, sql, { mode: 0o600 });
+    // scripts/ops/sb.sh: the CLI version pinned in package.json, authenticated
+    // with the project token only (never the global `supabase login` session).
     const res = spawnSync(
-      "supabase",
+      "bash",
       [
-        "--workdir",
-        REPO_ROOT,
+        path.join(REPO_ROOT, "scripts/ops/sb.sh"),
         "db",
         "query",
         "--linked",
@@ -97,7 +98,7 @@ export function queryFor(target) {
       const code = /** @type {NodeJS.ErrnoException} */ (res.error).code;
       throw new Error(
         code === "ENOENT"
-          ? "supabase CLI가 없다."
+          ? "bash가 없다."
           : `supabase 실행 실패: ${res.error.message}`,
       );
     }

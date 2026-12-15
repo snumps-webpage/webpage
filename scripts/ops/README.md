@@ -16,30 +16,30 @@ Supabase 자격증명이 놓인 곳이 CLI라서 실제로는 CLI를 거치게 �
 
 ## 요구사항 표
 
-| 스크립트                              | Node만 | `pnpm install` | `.env`/환경변수                                                                      | 그 밖에                                         |
-| ------------------------------------- | :----: | :------------: | ------------------------------------------------------------------------------------ | ----------------------------------------------- |
-| `lib-env.mjs` (공용)                  |   ✅   |                |                                                                                      |                                                 |
-| `lib-xlsx.mjs` (공용)                 |   ✅   |                |                                                                                      |                                                 |
-| `ops-env-names.mjs`                   |   ✅   |                |                                                                                      | `.env` 파일                                     |
-| `ops-notion-inspect.mjs`              |   ✅   |                | `NOTION_API_KEY`+`_DB_*`                                                             |                                                 |
-| `ops-notion-seminar-pages.mjs`        |   ✅   |                | 〃                                                                                   |                                                 |
-| `ops-render-check.mjs`                |   ✅   |                |                                                                                      | **크로미움**+서버                               |
-| `ops-smoke-all.mjs`                   |        |       ○        | Supabase(동적 경로용)                                                                | **서버**                                        |
-| `ops-backup-db.mjs`                   |        |       ✅       | Supabase                                                                             |                                                 |
-| `ops-add-member.mjs`                  |        |       ✅       | 없음 (`supabase login`)                                                              | Supabase CLI·**터미널**                         |
-| `release-prod.sh`                     |        |       ✅       | `.env.supabase-token`(선택·전용 PAT) 또는 `supabase login`; `.env.prod-secrets` 선택 | Supabase CLI·Vercel CLI·git·**터미널**(tmux)    |
-| `ops-push-prod.sh`                    |        |                | `.env.supabase-token`·`.env.proddbpass` 선택                                         | Supabase CLI·**터미널**                         |
-| `sb.sh`                               |        |                | `.env.supabase-token`(선택·전용 PAT)                                                 | Supabase CLI                                    |
-| `check-deployed.mjs`                  |   ✅   |                | 없음                                                                                 | git (+`app-key.sh`: bash)                       |
-| `ops-fix-approval-dates.mjs`          |   ✅   |                | 없음 (`supabase login`)                                                              | Supabase CLI·**터미널**                         |
-| `ops-notion-backfill-body.mjs`        |   ✅   |                | `NOTION_API_KEY`+`_DB_SEMINARS` (`supabase login`)                                   | Supabase CLI·**터미널**                         |
-| `ops-notion-backfill-study-links.mjs` |   ✅   |                | `NOTION_API_KEY`+`_DB_STUDIES`+`_DB_ACTIVITIES` (`supabase login`)                   | Supabase CLI·**터미널**                         |
-| `ops-promote-regular.ts`              |        |       ✅       | 없음 (`supabase login`)                                                              | `npx tsx`·Supabase CLI·(`--apply`면 **터미널**) |
-| `ops-export-members.mjs`              |        |       ✅       | Supabase                                                                             |                                                 |
-| `ops-assets-private.mjs`              |        |       ✅       | Supabase                                                                             |                                                 |
-| `ops-repair-seminar-schedules.mjs`    |        |       ✅       | Supabase                                                                             |                                                 |
-| `ops-notion-backfill-seminars.mjs`    |        |       ✅       | Supabase + Notion                                                                    |                                                 |
-| `ops-migration-audit.mjs`             |        |       ○        | Notion (+Supabase 선택)                                                              |                                                 |
+| 스크립트                              | Node만 | `pnpm install` | `.env`/환경변수                                                 | 그 밖에                                  |
+| ------------------------------------- | :----: | :------------: | --------------------------------------------------------------- | ---------------------------------------- |
+| `lib-env.mjs` (공용)                  |   ✅   |                |                                                                 |                                          |
+| `lib-xlsx.mjs` (공용)                 |   ✅   |                |                                                                 |                                          |
+| `ops-env-names.mjs`                   |   ✅   |                |                                                                 | `.env` 파일                              |
+| `ops-notion-inspect.mjs`              |   ✅   |                | `NOTION_API_KEY`+`_DB_*`                                        |                                          |
+| `ops-notion-seminar-pages.mjs`        |   ✅   |                | 〃                                                              |                                          |
+| `ops-render-check.mjs`                |   ✅   |                |                                                                 | **크로미움**+서버                        |
+| `ops-smoke-all.mjs`                   |        |       ○        | Supabase(동적 경로용)                                           | **서버**                                 |
+| `ops-backup-db.mjs`                   |        |       ✅       | Supabase                                                        |                                          |
+| `ops-add-member.mjs`                  |        |       ✅       | 없음 (`sb.sh login`)                                            | sb.sh·**터미널**                         |
+| `release-prod.sh`                     |        |       ✅       | `.env.supabase-token`(`sb.sh login`); `.env.prod-secrets` 선택  | sb.sh·Vercel CLI·git·**터미널**(tmux)    |
+| `ops-push-prod.sh`                    |        |                | `.env.supabase-token`·`.env.proddbpass` 선택                    | sb.sh·**터미널**                         |
+| `sb.sh`                               |        |                | `.env.supabase-token`(`sb.sh login`으로 저장)                   | Supabase CLI                             |
+| `check-deployed.mjs`                  |   ✅   |                | 없음                                                            | git (+`app-key.sh`: bash)                |
+| `ops-fix-approval-dates.mjs`          |   ✅   |                | 없음 (`sb.sh login`)                                            | sb.sh·**터미널**                         |
+| `ops-notion-backfill-body.mjs`        |   ✅   |                | `NOTION_API_KEY`+`_DB_SEMINARS` (`sb.sh login`)                 | sb.sh·**터미널**                         |
+| `ops-notion-backfill-study-links.mjs` |   ✅   |                | `NOTION_API_KEY`+`_DB_STUDIES`+`_DB_ACTIVITIES` (`sb.sh login`) | sb.sh·**터미널**                         |
+| `ops-promote-regular.ts`              |        |       ✅       | 없음 (`sb.sh login`)                                            | `npx tsx`·sb.sh·(`--apply`면 **터미널**) |
+| `ops-export-members.mjs`              |        |       ✅       | Supabase                                                        |                                          |
+| `ops-assets-private.mjs`              |        |       ✅       | Supabase                                                        |                                          |
+| `ops-repair-seminar-schedules.mjs`    |        |       ✅       | Supabase                                                        |                                          |
+| `ops-notion-backfill-seminars.mjs`    |        |       ✅       | Supabase + Notion                                               |                                          |
+| `ops-migration-audit.mjs`             |        |       ○        | Notion (+Supabase 선택)                                         |                                          |
 
 ○ = 있으면 더 보고, 없으면 그만큼만 보고한다.
 
@@ -93,21 +93,29 @@ SUPABASE_SECRET_KEY="$(supabase projects api-keys --project-ref <ref> -o json \
 Notion 쪽(`NOTION_API_KEY`, `NOTION_DB_*`)도 같은 방식이다 — 다만 그쪽은 이미
 `.env`에 있으므로 손댈 일이 없다.
 
-### Supabase CLI 계정 분리 (`.env.supabase-token` + `sb.sh`)
+### Supabase CLI — 프로젝트 전용 (`sb.sh`)
 
-전역 `supabase login` 세션이 다른 개인 계정에 물려 있을 때는 SNUMPS 계정의
-**user-scoped Personal Access Token(`sbp_...`)**을 레포 루트의 `.env.supabase-token`
-(`.gitignore`의 `.env.*`로 자동 제외)에 저장해 프로젝트 전용으로 격리할 수 있다.
+모든 ops 스크립트는 Supabase CLI를 `scripts/ops/sb.sh`로만 부른다.
+
+- **CLI 버전**: `package.json`의 devDependency `supabase`(정확한 버전 고정)를 쓴다. 시스템에
+  깔린 `supabase`와 무관하고, 올리려면 `pnpm add -D -E supabase@<버전>`.
+- **인증**: SNUMPS 공용 계정의 Personal Access Token(`sbp_...`)을 레포 루트의
+  `.env.supabase-token`(`.gitignore`의 `.env.*`로 제외, 권한 600)에 두고, 실행할 때마다 그 프로세스에만
+  넘긴다. 전역 `supabase login` 세션(개인 계정)은 읽지도 바꾸지도 않는다. 토큰 파일이 없으면 멈춘다
+  (전역 세션으로 돌려야 할 때만 `SB_USE_GLOBAL_LOGIN=1`).
+- **왜 `supabase login`이 아닌가**: CLI는 로그인 세션을 OS 키링에 사용자당 하나로 저장한다.
+  2026-12-16 실측으로 HOME을 바꿔도 같은 키링을 쓰는 것을 확인했다 — 프로젝트별 로그인 세션은
+  만들 수 없고, 프로젝트에서 `supabase login`을 하면 개인 계정 세션이 바뀐다.
 
 ```bash
-umask 077
-printf '%s\n' 'sbp_...' > .env.supabase-token
-chmod 600 .env.supabase-token
-bash scripts/ops/sb.sh projects list   # rwlvnttpaqkhpebtebif 확인
+bash scripts/ops/sb.sh login    # 토큰 입력(화면에 안 보임) → prod·dev가 보이는지 검증 → 저장
+bash scripts/ops/sb.sh status   # CLI 버전, 인증 출처, SNUMPS 프로젝트 두 개가 보이는지
+bash scripts/ops/sb.sh logout   # 토큰 파일 삭제 (토큰 폐기는 대시보드에서)
+bash scripts/ops/sb.sh migration list --linked   # 그 밖의 인자는 CLI에 그대로
 ```
 
-`release-prod.sh`와 `ops-push-prod.sh`는 내부에서 `scripts/ops/sb.sh`를 호출하므로
-`.env.supabase-token`이 있으면 전역 로그인 계정을 바꾸지 않고도 자동으로 SNUMPS 계정으로 실행된다.
+토큰 발급: Supabase 대시보드(SNUMPS 계정) → Account → Access Tokens. `login`은 터미널에서 직접
+실행한다 — 에이전트 대화창에서 `!`로 돌리면 토큰이 대화 기록에 남는다.
 
 ## 개인정보
 

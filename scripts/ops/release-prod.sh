@@ -46,7 +46,7 @@
 # 배포 직후 돌리고, 10분 뒤 한 번 더 돌린다.
 #
 # 안전장치
-#   - prod 비밀 키 파일 없이 `supabase login` 세션만으로 된다(결정 2026-09-30). .env.prod-secrets가
+#   - prod 비밀 키 파일 없이 sb.sh의 SNUMPS 토큰(`bash scripts/ops/sb.sh login`)만으로 된다(결정 2026-09-30). .env.prod-secrets가
 #     있으면 11·12단계의 보조 헬퍼만 그것을 쓰고, 셸 코드로 source하지 않고 KEY=VALUE로만 읽는다
 #     (허용 목록의 키만). DB 비밀번호 파일이 있으면 argv가 아니라 SUPABASE_DB_PASSWORD로, 없으면
 #     로그인 역할로 접속한다(2026-09-28 dev push가 그렇게 됐다). set -x로 돌리면 거부한다.
@@ -749,7 +749,7 @@ if run_step 1; then
   for f in "${BACKFILLS[@]}"; do
     [ -f "$f" ] || die "백필 파일이 없다: $f"
   done
-  sb projects list > "$TMP/projects.txt" || die "supabase 인증 필요: .env.supabase-token 설정 또는 supabase login"
+  sb projects list > "$TMP/projects.txt" || die "supabase 인증 필요: bash scripts/ops/sb.sh login"
   grep -q "$PROD_REF" "$TMP/projects.txt" || die "현재 Supabase 계정에서 prod 프로젝트($PROD_REF)가 보이지 않는다 — .env.supabase-token(SNUMPS PAT) 또는 supabase login 계정을 확인할 것."
   if [ "$(linked_ref)" = "$PROD_REF" ]; then
     warn "이 폴더가 prod에 링크된 채다 (이전 실행이 중간에 끊겼을 수 있다) — dev로 되돌린다."

@@ -129,7 +129,7 @@ DB에 없으면 그 기능이 전부 500이 된다. 또 세미나 스키마가 `
    supabase link --project-ref gcahkryexewswzvtfltj -p "$(tr -d '\n' < .env.devdbpass)"
    supabase db push -p "$(tr -d '\n' < .env.devdbpass)"
    ```
-   dev에는 CLI 이력이 있으므로(2절, `db push`로 적용) 새 파일만 적용된다. `supabase login` 세션이 있으면
+   dev에는 CLI 이력이 있으므로(2절, `db push`로 적용) 새 파일만 적용된다. `bash scripts/ops/sb.sh login`으로 토큰을 저장해 두면
    CLI가 로그인 역할로 접속하므로 `-p` 없이도 된다(2026-09-28 dev push가 그렇게 됐다).
 2. ✅ **dev 확인** (2026-09-28: 흐름 함수 19, 백필 누락 0·0·0, anon 실행 false, assets 공개 false). SQL Editor 또는
    `supabase db query --linked -f <파일>`:
@@ -159,7 +159,7 @@ DB에 없으면 그 기능이 전부 500이 된다. 또 세미나 스키마가 `
    **운영 도메인 승격**(`vercel promote`, 몇 초) → `main` 빨리감기 push → 운영 도메인이 새 빌드인지
    `vercel inspect`로 대조 → **백필 재실행**과 확인 쿼리 → 10분 뒤 한 번 더 → 공개 스모크 → §3-0
    복구 미리보기. **배포는 스크립트가 한다** — git 연동 자동 배포를 가정하지 않는다(`vercel login`
-   필요, Vercel에는 `git archive`로 내보낸 추적 파일만 올라간다). **`supabase login` 세션만 있으면 된다** — prod 비밀 키 파일
+   필요, Vercel에는 `git archive`로 내보낸 추적 파일만 올라간다). **`bash scripts/ops/sb.sh login`으로 저장한 SNUMPS 토큰만 있으면 된다** — prod 비밀 키 파일
    (`.env.prod-secrets`)도 DB 비밀번호 파일도 필요 없다(결정 2026-09-30, 백업도 SQL 한 문장으로 받는다).
    `.env.prod-secrets`가 있으면 11·12단계의 보조 헬퍼(서명 URL 점검, 복구 미리보기)만 더 돈다.
    스크립트가 prod 링크를 어떻게 끝나든 dev로 되돌린다.

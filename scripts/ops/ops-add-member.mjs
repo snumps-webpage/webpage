@@ -5,10 +5,10 @@
  *   node scripts/ops/ops-add-member.mjs --target prod    # prod (쓰기 전에 prod ref 입력)
  *   node scripts/ops/ops-add-member.mjs --dry-run        # 검사만 하고 쓰지 않는다
  *
- * 인증: `supabase login` 세션 하나로 된다 — .env나 prod 비밀 키 파일을 읽지 않는다(결정
- * 2026-09-30). 대상은 프로젝트 ref로 지정한다(`db query --linked --project-ref`, 로컬 링크는
- * 바꾸지 않는다). 필요한 것: Supabase CLI, `supabase login`, 이 폴더가 어떤 프로젝트에든 링크돼
- * 있을 것(`supabase link --project-ref <dev ref>` 한 번).
+ * 인증: scripts/ops/sb.sh(프로젝트 CLI + `.env.supabase-token`) — .env나 prod 비밀 키 파일을
+ * 읽지 않는다(결정 2026-09-30). 대상은 프로젝트 ref로 지정한다(`db query --linked --project-ref`,
+ * 로컬 링크는 바꾸지 않는다). 필요한 것: `bash scripts/ops/sb.sh login` 한 번, 이 폴더가 어떤
+ * 프로젝트에든 링크돼 있을 것(`bash scripts/ops/sb.sh link --project-ref <dev ref>` 한 번).
  *
  * 묻는 것: 이름, 학과, 전화번호, 학번, 이메일, 배경지식(선택). 학과는 회원 레코드의 필수
  * 필드라 함께 묻는다. 규칙은 가입 폼과 같다(src/lib/domain/membership-applications.ts ·
