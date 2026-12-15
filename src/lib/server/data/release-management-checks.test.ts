@@ -18,21 +18,16 @@ const want: Record<string, unknown> = Object.fromEntries(
       value === "true" || value === "false" ? value === "true" : Number(value),
     ]),
 );
-// One statement per entry, without comments and the read-only transaction frame.
+// The preflight is one statement returning one row (the CLI shows only the
+// last statement's result).
 const preflight = readFileSync(
   "scripts/ops/authorization-preflight.sql",
   "utf8",
-)
-  .split("\n")
-  .filter((line) => !line.startsWith("--"))
-  .join("\n")
-  .split(";")
-  .map((statement) => statement.trim())
-  .filter((statement) => statement && !/^(begin|rollback)\b/i.test(statement));
-const preflightRows = async (column: string) => {
-  const statement = preflight.find((s) => s.includes(` as ${column}`));
-  if (!statement) throw new Error(`preflight column not found: ${column}`);
-  return __sql<Record<string, unknown>>(statement);
+);
+const preflightRow = async () => {
+  const rows = await __sql<Record<string, unknown>>(preflight);
+  expect(rows).toHaveLength(1);
+  return rows[0];
 };
 const put = (name: string, rows: unknown[]) =>
   __putRawDoc("table", name, { schemaVersion: 1, rows });
@@ -147,21 +142,32 @@ describe("production release management checks", () => {
       { id: "4", memberId: "shared-email", email: "Dup@snu.ac.kr " },
       { id: "5", memberId: "plain", email: "dup@snu.ac.kr" },
     ]);
-    const [bound] = await preflightRows("active_admins_bound");
-    expect(Number(bound.active_admins_bound)).toBe(1);
-    expect(Number(bound.active_admins_unbound)).toBe(3);
-    expect(
-      (await preflightRows("unbound_admin_id"))
-        .map((r) => r.unbound_admin_id)
-        .sort(),
-    ).toEqual(["no-info", "shared-email", "two-rows"]);
-    const [dup] = await preflightRows("duplicate_private_info_emails");
-    expect(Number(dup.duplicate_private_info_emails)).toBe(1);
+    const row = await preflightRow();
+    expect(row.bypasses_rls).toBe(true);
+    expect(Number(row.app_tables_visible)).toBeGreaterThan(0);
+    expect(Number(row.active_admins)).toBe(4);
+    expect(row.withdrawn_admin_ids).toEqual(["gone"]);
+    expect(Number(row.active_admins_bound)).toBe(1);
+    expect(Number(row.active_admins_unbound)).toBe(3);
+    expect(row.unbound_admin_ids).toEqual([
+      "no-info",
+      "shared-email",
+      "two-rows",
+    ]);
+    expect(Number(row.duplicate_private_info_emails)).toBe(1);
     // With every migration applied the live body is the later speakers
     // wrapper, so this is false here. It is true only before the release.
-    const [fn] = await preflightRows("approve_seminar_request_series_aware");
-    expect(Number(fn.approve_seminar_request_fns)).toBe(1);
-    expect(fn.approve_seminar_request_series_aware).toBe(false);
+    expect(Number(row.approve_seminar_request_fns)).toBe(1);
+    expect(row.approve_seminar_request_series_aware).toBe(false);
+    expect(row.invalid_open_study_organizers).toEqual([]);
+    const fns = row.authority_functions as {
+      anon_execute: boolean;
+      authenticated_execute: boolean;
+    }[];
+    expect(fns.length).toBeGreaterThan(0);
+    expect(fns.every((f) => !f.anon_execute && !f.authenticated_execute)).toBe(
+      true,
+    );
     const [inner] = await __sql<{ aware: boolean }>(
       `select prosrc like '%without_series%' as aware from pg_proc
         where proname = 'app_approve_seminar_request_without_speakers'`,
