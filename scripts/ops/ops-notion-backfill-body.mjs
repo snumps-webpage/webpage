@@ -311,7 +311,7 @@ async function main() {
       continue;
     }
     try {
-      query(patchSql(p.id, patch));
+      query(patchSql(p.id, patch), { write: true });
       done++;
       console.log(`  적용: ${p.title}`);
     } catch (e) {

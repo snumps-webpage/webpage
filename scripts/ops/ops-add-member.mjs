@@ -207,7 +207,7 @@ async function main() {
     registrationId: ulid(),
   };
   try {
-    query(addSql(application, approval));
+    query(addSql(application, approval), { write: true });
   } catch (e) {
     console.error(`\n추가하지 않았다 — ${e.message}`);
     console.error("한 트랜잭션이라 DB는 시작 전과 같다.");

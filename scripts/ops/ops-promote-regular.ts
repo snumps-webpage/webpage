@@ -103,6 +103,7 @@ async function main() {
       now: toKstIso(new Date()),
       audits: memberIds.map((memberId) => ({ id: ulid(), memberId })),
     }),
+    { write: true },
   );
 
   console.log("\n재조회:");

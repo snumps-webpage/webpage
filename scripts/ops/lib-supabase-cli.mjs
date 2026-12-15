@@ -67,12 +67,14 @@ function rowsOf(out) {
  * 대상 프로젝트에 SQL을 돌리는 함수를 만든다. SQL 파일은 소유자 전용 임시
  * 디렉터리에 쓰고 곧바로 지운다. stdin을 닫아 숨은 프롬프트에서 멈추지 않는다.
  * @param {keyof typeof REF} target
- * @returns {(sql: string) => Record<string, unknown>[]}
+ * 읽기는 기본으로 `--read-only`(읽기 전용 트랜잭션), 쓰기는 `{ write: true }`로만 `--yes`를
+ * 붙인다 — CLI 3.x는 hosted 대상의 SQL에 둘 중 하나가 없으면 실행하지 않는다.
+ * @returns {(sql: string, opts?: { write?: boolean }) => Record<string, unknown>[]}
  */
 export function queryFor(target) {
   const workDir = mkdtempSync(path.join(tmpdir(), "ops-sql-"));
   process.once("exit", () => rmSync(workDir, { recursive: true, force: true }));
-  return (sql) => {
+  return (sql, { write = false } = {}) => {
     const file = path.join(workDir, "q.sql");
     writeFileSync(file, sql, { mode: 0o600 });
     // scripts/ops/sb.sh: the CLI version pinned in package.json, authenticated
@@ -88,6 +90,7 @@ export function queryFor(target) {
         REF[target],
         "--output-format",
         "json",
+        write ? "--yes" : "--read-only",
         "-f",
         file,
       ],

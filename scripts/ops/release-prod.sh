@@ -414,7 +414,7 @@ migration_state() {
 probe_query() {
   local out rows
   printf 'select 1 as ok;\n' > "$TMP/probe.sql"
-  out="$(on_prod sb db query --linked --output-format json -f "$TMP/probe.sql")" || die "prod 시험 조회 실패."
+  out="$(on_prod sb db query --linked --read-only --output-format json -f "$TMP/probe.sql")" || die "prod 시험 조회 실패."
   rows="$(printf '%s' "$out" | json_array rows)" || die "조회 결과 형식을 읽지 못했다 — 판독기를 고친 뒤 다시."
   printf '%s' "$rows" | node -e '
     let s = ""; process.stdin.on("data", (d) => (s += d)).on("end", () => {
@@ -524,7 +524,7 @@ SQL
   link_prod
   [ "$(linked_ref)" = "$PROD_REF" ] || die "링크가 prod가 아니다 — 백업 중단."
   log="$TMP/backup.out"
-  bash "$REPO/scripts/ops/sb.sh" db query --linked --output-format json -f "$TMP/backup.sql" \
+  bash "$REPO/scripts/ops/sb.sh" db query --linked --read-only --output-format json -f "$TMP/backup.sql" \
     < /dev/null > "$log" 2>&1 || rc=$?
   restore_dev_link
   if [ "$rc" -ne 0 ]; then
@@ -645,9 +645,9 @@ repair_and_check() {
   for f in "${BACKFILLS[@]}"; do
     say "-- 백필 $f"
     if [ "$DRY_RUN" = 1 ]; then
-      say "(DRY_RUN) supabase db query --linked -f $f"
+      say "(DRY_RUN) supabase db query --linked --yes -f $f"
     else
-      on_prod sb db query --linked -f "$f" > /dev/null
+      on_prod sb db query --linked --yes -f "$f" > /dev/null
     fi
   done
   if [ "$DRY_RUN" = 1 ]; then
@@ -656,7 +656,7 @@ repair_and_check() {
     return 0
   fi
   write_check_sql "$TMP/check.sql"
-  out="$(on_prod sb db query --linked --output-format json -f "$TMP/check.sql")" || die "prod 확인 쿼리 실패."
+  out="$(on_prod sb db query --linked --read-only --output-format json -f "$TMP/check.sql")" || die "prod 확인 쿼리 실패."
   restore_dev_link
   rows="$(printf '%s' "$out" | json_array rows)" || die "확인 쿼리 결과를 해석하지 못했다."
   printf '%s' "$rows" | node -e '

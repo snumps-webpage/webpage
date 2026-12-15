@@ -142,7 +142,9 @@ async function main() {
   const applied = [];
   for (const p of plans) {
     try {
-      query(applySql(p.id, p.schedule, toKstIso(new Date())));
+      query(applySql(p.id, p.schedule, toKstIso(new Date())), {
+        write: true,
+      });
       applied.push(p.id);
       console.log(`  적용: ${p.title}`);
     } catch (e) {

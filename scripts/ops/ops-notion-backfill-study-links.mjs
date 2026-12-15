@@ -237,7 +237,7 @@ async function main() {
       continue;
     }
     try {
-      query(linkSql(p.activityId, p.studyId));
+      query(linkSql(p.activityId, p.studyId), { write: true });
       applied.push(p);
       console.log(`  적용: ${p.label}`);
     } catch (e) {
