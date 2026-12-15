@@ -1,6 +1,7 @@
--- Read-only preflight. Run against the intended deployment DB before rollout.
+-- Read-only preflight. Run against the intended deployment DB before rollout, with
+-- `sb.sh db query ... --read-only` (the CLI wraps it in a read-only transaction; it
+-- refuses BEGIN/ROLLBACK under --read-only, so the file carries none).
 -- Contains member IDs only; never emails or credential values.
-begin transaction read only;
 select count(*) filter (where coalesce((m->>'isAdmin')::boolean,false)
     and m->>'status'<>'withdrawn') as active_admins,
   count(*) filter (where coalesce((m->>'isAdmin')::boolean,false)
@@ -69,4 +70,3 @@ where n.nspname='public' and p.proname in (
   'flow_request_withdrawal','flow_member_withdrawal','flow_study_mutation',
   'flow_create_study_session','flow_update_study_session','flow_admin_study_session',
   'flow_admin_study_authorized','flow_approve_study_request','flow_reject_study_request_authorized','flow_admin_study_create_session') order by p.proname;
-rollback;
