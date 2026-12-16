@@ -11,6 +11,7 @@ import { handle as authHandle } from "./auth";
 import {
   assertPreviewBypassAllowed,
   buildDevPreviewSession,
+  devPreviewPlaceholder,
   previewLoginResponse,
   resolveDevPreviewRole,
 } from "$lib/server/dev-preview";
@@ -20,7 +21,6 @@ import {
   resolveMember,
 } from "$lib/server/guards/resolve-member";
 import { AppError } from "$lib/server/core/errors";
-import { capabilitiesFor } from "$lib/server/core/capabilities";
 import { signedIn } from "$lib/server/auth-guards";
 
 if (!building && !env.AUTH_SECRET) {
@@ -126,7 +126,7 @@ const previewBypassGuard: Handle = async ({ event, resolve }) => {
   return resolve(event);
 };
 
-const devPreviewHandle: Handle = async ({ event, resolve }) => {
+export const devPreviewHandle: Handle = async ({ event, resolve }) => {
   // Preview login: key check + signed cookie + redirect without the key
   // (D-000177·182). Local dev keeps the old query-and-cookie path below.
   const login = previewLoginResponse(event.url, event.cookies, NO_STORE);
@@ -135,18 +135,17 @@ const devPreviewHandle: Handle = async ({ event, resolve }) => {
   const devPreviewRole = resolveDevPreviewRole(event.url, event.cookies);
 
   if (devPreviewRole) {
-    event.locals.auth = async () => buildDevPreviewSession(devPreviewRole);
-    // Preview roles bypass data-layer resolution entirely.
-    event.locals.member = {
-      memberId: "dev-preview",
-      privateInfoId: "dev-preview",
-      name: "Dev Preview",
-      status: "regular",
-      isAdmin: devPreviewRole === "admin",
-      isAlumni: false,
-      registered: true,
-      capabilities: capabilitiesFor({ isAlumni: false, registered: true }),
-    };
+    const session = buildDevPreviewSession(devPreviewRole);
+    event.locals.auth = async () => session;
+    // Each preview role is a real account in the preview's (dev) database,
+    // looked up like any login: the database decides admin and registration,
+    // and the authority checks inside the flows find its private-info row.
+    // Without that account (local memory backend, fresh dev DB) the role is
+    // shown with a placeholder member that can browse but every write is
+    // refused — no flow knows it.
+    event.locals.member =
+      (await resolveMember(session.user.email)) ??
+      devPreviewPlaceholder(devPreviewRole);
   }
 
   return resolve(event);

@@ -2,6 +2,8 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { dev } from "$app/environment";
 import { env } from "$env/dynamic/private";
 import type { Cookies } from "@sveltejs/kit";
+import { capabilitiesFor } from "$lib/server/core/capabilities";
+import type { MemberContext } from "$lib/server/guards/zone";
 
 export const DEV_PREVIEW_COOKIE = "snumps_dev_preview";
 export const DEV_PREVIEW_MEMBER_EMAIL = "dev-member@snu.ac.kr";
@@ -179,6 +181,24 @@ export function resolveDevPreviewRole(
   if (isRole(fromCookie)) return fromCookie;
 
   return null;
+}
+
+/**
+ * The member a preview role shows when the database has no account for its
+ * email. Its id belongs to no private-info row, so the authority checks in the
+ * flows refuse every write it attempts — it is for browsing only.
+ */
+export function devPreviewPlaceholder(role: DevPreviewRole): MemberContext {
+  return {
+    memberId: `dev-preview-${role}`,
+    privateInfoId: `dev-preview-${role}`,
+    name: role === "admin" ? "Dev Admin" : "Dev Member",
+    status: "regular",
+    isAdmin: role === "admin",
+    isAlumni: false,
+    registered: true,
+    capabilities: capabilitiesFor({ isAlumni: false, registered: true }),
+  };
 }
 
 export function buildDevPreviewSession(role: DevPreviewRole) {
