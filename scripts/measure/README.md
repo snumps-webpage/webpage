@@ -139,3 +139,23 @@ python3 scripts/measure/editor-ui.py      # 터미널 2 — BASE로 다른 서�
   (PGlite는 연결 하나로 문장을 차례로 실행한다).
 - 메일은 발송 시도까지만 본다(토큰 발급에서 실패). 본문·수신자 검증은 단위 테스트 몫이다.
 - 위조 세션은 Auth.js의 로그인 과정(OAuth, 도메인 검사 콜백)을 거치지 않는다.
+
+## 프리뷰 배포 끝-끝 확인 (`preview-check.mjs`, A6)
+
+위의 하네스와 달리 **Vercel 프리뷰 배포**(dev Supabase)를 실제로 두드린다. 운영 URL은 거부한다.
+
+```bash
+node scripts/measure/preview-check.mjs https://<deploy>.vercel.app
+```
+
+- 비밀값은 스크립트가 실행 중에만 읽는다: Vercel 보호 우회 비밀은 `vercel project protection -F json`
+  (레포의 `.vercel/` 연결)의 `automation-bypass` 항목, 프리뷰 로그인 키는 레포 루트의 gitignore된 키 파일
+  (`PREVIEW_LOGIN_KEY=…` 또는 값 한 줄). 출력은 비밀·쿠키·dev 계정 외 이메일을 가린다.
+- 두 프리뷰 역할(`dev-member`, `dev-admin`)로 로그인해 (1) 회원·관리자 화면 상태코드와 `no-store`,
+  (2) 회원 발표자 + 초청 연사 세미나 신청 → 승인 → 일정 → 공개 → 아카이브 표시·연락 이메일 비노출,
+  (3) 출석 체크인 → 관리자 승인 → 활동 반영, (4) 관리자 기록 수정, 스터디 신청(실패 시 관리자 생성으로
+  대체) → 주최자 회차 추가, (5) 회원의 관리자 액션 거부(관리자 구역은 404로 숨는다), (6) 시스템 Chromium
+  CDP로 역할별 8쪽 콘솔 오류·동일 출처 요청 실패 0, (7) 앱의 기능으로 정리한 뒤 관리자 목록에서 사라졌는지 본다.
+- 만든 기록은 모두 제목이 `[자동확인 <KST 시각>]`로 시작한다. 세미나 신청 행은 앱에 삭제 기능이 없어
+  `LEFTOVER`로 남는다(닫힌 상태). 프리뷰는 메일을 보내지 않는다(`mail/preview-guard.ts`).
+- 서버리스 인스턴스마다 표 캐시가 있어(최대 ~15초) 쓰기 뒤 읽기는 폴링한다. 실패가 있으면 종료 코드 1.
