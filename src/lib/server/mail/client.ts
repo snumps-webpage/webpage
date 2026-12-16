@@ -4,6 +4,7 @@
  */
 import { env } from "$env/dynamic/private";
 import { isSingleAddress } from "./address";
+import { previewMailRoute, previewNotice, rerouteRaw } from "./preview-guard";
 
 let cachedAccessToken: string | null = null;
 let tokenExpiry = 0;
@@ -107,6 +108,20 @@ export async function dispatchEmail(
   const bad = recipients.find((r) => !isSingleAddress(r));
   if (bad !== undefined) throw new Error("invalid mail recipient");
 
+  // A Vercel preview never mails the real recipients (preview-guard.ts).
+  const route = previewMailRoute();
+  if (route.kind === "drop") {
+    console.warn(
+      `[mail] preview: not sent (no PREVIEW_MAIL_TO) — ${recipients.length} recipient(s)`,
+    );
+    return;
+  }
+  if (route.kind === "reroute") {
+    body = previewNotice(recipients) + body;
+    subject = `[프리뷰] ${subject}`;
+    recipients = [route.to];
+  }
+
   // Bcc mode is MANDATORY for any all-member send (API-SPEC §5-7): a To:
   // list would expose every member's address to every other member.
   // Bcc-only messages carry no To: at all. The empty group
@@ -192,6 +207,13 @@ export async function dispatchRaw(
   accessToken: string,
   raw: Buffer,
 ): Promise<void> {
+  // A Vercel preview never mails the real recipients (preview-guard.ts).
+  const route = previewMailRoute();
+  if (route.kind === "drop") {
+    console.warn("[mail] preview: raw message not sent (no PREVIEW_MAIL_TO)");
+    return;
+  }
+  if (route.kind === "reroute") raw = rerouteRaw(raw, route.to).raw;
   const res = await fetch(UPLOAD_SEND_URL, {
     method: "POST",
     headers: {
