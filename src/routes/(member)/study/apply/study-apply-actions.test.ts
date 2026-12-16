@@ -69,7 +69,7 @@ beforeEach(async () => {
 
 describe("study/apply", () => {
   it("stores a valid request, trimmed, and notifies the admins", async () => {
-    const result = await actions.default(post(valid));
+    const result = await actions.submit(post(valid));
 
     expect(result).toMatchObject({ success: true });
     const [row] = await getTable("study-requests");
@@ -99,7 +99,7 @@ describe("study/apply", () => {
   ])(
     "refuses a bad %s with a field issue, writes nothing and sends no mail",
     async (field, over) => {
-      const result = await actions.default(post({ ...valid, ...over }));
+      const result = await actions.submit(post({ ...valid, ...over }));
 
       expect(result).toMatchObject({
         status: 400,
@@ -115,7 +115,7 @@ describe("study/apply", () => {
   );
 
   it("echoes the submitted values", async () => {
-    const result = (await actions.default(
+    const result = (await actions.submit(
       post({ ...valid, semester: "x" }),
     )) as unknown as Failure;
 
@@ -123,7 +123,7 @@ describe("study/apply", () => {
   });
 
   it("reports every bad field at once, not the first one", async () => {
-    const result = (await actions.default(
+    const result = (await actions.submit(
       post({ title: "", textbook: "", description: "", semester: "" }),
     )) as unknown as Failure;
 

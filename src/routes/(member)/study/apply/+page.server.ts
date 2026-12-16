@@ -25,7 +25,10 @@ export const load: PageServerLoad = async ({ locals }) => {
 };
 
 export const actions = {
-  default: async ({
+  // Named, not `default`: SvelteKit refuses every POST to a page that mixes a
+  // default action with named ones (here `withdraw`) — the form failed with a
+  // 500 before the action ran (found by the 2026-12-16 preview check).
+  submit: async ({
     request,
     locals,
   }: {

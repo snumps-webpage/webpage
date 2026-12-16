@@ -29,6 +29,7 @@
 <form
   bind:this={formElement}
   method="POST"
+  action="?/submit"
   use:enhance={() => {
     processing = true;
     issues = {};
