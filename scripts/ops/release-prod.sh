@@ -7,6 +7,9 @@
 #   SKIP_PREVIEW=1 bash scripts/ops/release-prod.sh   # 프리뷰 배포 없이 (3단계를 로컬 점검으로 대신)
 #   FORCE=1 bash scripts/ops/release-prod.sh     # 이 커밋으로 이미 끝낸 단계도 전부 다시
 #   PUSH_MAIN=0 bash scripts/ops/release-prod.sh  # 배포 뒤 origin/main을 맞추는 push를 하지 않는다
+#   bash scripts/ops/release-prod.sh --confirm-ref <prod ref> --yes writers-idle,push
+#       # 확인 질문을 실행 명령에 미리 답한다: prod ref 확인 전부(백업 없이 진행만 제외),
+#       # "쓰기 하는 사람 없음"(writers-idle), main push·보호 규칙(push). 그 밖의 질문은 그대로 묻는다.
 #
 # Vercel 배포는 이 스크립트가 한다(vercel CLI, `vercel login` 필요) — git 연동 자동 배포를 가정하지
 # 않는다. 5단계에서 이 커밋을 깨끗이 내보낸 것(git archive, 추적 파일만)으로 운영 빌드를 도메인
@@ -167,7 +170,18 @@ ask() {
   REPLY_TEXT="$answer"
 }
 
+# 미리 답한 확인 (--yes 키 목록, --confirm-ref). 사람이 실행 명령에 직접 적은 답만 쓴다.
+ASSUME_YES=""
+CONFIRM_REF=""
+# 미리 답할 수 없는 확인 — 실행 명령에 ref를 적었어도 사람이 그 자리에서 친다.
+readonly HUMAN_ONLY_PROD=("백업 없이 진행한다")
+
 confirm() {
+  local key="${2:-}"
+  if [ -n "$key" ] && [[ ",$ASSUME_YES," == *",$key,"* ]]; then
+    say "(미리 답함: --yes $key) $1 → yes"
+    return 0
+  fi
   ask "$1 [yes 입력 시 진행]"
   [ "$DRY_RUN" = 1 ] && return 0
   [ "$REPLY_TEXT" = "yes" ] || die "중단했다. 재개: --from $CURRENT_STEP"
@@ -175,6 +189,15 @@ confirm() {
 
 # 되돌릴 수 없는 단계: prod 프로젝트 ref(Supabase 대시보드 주소의 프로젝트 id)를 쳐야 한다.
 confirm_prod() {
+  local h
+  if [ -n "$CONFIRM_REF" ] && [ "$DRY_RUN" != 1 ]; then
+    [ "$CONFIRM_REF" = "$PROD_REF" ] || die "--confirm-ref가 prod ref와 다르다 — 중단."
+    for h in "${HUMAN_ONLY_PROD[@]}"; do
+      [ "$1" = "$h" ] && { ask "$1 — 계속하려면 prod 프로젝트 ref를 입력:"; [ "$REPLY_TEXT" = "$PROD_REF" ] || die "ref가 다르다 — 중단. 재개: --from $CURRENT_STEP"; return 0; }
+    done
+    say "(미리 답함: --confirm-ref) $1 → $PROD_REF"
+    return 0
+  fi
   ask "$1 — 계속하려면 prod 프로젝트 ref를 입력:"
   [ "$DRY_RUN" = 1 ] && return 0
   [ "$REPLY_TEXT" = "$PROD_REF" ] || die "ref가 다르다 — 중단. 재개: --from $CURRENT_STEP"
@@ -685,6 +708,22 @@ while [ $# -gt 0 ]; do
       FROM="$2"
       shift 2
       ;;
+    --confirm-ref)
+      [ $# -ge 2 ] || die "--confirm-ref 뒤에 prod 프로젝트 ref가 필요하다."
+      CONFIRM_REF="$2"
+      shift 2
+      ;;
+    --yes)
+      [ $# -ge 2 ] || die "--yes 뒤에 키 목록이 필요하다 (writers-idle,push)."
+      for k in ${2//,/ }; do
+        case "$k" in
+          writers-idle | push) ;;
+          *) die "--yes에 모르는 키: $k (writers-idle, push)" ;;
+        esac
+      done
+      ASSUME_YES="$2"
+      shift 2
+      ;;
     -h | --help)
       sed -n '2,50p' "$0"
       exit 0
@@ -764,12 +803,12 @@ if run_step 1; then
   if command -v gh > /dev/null && gh auth status > /dev/null 2>&1; then
     if gh api "repos/$GITHUB_REPO/branches/$PROD_BRANCH/protection" > /dev/null 2>&1; then
       warn "origin/$PROD_BRANCH 에 보호 규칙이 있다 — 직접 push가 허용되는지 확인할 것."
-      confirm "이 계정으로 $PROD_BRANCH 에 직접 push할 수 있다"
+      confirm "이 계정으로 $PROD_BRANCH 에 직접 push할 수 있다" push
     else
       say "origin/$PROD_BRANCH 보호 규칙: 없음 (또는 읽을 권한 없음)"
     fi
   else
-    confirm "GitHub에서 $PROD_BRANCH 브랜치 보호 규칙이 이 계정의 직접 push를 막지 않는다 (gh가 없어 확인 못 함)"
+    confirm "GitHub에서 $PROD_BRANCH 브랜치 보호 규칙이 이 계정의 직접 push를 막지 않는다 (gh가 없어 확인 못 함)" push
   fi
   [ -f .env.prod-secrets ] || say "(참고) .env.prod-secrets 없음 — 11·12단계의 비밀 키 헬퍼는 건너뛴다(필수 아님)."
 fi
@@ -912,7 +951,7 @@ if run_step 6; then
       say "적용 직후부터 7단계 승격까지(빌드는 이미 Ready라 몇 초 — 바로 이어서 진행한다):"
       say "  - assets 버킷이 비공개가 되어 옛 코드의 이미지·자료 링크가 깨진다"
       say "  - 옛 코드의 회원·세미나 쓰기가 새 필드를 지운다 (9·10단계가 복구)"
-      confirm "관리자·임원에게 알렸고, 지금 세미나 관리·가입 승인 등 쓰기를 하는 사람이 없다"
+      confirm "관리자·임원에게 알렸고, 지금 세미나 관리·가입 승인 등 쓰기를 하는 사람이 없다" writers-idle
       [ "$state" = partial ] && warn "앞쪽 일부가 이미 적용된 상태에서 나머지를 적용한다."
       confirm_prod "prod에 남은 마이그레이션을 적용한다"
       if [ "$DRY_RUN" = 1 ]; then
@@ -979,7 +1018,7 @@ if run_step 7; then
   elif [ "$(git rev-parse "origin/$PROD_BRANCH")" = "$HEAD_SHA" ]; then
     say "origin/$PROD_BRANCH 가 이미 ${HEAD_SHA:0:7} 이다 — push할 것이 없다."
   else
-    confirm "origin/$PROD_BRANCH 를 ${HEAD_SHA:0:7} 로 빨리감기 push 한다 (강제 push 아님)"
+    confirm "origin/$PROD_BRANCH 를 ${HEAD_SHA:0:7} 로 빨리감기 push 한다 (강제 push 아님)" push
     mutate git push origin "HEAD:refs/heads/$PROD_BRANCH"
   fi
 fi
