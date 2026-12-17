@@ -11,6 +11,7 @@ import type { TableName } from "./schemas";
 
 export type AuditAction =
   | "private-info.read"
+  | "private-info.export" // 관리자 회원 명부 엑셀 — 범위·행 수만 기록
   | "private-info.update"
   | "member.set-status"
   | "member.auto-promote" // 매일 자동 승급 (services/member-standing.ts)

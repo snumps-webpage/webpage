@@ -860,6 +860,29 @@ async function flow5() {
     [401, 403, 404].includes(q.status),
     `status ${q.status}`,
   );
+
+  // Roster download: admin only; the bytes hold contact data, so only the
+  // status, type and size are looked at — nothing is saved or printed.
+  for (const [who, cookie, want] of [
+    ["admin", ADMIN, 200],
+    ["member", MEMBER, 404],
+  ]) {
+    const r = await fetch(`${ORIGIN}/api/admin/members-export?term=all`, {
+      headers: { ...baseHeaders(), cookie },
+      signal: AbortSignal.timeout(TIMEOUT),
+    });
+    const bytes = Buffer.from(await r.arrayBuffer());
+    const type = r.headers.get("content-type") ?? "";
+    check(
+      `5 roster export as ${who} → ${want}`,
+      r.status === want &&
+        (want !== 200 ||
+          (type.includes("spreadsheetml") &&
+            bytes.subarray(0, 2).toString() === "PK" &&
+            (r.headers.get("cache-control") ?? "").includes("no-store"))),
+      `status ${r.status}${want === 200 ? `, ${bytes.length} bytes` : ""}`,
+    );
+  }
 }
 
 // ---- 6. browser -----------------------------------------------------------------

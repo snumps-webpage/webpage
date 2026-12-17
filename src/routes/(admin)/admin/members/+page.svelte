@@ -76,6 +76,28 @@
     글자는 저장된 지위입니다. 탈퇴 회원은 동문 또는 이전 회원으로 계산합니다.
   </p>
 
+  <form
+    class="roster-export"
+    method="GET"
+    action="/api/admin/members-export"
+    aria-label="회원 명부 엑셀"
+  >
+    <label class="paper-label" for="roster-term">명부 엑셀</label>
+    <select id="roster-term" name="term">
+      {#each data.exportTerms as term (term)}
+        <option value={term} selected={term === data.currentTerm}
+          >{term} 등록 회원</option
+        >
+      {/each}
+      <option value="all">전체 회원(동문 포함)</option>
+    </select>
+    <button type="submit" class="paper-btn small">내려받기</button>
+    <small
+      >이름·학과·이메일·전화번호·학번이 들어 있습니다. 탈퇴 회원은 빠지고,
+      내려받을 때마다 감사 기록이 남습니다. 파일 공유 범위에 주의해 주세요.</small
+    >
+  </form>
+
   <section class="member-index">
     <label class="paper-label" for="member-search">회원 검색</label>
     <input
@@ -158,6 +180,17 @@
     display: flex;
     gap: 0.4rem;
     margin-bottom: 0.6rem;
+  }
+  .roster-export {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+    margin: 0.75rem 0;
+  }
+  .roster-export small {
+    flex-basis: 100%;
+    opacity: 0.75;
   }
   .member-index {
     position: relative;

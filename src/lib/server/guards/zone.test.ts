@@ -100,6 +100,7 @@ const REGISTERED: Record<string, Zone> = {
   "/(admin)/admin/executives": "(admin)",
   "/(admin)/admin/executives/profiles": "(admin)",
   "/api/admin/applications": "api",
+  "/api/admin/members-export": "api",
   "/api/admin/seminar-requests": "api",
   "/api/admin/study-requests": "api",
   "/api/cron/maintenance": "api",

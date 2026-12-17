@@ -19,7 +19,6 @@ Supabase 자격증명이 놓인 곳이 CLI라서 실제로는 CLI를 거치게 �
 | 스크립트                              | Node만 | `pnpm install` | `.env`/환경변수                                                 | 그 밖에                                  |
 | ------------------------------------- | :----: | :------------: | --------------------------------------------------------------- | ---------------------------------------- |
 | `lib-env.mjs` (공용)                  |   ✅   |                |                                                                 |                                          |
-| `lib-xlsx.mjs` (공용)                 |   ✅   |                |                                                                 |                                          |
 | `ops-env-names.mjs`                   |   ✅   |                |                                                                 | `.env` 파일                              |
 | `ops-notion-inspect.mjs`              |   ✅   |                | `NOTION_API_KEY`+`_DB_*`                                        |                                          |
 | `ops-notion-seminar-pages.mjs`        |   ✅   |                | 〃                                                              |                                          |
@@ -35,7 +34,6 @@ Supabase 자격증명이 놓인 곳이 CLI라서 실제로는 CLI를 거치게 �
 | `ops-notion-backfill-body.mjs`        |   ✅   |                | `NOTION_API_KEY`+`_DB_SEMINARS` (`sb.sh login`)                 | sb.sh·**터미널**                         |
 | `ops-notion-backfill-study-links.mjs` |   ✅   |                | `NOTION_API_KEY`+`_DB_STUDIES`+`_DB_ACTIVITIES` (`sb.sh login`) | sb.sh·**터미널**                         |
 | `ops-promote-regular.ts`              |        |       ✅       | 없음 (`sb.sh login`)                                            | `npx tsx`·sb.sh·(`--apply`면 **터미널**) |
-| `ops-export-members.mjs`              |        |       ✅       | Supabase                                                        |                                          |
 | `ops-assets-private.mjs`              |        |       ✅       | Supabase                                                        |                                          |
 | `ops-repair-seminar-schedules.mjs`    |        |       ✅       | Supabase                                                        |                                          |
 | `ops-notion-backfill-seminars.mjs`    |        |       ✅       | Supabase + Notion                                               |                                          |
@@ -49,7 +47,8 @@ Supabase를 건드리는 것들은 `@supabase/supabase-js`를 쓴다 — 이미 
 의존성이므로 **리포에서 한 번 `pnpm install`** 하면 끝이다. 전역 설치도, 별도 패키지도
 없다. 없으면 "`pnpm install`을 먼저 실행할 것"이라고 말하고 멈춘다.
 
-엑셀 출력은 의존성이 **없다** — `lib-xlsx.mjs`가 OOXML을 직접 쓴다.
+회원 명부 엑셀은 관리자 화면(`/admin/members` → 명부 엑셀, `/api/admin/members-export`)에서 내려받는다.
+2026-12-17에 옛 `ops-export-members.mjs`(prod 비밀 키 필요)를 대신했다 — 엑셀 작성기는 `src/lib/server/export/xlsx.ts`.
 
 ## 자격증명
 
@@ -119,9 +118,9 @@ bash scripts/ops/sb.sh migration list --linked   # 그 밖의 인자는 CLI에 �
 
 ## 개인정보
 
-`ops-backup-db.mjs`와 `ops-export-members.mjs`의 산출물에는 이메일·전화번호·학번이
-들어 있다. 저장 위치(`backups/`, `exports/`)는 `.gitignore`에 있고, 두 스크립트 모두
-**값을 화면에 찍지 않으며** 기존 파일을 덮어쓰지 않는다.
+`ops-backup-db.mjs`의 산출물에는 이메일·전화번호·학번이 들어 있다. 저장 위치(`backups/`)는
+`.gitignore`에 있고, 스크립트는 **값을 화면에 찍지 않으며** 기존 파일을 덮어쓰지 않는다.
+관리자 화면의 명부 엑셀도 같은 개인정보를 담는다 — 내려받을 때마다 감사 로그(`private-info.export`)가 남는다.
 
 ## 운영 데이터를 바꾸는 것
 

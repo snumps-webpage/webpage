@@ -11,10 +11,6 @@
  * 압축은 하지 않는다(STORE). 명부 한 장은 작고, 압축을 빼면 만들어진 파일이
  * 스펙대로인지 눈으로 확인하기 쉽다.
  */
-import { deflateRawSync } from "node:zlib";
-
-void deflateRawSync; // STORE만 쓰지만, 압축으로 바꿀 자리를 남겨 둔다.
-
 /** ZIP용 CRC-32. */
 const CRC_TABLE = (() => {
   const table = new Int32Array(256);
@@ -26,26 +22,32 @@ const CRC_TABLE = (() => {
   return table;
 })();
 
-/** @param {Buffer} buf */
-function crc32(buf) {
+function crc32(buf: Buffer): number {
   let c = 0xffffffff;
   for (let i = 0; i < buf.length; i++)
     c = CRC_TABLE[(c ^ buf[i]) & 0xff] ^ (c >>> 8);
   return (c ^ 0xffffffff) >>> 0;
 }
 
-/** XML 텍스트 이스케이프 — 이름에 `&`나 `<`가 들어와도 파일이 깨지지 않게. */
-function xmlEscape(value) {
-  return String(value ?? "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&apos;");
+/**
+ * XML 텍스트 이스케이프 — 이름에 `&`나 `<`가 들어와도 파일이 깨지지 않게.
+ * XML 1.0에 없는 제어 문자(탭·줄바꿈 제외)는 지운다 — 남기면 엑셀이 파일을 깨진 것으로 본다.
+ */
+function xmlEscape(value: unknown): string {
+  return (
+    String(value ?? "")
+      // eslint-disable-next-line no-control-regex
+      .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&apos;")
+  );
 }
 
 /** 0-기반 열 번호 → 엑셀 열 이름(A, B, …, AA). */
-function columnName(index) {
+function columnName(index: number): string {
   let name = "";
   let n = index;
   do {
@@ -55,12 +57,8 @@ function columnName(index) {
   return name;
 }
 
-/**
- * @param {string[][]} rows 첫 행이 머리글
- * @param {string} sheetName
- */
-function sheetXml(rows, sheetName) {
-  void sheetName;
+/** rows: 첫 행이 머리글 */
+function sheetXml(rows: readonly (readonly string[])[]): string {
   const body = rows
     .map((row, r) => {
       const cells = row
@@ -86,17 +84,14 @@ const WORKBOOK_RELS = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`;
 
 const workbookXml = (
-  sheetName,
+  sheetName: string,
 ) => `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${xmlEscape(sheetName)}" sheetId="1" r:id="rId1"/></sheets></workbook>`;
 
-/**
- * 파일 목록을 ZIP(STORE)으로 묶는다.
- * @param {{name: string, data: Buffer}[]} files
- */
-function zip(files) {
-  const chunks = [];
-  const central = [];
+/** 파일 목록을 ZIP(STORE)으로 묶는다. */
+function zip(files: { name: string; data: Buffer }[]): Buffer {
+  const chunks: Buffer[] = [];
+  const central: Buffer[] = [];
   let offset = 0;
 
   for (const file of files) {
@@ -149,18 +144,24 @@ function zip(files) {
 }
 
 /**
- * 표 한 장짜리 `.xlsx` 바이트를 만든다.
- * @param {string[][]} rows 첫 행이 머리글
- * @param {string} [sheetName]
- * @returns {Buffer}
+ * 표 한 장짜리 `.xlsx` 바이트를 만든다. rows: 첫 행이 머리글.
+ * 시트 이름은 엑셀 규칙(31자, `[]:*?/\\` 금지)에 맞춰 잘라 쓴다.
  */
-export function buildXlsx(rows, sheetName = "Sheet1") {
-  const utf8 = (s) => Buffer.from(s, "utf8");
+export function buildXlsx(
+  rows: readonly (readonly string[])[],
+  sheetName = "Sheet1",
+): Buffer {
+  const utf8 = (s: string) => Buffer.from(s, "utf8");
+  const safeSheet =
+    sheetName
+      .replace(/[[\]:*?/\\]/g, " ")
+      .slice(0, 31)
+      .trim() || "Sheet1";
   return zip([
     { name: "[Content_Types].xml", data: utf8(CONTENT_TYPES) },
     { name: "_rels/.rels", data: utf8(ROOT_RELS) },
-    { name: "xl/workbook.xml", data: utf8(workbookXml(sheetName)) },
+    { name: "xl/workbook.xml", data: utf8(workbookXml(safeSheet)) },
     { name: "xl/_rels/workbook.xml.rels", data: utf8(WORKBOOK_RELS) },
-    { name: "xl/worksheets/sheet1.xml", data: utf8(sheetXml(rows, sheetName)) },
+    { name: "xl/worksheets/sheet1.xml", data: utf8(sheetXml(rows)) },
   ]);
 }
