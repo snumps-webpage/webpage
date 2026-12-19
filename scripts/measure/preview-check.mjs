@@ -297,6 +297,7 @@ try {
   await flow4();
   await flow5();
   await flow6();
+  await flow7();
 } catch (e) {
   check(
     "run aborted by an exception",
@@ -314,6 +315,69 @@ log(
 for (const f of failed) log(`   FAIL ${f.name}  ${f.detail}`);
 for (const l of leftovers) log(`   LEFTOVER ${l}`);
 process.exitCode = failed.length ? 1 : 0;
+
+// ---- 7. charter (read-only) ------------------------------------------------------
+
+async function flow7() {
+  log("\n-- 7. charter pages (read-only)");
+  const page = await get("/about/charter");
+  const articles = new Set(
+    [...page.text.matchAll(/id="제(\d+)조"/g)].map((m) => m[1]),
+  ).size;
+  check(
+    "7 /about/charter renders the current edition from the database",
+    page.status === 200 && articles >= 31 && page.text.includes('id="부칙"'),
+    `status ${page.status}, articles ${articles}`,
+  );
+  const history = await get("/about/charter/history");
+  const amendmentIds = [
+    ...new Set(
+      [
+        ...history.text.matchAll(/\/about\/charter\/amendments\/([^"#?/]+)/g),
+      ].map((m) => m[1]),
+    ),
+  ];
+  check(
+    "7 history lists at least one amendment",
+    history.status === 200 && amendmentIds.length >= 1,
+    `status ${history.status}, amendments ${amendmentIds.length}`,
+  );
+  if (amendmentIds[0]) {
+    const a = await get(`/about/charter/amendments/${amendmentIds[0]}`);
+    check(
+      "7 amendment page shows the comparison table",
+      a.status === 200 &&
+        a.text.includes("개정 전") &&
+        a.text.includes("개정 후"),
+      `status ${a.status}`,
+    );
+  }
+  const old = await get("/about/charter/history/2024-11-29");
+  check(
+    "7 old history URL redirects",
+    old.status === 308,
+    `status ${old.status}`,
+  );
+  for (const [who, cookie, want] of [
+    ["admin", ADMIN, 200],
+    ["member", MEMBER, 404],
+  ]) {
+    const r = await get("/admin/charter", cookie);
+    check(
+      `7 /admin/charter as ${who} → ${want}`,
+      r.status === want,
+      `status ${r.status}`,
+    );
+  }
+  if (amendmentIds[0]) {
+    const e = await get(`/admin/charter/amendments/${amendmentIds[0]}`, ADMIN);
+    check(
+      "7 admin amendment page opens (record fill for the imported amendment)",
+      e.status === 200,
+      `status ${e.status}`,
+    );
+  }
+}
 
 // ---- 1. page access -------------------------------------------------------------
 
