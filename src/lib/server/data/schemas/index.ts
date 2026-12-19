@@ -67,7 +67,8 @@ export const TABLES = {
   // 역대 회장단 공개 프로필 (본인·관리자가 필드별 공개 방식을 고른다)
   "executive-profiles": ExecutiveProfileSchema,
   // 회칙·세칙 (docs/specs/2026-12-19-charter-db-design.md). 판은 불변 —
-  // 공포 흐름(flow_promulgate_charter_amendment)과 이관 시드만 쓴다.
+  // 공포 흐름(flow_promulgate_charter_amendment)과 이관 시드만 쓴다(이관 기록의
+  // 빈 날짜 칸은 flow_fill_charter_record가 채운다).
   "charter-documents": CharterDocumentSchema,
   "charter-editions": CharterEditionSchema,
   "charter-amendments": CharterAmendmentSchema,

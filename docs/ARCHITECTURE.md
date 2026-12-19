@@ -116,7 +116,8 @@ throw한 오류는 Kit의 치명 오류 경로로 나가 cacheShield를 건너�
   남는 등 실측으로 재현됨). 함수는 필요한 문서를 잠그고(표는 이름순 `FOR UPDATE`, 읽기만 하면 `FOR SHARE`)
   **지금 저장된 상태로** 판정해 한 트랜잭션에서 끝낸다. 세미나 게시·일정·취소·삭제, 체크인·출석 결정·이벤트 삭제,
   가입·신청 승인, 스터디 회차 생성·정정, 탈퇴 수명주기, 활동·스터디 기록 삭제, 회칙 개정 공포
-  (`flow_promulgate_charter_amendment` — 공포된 판 `charter-editions`는 이 흐름만 쓴다)가 이 경로다.
+  (`flow_promulgate_charter_amendment` — 공포된 판 `charter-editions`는 이 흐름만 쓴다; 이관 기록의 빈 날짜 칸만
+  `flow_fill_charter_record`가 채운다)가 이 경로다.
   - 규칙 위반은 `RAISE EXCEPTION '<ERR 코드>'`(+ 사용자 문구가 필요하면 `DETAIL`) → `callFlow`가 `AppError`로 바꾼다.
   - 함수가 `touched`/`touchedQueues`로 알려 준 표·큐의 캐시를 `callFlow`가 비운다.
   - id·시각은 TS가 만들어 넘기고(형식이 같도록), 메일·Storage 정리는 **커밋 뒤** 호출자가 한다.
