@@ -98,6 +98,8 @@ readonly EXPECTED_MIGRATIONS=(
   20261208000000
   20261208010000
   20261208020000
+  20261219000000
+  20261219000100
 )
 readonly BACKFILLS=(
   supabase/migrations/20260928000100_seminar_publication_status.sql
@@ -120,6 +122,10 @@ readonly BACKFILLS=(
   supabase/migrations/20261208010000_batch_table_read.sql
   # Sync normalized relational tables after all earlier backfills complete.
   supabase/migrations/20261208020000_relational_normalization.sql
+  # Charter promulgation flow (create or replace + grants), then the charter
+  # seed, which inserts only while all three charter tables are empty.
+  supabase/migrations/20261219000000_charter_documents.sql
+  supabase/migrations/20261219000100_charter_seed.sql
 )
 readonly PUBLIC_PAGES=(/ /about /archive /archive/seminars /archive/studies /archive/projects /login)
 readonly BACKUP_MAX_AGE_SECONDS=$((6 * 3600))
@@ -690,7 +696,7 @@ repair_and_check() {
       const rows = JSON.parse(s);
       if (rows.length !== 1) { console.error("행이 1개가 아니다"); process.exit(2); }
       const r = rows[0];
-      const want = { flow_fns: 37, sem_no_status: 0, sem_bad_fields: 0, sem_no_videos: 0, members_no_reason: 0, act_no_study_key: 0, sem_bad_series: 0, sem_duplicate_session_slots: 0, admin_anon_can_exec: false, admin_authenticated_can_exec: false, authority_anon_can_exec: false, authority_authenticated_can_exec: false, anon_can_exec: false, rel_sync_triggers: 2, rel_service_can_write: true, rel_count_mismatches: 0, assets_public: false };
+      const want = { flow_fns: 38, sem_no_status: 0, sem_bad_fields: 0, sem_no_videos: 0, members_no_reason: 0, act_no_study_key: 0, sem_bad_series: 0, sem_duplicate_session_slots: 0, admin_anon_can_exec: false, admin_authenticated_can_exec: false, authority_anon_can_exec: false, authority_authenticated_can_exec: false, anon_can_exec: false, rel_sync_triggers: 2, rel_service_can_write: true, rel_count_mismatches: 0, assets_public: false };
       console.log("결과:", JSON.stringify(r));
       const bad = Object.entries(want).filter(([k, v]) => String(r[k]) !== String(v));
       if (bad.length) { console.error("기대와 다름:", bad.map(([k, v]) => k + "=" + r[k] + " (기대 " + v + ")").join(", ")); process.exit(3); }

@@ -26,7 +26,11 @@ export type AuditAction =
   | "withdrawal.cancel"
   | "withdrawal.hold"
   | "withdrawal.release-hold"
-  | "withdrawal.auto-anonymize";
+  | "withdrawal.auto-anonymize"
+  // 회칙 개정안 초안 (services/charter.ts). 공포(charter.promulgate)는 흐름이 쓴다.
+  | "charter.amendment-create"
+  | "charter.amendment-update"
+  | "charter.amendment-withdraw";
 
 export interface AuditEntry {
   actorMemberId: string | "system"; // cron = "system"
