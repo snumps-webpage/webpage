@@ -24,7 +24,9 @@ probe() { # probe <path> <expected-codes-regex> [query]
 }
 
 echo "== guest (public)"
-for p in / /login /about /about/charter /about/executives /about/elections /about/press /about/finance \
+for p in / /login /about /about/charter /about/charter/history \
+         /about/charter/amendments/charter-a-2026-12-19 /about/charter/editions/charter-e1 \
+         /about/executives /about/elections /about/press /about/finance \
          /archive /archive/seminars /archive/studies /archive/activities /archive/gallery /archive/projects \
          /archive/misc /archive/misc/integration-bee /archive/problems /archive/discussions /members \
          /robots.txt /sitemap.xml; do

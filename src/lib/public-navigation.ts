@@ -28,9 +28,17 @@ export interface PublicDirectoryEntry {
 export const ABOUT_DIRECTORY: PublicDirectoryEntry[] = [
   {
     href: "/about/charter",
-    code: "PUB-03·04",
-    title: "회칙과 개정 이력",
-    description: "현행 회칙과 개정본을 덮어쓰지 않고 시점별로 보존합니다.",
+    code: "PUB-03",
+    title: "회칙",
+    description: "현행 회칙 전문과 세칙, 조문마다 마지막 개정을 봅니다.",
+    status: "available",
+  },
+  {
+    href: "/about/charter/history",
+    code: "PUB-04",
+    title: "회칙 개정 이력",
+    description:
+      "개정마다의 공포문과 신구조문대비표, 지난 판의 전문을 덮어쓰지 않고 보존합니다.",
     status: "available",
   },
   {

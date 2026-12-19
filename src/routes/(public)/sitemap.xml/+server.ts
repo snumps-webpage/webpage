@@ -4,6 +4,7 @@ const PUBLIC_PATHS = [
   "/",
   "/about",
   "/about/charter",
+  "/about/charter/history",
   "/about/executives",
   "/about/elections",
   "/about/press",

@@ -354,6 +354,9 @@ const fetch = async (url) => {
     )
       status = 404;
     else if (guest && u.pathname.startsWith("/admin")) status = 404;
+    // 옛 회칙 개정본 주소 → 개정 목록(308)
+    else if (/^\/about\/charter\/history\/[^/]+$/.test(u.pathname))
+      status = 308;
     else if (
       guest &&
       [
