@@ -78,7 +78,7 @@ describe("?/create", () => {
     });
   });
 
-  // snumps-webpage/D-000136·139·140: two storable types, charter 제18조
+  // snumps-webpage/D-000136·139·140: two storable types, charter 제19조
   it.each(["특위 활동", "임원진 사업"])(
     "stores a '%s' activity",
     async (type) => {

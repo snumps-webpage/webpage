@@ -8,8 +8,8 @@ import {
 } from "$lib/domain/member-activity";
 
 /**
- * 매일 자동 승급 (snumps-webpage/D-000073·078·079·090·092) — 회칙 제4조 ④ "정회원
- * 자격은 요건 충족 즉시 자동적으로 취득된다", 제5조 ② "비회원인 동문이 동아리에
+ * 매일 자동 승급 (snumps-webpage/D-000073·078·079·090·092) — 회칙 제5조 ④ "정회원
+ * 자격은 요건 충족 즉시 자동적으로 취득된다", 제6조 ② "비회원인 동문이 동아리에
  * 재가입할 경우 정회원 자격을 회복한다". maintenance cron의 한 단계로 돈다
  * (services/maintenance.ts `promote`).
  *

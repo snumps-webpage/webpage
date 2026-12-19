@@ -87,7 +87,7 @@ beforeEach(async () => {
     // 세션 4개 중 2 참석(0) + 회식 2 = 2 → 아님
     memberRow({ id: "m-two" }),
     memberRow({ id: "m-reg", status: "regular", isAlumni: true }),
-    // 등록한 동문, 기록 2 → 후보(제5조 ②, D-000092)
+    // 등록한 동문, 기록 2 → 후보(제6조 ②, D-000092)
     memberRow({ id: "m-alum", isAlumni: true }),
     // 등록, 동문 표시가 남은 박탈, 기록 2 → 아님
     memberRow({ id: "m-alum-revoked", isAlumni: true, alumniRevoked: true }),

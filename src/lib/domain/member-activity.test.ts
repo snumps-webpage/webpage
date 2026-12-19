@@ -14,12 +14,12 @@ import {
 /**
  * 회칙 기준 활동 기록·회원 지위 (snumps-webpage/D-000070·071·074·075·076·078).
  *
- * - 활동 기록(회칙 제18~20조): 세미나는 참석하거나 발표한 활동 1건당 1회(둘 다여도
+ * - 활동 기록(회칙 제19~21조): 세미나는 참석하거나 발표한 활동 1건당 1회(둘 다여도
  *   1회), 스터디 세션은 스터디별로 묶어 취소되지 않은 세션 4개 이상 중 과반 참석이면
  *   그 스터디로 1회, 그 밖의 스터디 활동(이주분)·회식·회의·기타는 참석 1건당 1회.
  *   숨김 활동과 아직 시작하지 않은 활동은 세지 않는다(D-000090).
  * - 지위(회칙 제4·5조): 이번 학기 등록이면 정회원(저장 regular, 기록 3회 이상, 또는
- *   박탈되지 않은 isAlumni — 제5조 ②, D-000092)/준회원, 미등록이면 동문(기록 3회
+ *   박탈되지 않은 isAlumni — 제6조 ②, D-000092)/준회원, 미등록이면 동문(기록 3회
  *   이상 또는 isAlumni, 단 alumniRevoked면 아님 — D-000091)/이전 회원.
  */
 
@@ -87,7 +87,7 @@ const empty: MemberActivityData = { seminars: [], studies: [], activities: [] };
 const me = new Set(["m1"]);
 
 describe("constants", () => {
-  it("follow the charter (제4조 ②, 제20조 ②)", () => {
+  it("follow the charter (제5조 ②, 제21조 ②)", () => {
     expect(REGULAR_RECORD_THRESHOLD).toBe(3);
     expect(STUDY_MIN_SESSIONS).toBe(4);
   });
@@ -260,7 +260,7 @@ describe("memberActivity — other records", () => {
     expect(result.recordsByType).toEqual({ 회식: 1, 회의: 1, 기타: 1 });
   });
 
-  // 회칙 제18조의 특위참여·임원진 사업 (snumps-webpage/D-000076·136·139·140)
+  // 회칙 제19조의 특위참여·임원진 사업 (snumps-webpage/D-000076·136·139·140)
   it("counts 특위 활동·임원진 사업 once per attendance", () => {
     const result = activityOf(me, {
       ...empty,
@@ -628,7 +628,7 @@ describe("selectPromotionCandidates", () => {
     );
   });
 
-  it("picks a registered isAlumni associate with 1 record (제5조 ②, D-000092)", () => {
+  it("picks a registered isAlumni associate with 1 record (제6조 ②, D-000092)", () => {
     expect(
       pick(
         [row("m1", "associate", { isAlumni: true })],
@@ -697,7 +697,7 @@ describe("memberStanding", () => {
     expect(standing({ storedStatus: "regular", records: 0 })).toBe("regular");
   });
 
-  it("makes a registered isAlumni member regular with 1 record — 제5조 ② (D-000092)", () => {
+  it("makes a registered isAlumni member regular with 1 record — 제6조 ② (D-000092)", () => {
     expect(standing({ isAlumni: true, records: 1 })).toBe("regular");
     expect(standing({ isAlumni: true, records: 0 })).toBe("regular");
   });
@@ -706,7 +706,7 @@ describe("memberStanding", () => {
     expect(standing({ isAlumni: true, alumniRevoked: true, records: 1 })).toBe(
       "associate",
     );
-    // 기록 기준은 박탈과 무관하다 (제4조 ②)
+    // 기록 기준은 박탈과 무관하다 (제5조 ②)
     expect(standing({ alumniRevoked: true, records: 3 })).toBe("regular");
   });
 

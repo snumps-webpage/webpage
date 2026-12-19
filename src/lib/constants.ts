@@ -22,7 +22,7 @@ export const RECORD_ACTIVITY_TYPES = [
   "스터디",
   "회의",
   "회식",
-  // 회칙 제18조의 특위참여·임원진 사업 (snumps-webpage/D-000136·139·140)
+  // 회칙 제19조의 특위참여·임원진 사업 (snumps-webpage/D-000136·139·140)
   "특위 활동",
   "임원진 사업",
   "기타",

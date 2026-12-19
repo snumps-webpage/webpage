@@ -347,7 +347,7 @@ export async function runMaintenance(
     log,
   );
 
-  // 회칙 제4조 ④: 요건을 채운 준회원은 매일 정회원으로 (snumps-webpage/D-000073)
+  // 회칙 제5조 ④: 요건을 채운 준회원은 매일 정회원으로 (snumps-webpage/D-000073)
   await runIsolated(
     report,
     "promote",

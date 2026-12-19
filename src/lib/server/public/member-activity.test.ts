@@ -277,7 +277,7 @@ describe("memberActivityIndex", () => {
     expect(
       standingOf(memberRow({ id: "m3", name: "최준", legacyMemberId: "L3" })),
     ).toBe("associate");
-    // 등록한 동문은 기록 2여도 정회원(제5조 ②, D-000092), 박탈됐으면 준회원
+    // 등록한 동문은 기록 2여도 정회원(제6조 ②, D-000092), 박탈됐으면 준회원
     expect(
       standingOf(
         memberRow({
