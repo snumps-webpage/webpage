@@ -166,6 +166,55 @@ describe("relational Postgres normalization (Phase 1)", () => {
     expect(hist).toEqual([{ event: "application.approved" }]);
   });
 
+  it("leaves tables it does not project (charter-*) to the document write alone", async () => {
+    // app_sync_relational_table branches on known names; any other name is a
+    // no-op, so the charter tables (not rel_* targets) must still write.
+    const [{ n }] = await __sql<{ n: number }>(
+      `select count(*)::int as n from pg_trigger
+        where tgname = 'trg_app_tables_sync_rel' and not tgisinternal and tgenabled <> 'D'`,
+    );
+    expect(n).toBe(1);
+    const relCounts = () =>
+      __sql<{ c: number }>(
+        `select (select count(*) from rel_members)::int + (select count(*) from rel_events)::int as c`,
+      );
+    const before = await relCounts();
+    await mutate("charter-documents", () => [
+      {
+        id: "charter",
+        kind: "charter",
+        title: "회칙",
+        basisNodeId: null,
+        order: 0,
+      },
+    ]);
+    await mutate("charter-editions", () => [
+      {
+        id: "e1",
+        documentId: "charter",
+        amendmentId: null,
+        promulgatedAt: null,
+        effectiveAt: null,
+        body: [
+          {
+            id: "a1",
+            kind: "article",
+            title: "목적",
+            text: [{ t: "목적" }],
+            children: [],
+          },
+        ],
+        addenda: [],
+      },
+    ]);
+    await __sql(`delete from app_tables where name = 'charter-editions'`);
+    const docs = await __sql<{ name: string }>(
+      `select name from app_tables where name like 'charter-%' order by name`,
+    );
+    expect(docs).toEqual([{ name: "charter-documents" }]);
+    expect(await relCounts()).toEqual(before);
+  });
+
   it("ignores malformed raw docs in sync triggers without crashing", async () => {
     await __putRawDoc("table", "gallery-dinner", {
       schemaVersion: 99,
