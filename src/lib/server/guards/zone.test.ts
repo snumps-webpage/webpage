@@ -95,6 +95,8 @@ const REGISTERED: Record<string, Zone> = {
   "/(admin)/admin/studies": "(admin)",
   "/(admin)/admin/studies/[id]": "(admin)",
   "/(admin)/admin/gallery": "(admin)",
+  "/(admin)/admin/charter": "(admin)",
+  "/(admin)/admin/charter/amendments/[id]": "(admin)",
   "/(admin)/admin/mail": "(admin)",
   "/(admin)/admin/mail/broadcast": "(admin)",
   "/(admin)/admin/executives": "(admin)",

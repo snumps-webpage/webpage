@@ -7,6 +7,7 @@
   <a href="/admin/speakers">외부 연사</a>
   <a href="/admin/studies">스터디</a>
   <a href="/admin/gallery">갤러리</a>
+  <a href="/admin/charter">회칙 개정</a>
   <a href="/admin/events/new">이벤트 생성</a>
   <a href="/admin/events/connect">활동 연결</a>
   <a href="/admin/mail">자동 메일</a>
