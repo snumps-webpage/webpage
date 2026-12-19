@@ -39,6 +39,7 @@ export interface DiffRow {
   moved: boolean;
   /** 번호 표시가 바뀌었다(앞에 조가 신설돼 밀린 경우 등) */
   renumbered: boolean;
+  /** 종류가 바뀌었거나 호의 번호 표시(번호 있음 ↔ "-")가 바뀌었다 */
   kindChanged: boolean;
   titleChanged: boolean;
   /** 보이는 글이 바뀌었다 — 참조 대상의 번호만 바뀐 경우도 포함 */
@@ -128,7 +129,8 @@ export function diffDocuments(
       both &&
       (o.parentId !== n.parentId ||
         precedingKept(oldIndex, o, kept) !== precedingKept(newIndex, n, kept));
-    const kindChanged = both && o.kind !== n.kind;
+    const kindChanged =
+      both && (o.kind !== n.kind || !o.node.unnumbered !== !n.node.unnumbered);
     const titleChanged = both && ov!.title !== nv!.title;
     const textChanged = both && ov!.text !== nv!.text;
     const contentChanged =
