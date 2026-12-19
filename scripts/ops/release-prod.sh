@@ -35,7 +35,7 @@
 #   7 배포                 전제 재확인 → 5단계의 빌드로 운영 도메인 승격(vercel promote) → main push
 #   8 배포 확인            운영 도메인이 그 빌드를 가리키는지 vercel inspect로 대조, 첫 화면 200
 #   9 사후 보정            BACKFILLS의 파일 전부 재실행 (6~8 사이 옛 코드가 지운 키를 되살리고, 함수·rel_* 투영을 다시 맞춘다)
-#  10 확인 쿼리            흐름 37개·백필/회차 연결 누락 0·권한·버킷 비공개·rel_* 트리거/권한/행 수 일치 — 통과 후 10분 뒤 9·10을 한 번 더
+#  10 확인 쿼리            흐름 37개·백필/회차 연결 누락 0·권한·버킷 비공개·rel_* 트리거/권한/행 수 일치 — 통과 후 3분 뒤 9·10을 한 번 더
 #  11 공개 스모크          공개 페이지 200, 버킷 상태 (읽기 전용)
 #  12 3-0 복구 미리보기    배포 전 쓰기로 사라진 세미나 복구값이 있는지 (미리보기만)
 #
@@ -46,7 +46,7 @@
 # 새 코드는 필수 필드가 없는 표를 읽지 못한다(회원 표면 사이트 전체가 500). 옛 배포는 Ready 뒤에도
 # 진행 중이던 요청이나 옛 배포 URL(*.vercel.app)로 잠시 더 쓸 수 있다. 백필은 재실행 안전하다
 # (없거나 타입이 틀린 키만 채우고, 채울 때만 version을 올려 앱 캐시·CAS가 새로 읽는다). 그래서
-# 배포 직후 돌리고, 10분 뒤 한 번 더 돌린다.
+# 배포 직후 돌리고, 잠시 뒤 한 번 더 돌린다.
 #
 # 안전장치
 #   - prod 비밀 키 파일 없이 sb.sh의 SNUMPS 토큰(`bash scripts/ops/sb.sh login`)만으로 된다(결정 2026-09-30). .env.prod-secrets가
@@ -123,7 +123,9 @@ readonly BACKFILLS=(
 )
 readonly PUBLIC_PAGES=(/ /about /archive /archive/seminars /archive/studies /archive/projects /login)
 readonly BACKUP_MAX_AGE_SECONDS=$((6 * 3600))
-readonly RECHECK_DELAY_SECONDS=600
+# 9단계 뒤 한 번 더 확인하기까지의 대기. 옛 배포는 승격 몇 초 뒤 물러나므로 3분이면 충분하다
+# (2026-12-19 사용자 결정, 원래 10분). RECHECK_DELAY_SECONDS로 바꿀 수 있다.
+readonly RECHECK_DELAY_SECONDS="${RECHECK_DELAY_SECONDS:-180}"
 
 DRY_RUN="${DRY_RUN:-0}"
 PUSH_MAIN="${PUSH_MAIN:-1}"
@@ -1069,9 +1071,9 @@ fi
 
 CURRENT_STEP=10
 if run_step 10; then
-  step 10 "10분 뒤 한 번 더 (물러나던 옛 배포의 늦은 쓰기까지)"
+  step 10 "잠시 뒤 한 번 더 (물러나던 옛 배포의 늦은 쓰기까지)"
   if done_for_head rechecked_sha; then
-    skip_note "10분 뒤 재보정·확인을 마쳤다 (옛 배포가 다시 썼을 수 있으면 FORCE=1 --from 9)"
+    skip_note "재보정·확인(두 번째)을 마쳤다 (옛 배포가 다시 썼을 수 있으면 FORCE=1 --from 9)"
   else
     say "옛 Production 배포 URL(*.vercel.app)이 아직 prod DB로 요청을 받는다 — Vercel에서 옛 배포를"
     say "보호(Deployment Protection)하거나 지우면 이 위험이 끝난다."
