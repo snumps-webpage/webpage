@@ -4,7 +4,7 @@
   import PublicDirectoryNav from "$lib/components/public/PublicDirectoryNav.svelte";
   import { MANUSCRIPT } from "$lib/constants";
   import { ABOUT_NAV } from "$lib/public-navigation";
-  import { CHARTER, CHARTER_ENACTED } from "./charter-text";
+  import { CHARTER, CHARTER_ADDENDA, CHARTER_ENACTED } from "./charter-text";
 </script>
 
 <svelte:head
@@ -23,7 +23,7 @@
   <PublicDirectoryNav items={[...ABOUT_NAV]} />
 
   <p class="charter-note">
-    현행본 전문입니다. 제27조에 따라 {CHARTER_ENACTED} 제정 회칙을 개정한 것이며,
+    현행본 전문입니다. 제28조에 따라 {CHARTER_ENACTED} 제정 회칙을 개정한 것이며,
     개정본은
     <a href="/about/charter/history/{CHARTER_ENACTED}">이력</a>에 보존합니다.
   </p>
@@ -32,6 +32,7 @@
     {#each CHARTER as chapter (chapter.no)}
       <a href="#제{chapter.no}장">제{chapter.no}장 {chapter.title}</a>
     {/each}
+    {#if CHARTER_ADDENDA.length}<a href="#부칙">부칙</a>{/if}
   </nav>
 
   {#each CHARTER as chapter (chapter.no)}
@@ -66,6 +67,25 @@
     </section>
   {/each}
 
+  {#if CHARTER_ADDENDA.length}
+    <section class="chapter">
+      <h2 id="부칙">부칙</h2>
+      {#each CHARTER_ADDENDA as article (article.no)}
+        <section class="article">
+          <h3 id="부칙제{article.no}조">
+            <span class="art-no">제{article.no}조</span>({article.title})
+          </h3>
+          {#each article.clauses as clause, ci (ci)}
+            <p class="clause">
+              {#if clause.label}<span class="cl-no">{clause.label}</span
+                >{/if}{clause.text}
+            </p>
+          {/each}
+        </section>
+      {/each}
+    </section>
+  {/if}
+
   {#if page.data.isAdmin}
     <!-- 문서 관리 방침은 운영 정보 — 관리자에게만 표시 -->
     <section class="document-policy">
@@ -74,8 +94,8 @@
         현행본을 갱신할 때 과거 파일을 덮어쓰지 않고 <code
           >/about/charter/history/[period]</code
         >에 개정본을 추가합니다. 원문은 <code>charter-text.ts</code>가 보관하며,
-        상호참조가 어긋나 보이는 곳(제17조 ③·제23조)도 프론트엔드에서 보정하지
-        않습니다 — 개정은 제27조가 정한 절차로만 이루어집니다.
+        상호참조가 어긋나 보이는 곳이 있어도 프론트엔드에서 보정하지 않습니다 —
+        개정은 제28조가 정한 절차로만 이루어집니다.
       </p>
       <p class="admin-mark">이 절은 관리자에게만 표시됩니다.</p>
     </section>

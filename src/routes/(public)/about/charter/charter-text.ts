@@ -1,10 +1,10 @@
 /**
- * 회칙 원문 — `수문연 최종 회칙.docx`에서 기계적으로 옮겼다.
+ * 회칙 원문 — `docs/charter/수문연_최종_회칙.docx`에서 기계적으로 옮겼다
+ * (2026-12-19 개정본: 제1조(목적) 신설로 이후 조문 번호가 하나씩 밀렸고, 부칙이 생겼다).
  *
  * **원문을 손대지 않는다.** 조문 번호·항 기호·호의 순서를 그대로 보존하고,
  * 공백 정규화 외에는 문구를 고치지 않는다. 상호참조가 어긋나 보이는 곳이 있어도
- * (제17조 ③의 "제11조 1항", 제23조의 "제13조") 프론트엔드에서 보정하지 않는다 —
- * 개정은 제27조가 정한 절차로만 이루어진다.
+ * 프론트엔드에서 보정하지 않는다 — 개정은 제28조가 정한 절차로만 이루어진다.
  *
  * 조 단위 앵커(`#제3조`)를 부여해 외부에서 조문을 직접 인용할 수 있게 한다.
  */
@@ -30,7 +30,7 @@ export interface CharterChapter {
   articles: CharterArticle[];
 }
 
-/** 제정 2024-11-29 (제27조 ①). 이 게시본은 그 회칙을 개정한 최종본이다. */
+/** 제정 2024-11-29 (제28조 ①). 이 게시본은 그 회칙을 개정한 최종본이다. */
 export const CHARTER_ENACTED = "2024-11-29";
 
 export const CHARTER: CharterChapter[] = [
@@ -40,6 +40,15 @@ export const CHARTER: CharterChapter[] = [
     articles: [
       {
         no: 1,
+        title: "목적",
+        clauses: [
+          {
+            text: "본 동아리는 수학을 좋아하는 서울대학교의 학생들이 모여 자유롭게 생각을 나누고 수학의 다양한 주제를 함께 배우며 성장하는 것을 목표로 한다.",
+          },
+        ],
+      },
+      {
+        no: 2,
         title: "명칭",
         clauses: [
           {
@@ -48,7 +57,7 @@ export const CHARTER: CharterChapter[] = [
           },
           {
             label: "②",
-            text: "본 동아리의 영어 명칭은 ‘Seoul National University Mathematical Problem Solvers’ (SNUMPS)로 한다.",
+            text: "본 동아리의 영어 명칭은 ‘SNUMPS’ (Seoul National University Mathematical Problem Solvers)로 한다.",
           },
         ],
       },
@@ -59,7 +68,7 @@ export const CHARTER: CharterChapter[] = [
     title: "회원",
     articles: [
       {
-        no: 2,
+        no: 3,
         title: "정의",
         clauses: [
           {
@@ -68,7 +77,7 @@ export const CHARTER: CharterChapter[] = [
         ],
       },
       {
-        no: 3,
+        no: 4,
         title: "입회",
         clauses: [
           {
@@ -77,7 +86,7 @@ export const CHARTER: CharterChapter[] = [
         ],
       },
       {
-        no: 4,
+        no: 5,
         title: "정회원 및 준회원",
         clauses: [
           {
@@ -99,7 +108,7 @@ export const CHARTER: CharterChapter[] = [
         ],
       },
       {
-        no: 5,
+        no: 6,
         title: "동문",
         clauses: [
           {
@@ -113,7 +122,7 @@ export const CHARTER: CharterChapter[] = [
         ],
       },
       {
-        no: 6,
+        no: 7,
         title: "제명",
         clauses: [
           {
@@ -122,7 +131,7 @@ export const CHARTER: CharterChapter[] = [
         ],
       },
       {
-        no: 7,
+        no: 8,
         title: "회원의 권리",
         clauses: [
           {
@@ -146,14 +155,17 @@ export const CHARTER: CharterChapter[] = [
     title: "임원",
     articles: [
       {
-        no: 8,
+        no: 9,
         title: "회장단",
         clauses: [
           {
             label: "①",
             text: "회장단은 회장과 부회장으로 구성되며, 본 동아리를 대표한다.",
           },
-          { label: "②", text: "회장단은 임기 동안 회원이어야 한다." },
+          {
+            label: "②",
+            text: "회장단은 임기 동안 회원이어야 한다.",
+          },
           {
             label: "③",
             text: "회장단은 제4장에 따른 선거의 절차를 거쳐 선출한다.",
@@ -161,7 +173,7 @@ export const CHARTER: CharterChapter[] = [
         ],
       },
       {
-        no: 9,
+        no: 10,
         title: "임원진",
         clauses: [
           {
@@ -175,12 +187,12 @@ export const CHARTER: CharterChapter[] = [
         ],
       },
       {
-        no: 10,
+        no: 11,
         title: "임기",
         clauses: [
           {
             label: "①",
-            text: "회장단의 임기는 전임 회장단의 임기 종료일 다음 날부터 6개월로 한다. 단, 보궐선거로 당선된 회장단의 임기는 정상임기의 잔임 기간으로 한다.",
+            text: "회장단의 임기는 전임 회장단의 임기 종료일 다음 날부터 1년으로 한다. 단, 보궐선거로 당선된 회장단의 임기는 정상임기의 잔임 기간으로 한다.",
           },
           {
             label: "②",
@@ -189,7 +201,7 @@ export const CHARTER: CharterChapter[] = [
         ],
       },
       {
-        no: 11,
+        no: 12,
         title: "의무",
         clauses: [
           {
@@ -200,7 +212,10 @@ export const CHARTER: CharterChapter[] = [
             label: "②",
             text: "회장단은 차기 회장단이 당선된 후로부터 임기가 끝나기 전까지 인수인계를 진행할 의무를 진다.",
           },
-          { label: "③", text: "부회장은 회장의 업무 전반을 보조한다." },
+          {
+            label: "③",
+            text: "부회장은 회장의 업무 전반을 보조한다.",
+          },
           {
             label: "④",
             text: "회장단은 동아리의 홍보와 친목 도모를 주관한다.",
@@ -226,12 +241,16 @@ export const CHARTER: CharterChapter[] = [
     title: "선거",
     articles: [
       {
-        no: 12,
+        no: 13,
         title: "기본",
-        clauses: [{ text: "선거는 보통, 평등, 비밀, 직접 선거로 한다." }],
+        clauses: [
+          {
+            text: "선거는 보통, 평등, 비밀, 직접 선거로 한다.",
+          },
+        ],
       },
       {
-        no: 13,
+        no: 14,
         title: "출마",
         clauses: [
           {
@@ -245,7 +264,7 @@ export const CHARTER: CharterChapter[] = [
         ],
       },
       {
-        no: 14,
+        no: 15,
         title: "일정",
         clauses: [
           {
@@ -259,14 +278,16 @@ export const CHARTER: CharterChapter[] = [
         ],
       },
       {
-        no: 15,
+        no: 16,
         title: "투표권",
         clauses: [
-          { text: "투표권은 투표 시작 시점에 정회원인 회원에게 부여된다." },
+          {
+            text: "투표권은 투표 시작 시점에 정회원인 회원에게 부여된다.",
+          },
         ],
       },
       {
-        no: 16,
+        no: 17,
         title: "당선 및 재투표",
         clauses: [
           {
@@ -284,25 +305,25 @@ export const CHARTER: CharterChapter[] = [
               "단일 후보가 아니며 과반수 득표 후보가 없고 최고득표율 후보가 여럿일 경우, 득표율이 가장 높은 후보들에 대해 재투표한다.",
               "단일 후보가 아니며 과반수 득표 후보가 없고 최고득표율 후보가 하나일 경우, 최고 득표 후보와 차순위 득표 후보 전원에 대해 재투표한다.",
               "최종투표에서 득표수가 같은 경우 재투표한다.",
-              "제15조에 따라 투표권을 가진 회원의 과반수가 투표하지 않은 경우",
+              "제16조에 따라 투표권을 가진 회원의 과반수가 투표하지 않은 경우",
             ],
             ordered: true,
           },
         ],
       },
       {
-        no: 17,
+        no: 18,
         title: "비상대책위원회",
         clauses: [
           {
             label: "①",
-            text: "아래와 같은 경우 비상대책위원회를 구성한다.",
+            text: "다음 각 호와 같은 경우 비상대책위원회를 구성한다.",
             items: [
               "현 회장단의 임기 종료 이전까지 당선된 회장단 후보가 없는 경우",
               "단일 회장단 후보가 유효투표수의 과반수를 득표하지 못한 경우",
               "현 회장단이 모두 유고 상태일 경우",
             ],
-            ordered: false,
+            ordered: true,
           },
           {
             label: "②",
@@ -321,7 +342,7 @@ export const CHARTER: CharterChapter[] = [
     title: "활동",
     articles: [
       {
-        no: 18,
+        no: 19,
         title: "활동",
         clauses: [
           {
@@ -337,7 +358,7 @@ export const CHARTER: CharterChapter[] = [
         ],
       },
       {
-        no: 19,
+        no: 20,
         title: "세미나",
         clauses: [
           {
@@ -353,7 +374,7 @@ export const CHARTER: CharterChapter[] = [
             label: "②",
             text: "임원진은 다음 각 호와 같이 세미나의 개설과 운영을 총괄한다.",
             items: [
-              "정기 세미나는 임기 초 진행 주기와 진행 횟수를 공지하고, 정해진 형식에 따라 정기 세미나 진행 신청을 받는다. 신청 받은 세미나들을 검토 후 진행할 세미나를 결정하고 각 세미나를 운영한다.",
+              "정기 세미나는 매 학기 초 진행 주기와 진행 횟수를 공지하고, 정해진 형식에 따라 정기 세미나 진행 신청을 받는다. 신청 받은 세미나들을 검토 후 진행할 세미나를 결정하고 각 세미나를 운영한다.",
               "비정기 세미나는 정해진 형식에 따라 세미나를 신청받고 검토 후 세미나를 운영한다.",
             ],
             ordered: true,
@@ -362,7 +383,7 @@ export const CHARTER: CharterChapter[] = [
             label: "③",
             text: "회원 및 동문은 다음 각 호와 같은 방식으로 정해진 형식을 따라 임원진에게 원하는 주제의 세미나 진행을 신청할 수 있다.",
             items: [
-              "정기 세미나는 회원이 신청할 수 있으며, 임기 초 임원진에서 공지한 신청기간에 맞추어 정해진 형식을 따라 신청한다.",
+              "정기 세미나는 회원이 신청할 수 있으며, 매 학기 초 임원진에서 공지한 신청기간에 맞추어 정해진 형식을 따라 신청한다.",
               "비정기 세미나는 회원 및 동문이 신청할 수 있으며, 자신이 원하는 시기, 진행 기간 및 횟수를 정해진 형식을 따라 신청한다.",
             ],
             ordered: true,
@@ -374,7 +395,7 @@ export const CHARTER: CharterChapter[] = [
         ],
       },
       {
-        no: 20,
+        no: 21,
         title: "스터디",
         clauses: [
           {
@@ -394,16 +415,16 @@ export const CHARTER: CharterChapter[] = [
     title: "회의",
     articles: [
       {
-        no: 21,
+        no: 22,
         title: "역할",
         clauses: [
           {
-            text: "임원진 회의(이하 회의)는 임기 내 동아리 활동 계획, 자료 관리, 회비 조정, 회칙 개정 및 그 밖의 동아리 운영 전반에 관한 사항을 심의·의결한다. 단, 회칙 개정은 제27조에서 정한 절차에 따른다.",
+            text: "임원진 회의(이하 회의)는 임기 내 동아리 활동 계획, 자료 관리, 회비 조정, 회칙 개정 및 그 밖의 동아리 운영 전반에 관한 사항을 심의·의결한다. 단, 회칙 개정은 제28조에서 정한 절차에 따른다.",
           },
         ],
       },
       {
-        no: 22,
+        no: 23,
         title: "구성 및 의결",
         clauses: [
           {
@@ -421,11 +442,11 @@ export const CHARTER: CharterChapter[] = [
         ],
       },
       {
-        no: 23,
+        no: 24,
         title: "임시 임원진 회의",
         clauses: [
           {
-            text: "필요에 따라 회장은 임시 임원진 회의를 소집할 수 있으며, 이는 제13조의 개회 및 의결 요건을 동일하게 적용하고 그 의결은 임원진 회의의 의결과 같은 효력을 가진다.",
+            text: "필요에 따라 회장은 임시 임원진 회의를 소집할 수 있으며, 이는 제23조의 개회 및 의결 요건을 동일하게 적용하고 그 의결은 임원진 회의의 의결과 같은 효력을 가진다.",
           },
         ],
       },
@@ -436,7 +457,7 @@ export const CHARTER: CharterChapter[] = [
     title: "특별위원회",
     articles: [
       {
-        no: 24,
+        no: 25,
         title: "역할 및 설치",
         clauses: [
           {
@@ -445,7 +466,7 @@ export const CHARTER: CharterChapter[] = [
         ],
       },
       {
-        no: 25,
+        no: 26,
         title: "구성 및 특별위원회장",
         clauses: [
           {
@@ -459,7 +480,7 @@ export const CHARTER: CharterChapter[] = [
         ],
       },
       {
-        no: 26,
+        no: 27,
         title: "채택 및 확정",
         clauses: [
           {
@@ -474,7 +495,7 @@ export const CHARTER: CharterChapter[] = [
     title: "회칙",
     articles: [
       {
-        no: 27,
+        no: 28,
         title: "개정",
         clauses: [
           {
@@ -488,7 +509,7 @@ export const CHARTER: CharterChapter[] = [
         ],
       },
       {
-        no: 28,
+        no: 29,
         title: "공표 및 시행",
         clauses: [
           {
@@ -508,7 +529,7 @@ export const CHARTER: CharterChapter[] = [
     title: "재정",
     articles: [
       {
-        no: 29,
+        no: 30,
         title: "운용",
         clauses: [
           {
@@ -530,7 +551,7 @@ export const CHARTER: CharterChapter[] = [
         ],
       },
       {
-        no: 30,
+        no: 31,
         title: "수익배분금지",
         clauses: [
           {
@@ -542,6 +563,19 @@ export const CHARTER: CharterChapter[] = [
             text: "제1항은 회원이 동아리의 목적 실현에 관련해 실제로 지출한 비용의 정산 또는 필요한 비용의 지급을 제한하지 못한다.",
           },
         ],
+      },
+    ],
+  },
+];
+
+/** 부칙 — 본문과 별도로 번호를 매긴다(앵커는 `#부칙제1조`). */
+export const CHARTER_ADDENDA: CharterArticle[] = [
+  {
+    no: 1,
+    title: "임기에 관한 경과조치",
+    clauses: [
+      {
+        text: "정당한 근거가 없는 경우 회장단의 임기에 대한 회칙개정 사항은 개정 이후 최초로 선출되는 회장단부터 적용하며, 현 회장단 및 임원진의 임기는 개정 이전 회칙에 따른다.",
       },
     ],
   },
