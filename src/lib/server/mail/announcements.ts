@@ -196,3 +196,42 @@ export async function notifyExecutivesOfWithdrawal(
     adminUrl: `${siteOrigin()}/admin/members`,
   });
 }
+
+/** 공포 공지가 읽는 개정안 필드 (schemas/charter.ts의 부분집합). */
+export interface PromulgatedAmendment {
+  id: string;
+  title: string;
+  reason: string | null;
+  /** "YYYY-MM-DD" */
+  promulgatedAt: string;
+  effectiveAt: string;
+}
+
+/** "2026년 12월 19일" — 날짜만 있는 값을 그대로 읽는다(시간대 변환 없음). */
+function koreanDate(date: string): string {
+  const [y, m, d] = date.split("-").map(Number);
+  return `${y}년 ${m}월 ${d}일`;
+}
+
+/**
+ * 회칙 개정 공포 공지 (charter.promulgated). 공포가 커밋된 뒤 회장이 메일을
+ * 골랐을 때만 부른다. 실패는 기록만 하고 던지지 않는다 — 공포는 되돌리지 않는다.
+ */
+export async function sendCharterPromulgation(
+  amendment: PromulgatedAmendment,
+): Promise<{ ok: boolean; sentAny: boolean }> {
+  const tally = { sent: 0, failed: 0 };
+  const ok = await emitMailEvent(
+    "charter.promulgated",
+    {
+      title: amendment.title,
+      promulgatedAt: koreanDate(amendment.promulgatedAt),
+      effectiveAt: koreanDate(amendment.effectiveAt),
+      reason: amendment.reason ?? "(개정 이유는 공포문을 참고해 주세요.)",
+      amendmentUrl: `${siteOrigin()}/about/charter/amendments/${encodeURIComponent(amendment.id)}`,
+      optOutUrl: `${siteOrigin()}/settings/notifications`,
+    },
+    { tally },
+  );
+  return { ok, sentAny: tally.sent > 0 };
+}
