@@ -3,10 +3,9 @@ import { renderSegments, type RefContext } from "./refs.ts";
 import type { AddendumBlock, CharterNode } from "./types.ts";
 
 /**
- * 트리 → 지금 공개 페이지가 쓰는 모양(`routes/(public)/about/charter/charter-text.ts`의
- * CharterChapter·CharterArticle). 이관이 원문과 글자까지 같은지 대조하는 데 쓰고,
- * 공개 화면을 DB로 옮기는 동안 다리로 쓸 수 있다. 목(subitem)은 그 모양에 자리가
- * 없어 오류다.
+ * 트리 → 옛 코드 게시본 모양(지운 `charter-text.ts`의 CharterChapter·CharterArticle,
+ * 마지막 내용은 scripts/ops/charter-text-2026-12-19.json). 이관이 원문과 글자까지
+ * 같은지 대조하는 데 쓴다. 목(subitem)은 그 모양에 자리가 없어 오류다.
  */
 
 export interface LegacyClause {

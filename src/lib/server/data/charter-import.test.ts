@@ -25,10 +25,6 @@ import {
   walk,
 } from "$lib/domain/charter";
 import {
-  CHARTER,
-  CHARTER_ADDENDA,
-} from "../../../routes/(public)/about/charter/charter-text";
-import {
   buildCharterSeed,
   docxParagraphs,
   LITERAL_REFS,
@@ -51,10 +47,12 @@ const [before, after] = seed.editions as CharterEdition[];
 
 describe("charter import from the docx originals", () => {
   it("renders the amended edition back to exactly the published charter text", () => {
-    expect(toLegacyView(after.body, after.addenda)).toEqual({
-      chapters: CHARTER,
-      addenda: CHARTER_ADDENDA,
-    });
+    // charter-text.ts(코드 게시본)를 지우기 전에 뜬 CHARTER·CHARTER_ADDENDA
+    expect(toLegacyView(after.body, after.addenda)).toEqual(
+      JSON.parse(
+        readFileSync("scripts/ops/charter-text-2026-12-19.json", "utf8"),
+      ),
+    );
   });
 
   it("produces rows the table schemas accept", () => {

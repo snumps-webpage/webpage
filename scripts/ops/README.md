@@ -148,6 +148,8 @@ bash scripts/ops/sb.sh migration list --linked   # 그 밖의 인자는 CLI에 �
 쓰지 않는다 — 시드는 마이그레이션으로 적용된다. 도메인 모듈을 `.ts` 확장자로 가져오므로
 `node scripts/ops/ops-charter-import.ts`로 바로 돈다(Node 24의 타입 지우기). `--write`는 시드
 파일을 다시 쓰고, `--verify-git c4be05a`는 개정 전 판을 그 커밋의 `charter-text.ts`와 대조한다.
+개정 후 판은 언제나 `charter-text-2026-12-19.json`(공개 화면이 DB로 옮겨 가며 지운
+`charter-text.ts`의 마지막 내용)과 대조한다.
 
 표의 나머지 Node 스크립트는 읽기만 한다(2026-10-14, 각 파일에서 쓰기 호출을 찾아
 확인 — 남은 POST는 노션 DB 조회뿐). 셸 스크립트 `release-prod.sh`·`ops-push-prod.sh`는

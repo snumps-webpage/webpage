@@ -7,7 +7,9 @@
  *   node scripts/ops/ops-charter-import.ts --verify-git c4be05a
  *       # 개정 전 판이 그 커밋의 charter-text.ts(개정 전 게시본)와 글자까지 같은가
  *
- * 개정 후 판이 지금 charter-text.ts와 같은지는 언제나 본다. 아무 DB에도
+ * 개정 후 판이 코드 게시본의 마지막 모습(charter-text-2026-12-19.json — 공개 화면이
+ * DB로 옮겨 가며 지운 charter-text.ts의 CHARTER·CHARTER_ADDENDA를 뜬 것)과 같은지는
+ * 언제나 본다. 아무 DB에도
  * 쓰지 않는다 — 시드는 마이그레이션으로 적용된다(release-prod.sh).
  * node 24가 타입만 지우고 돌린다(빌드·tsx 없음). 어느 폴더에서 돌려도 된다.
  */
@@ -31,7 +33,10 @@ import {
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const BEFORE_DOCX = "docs/charter/history/수문연_회칙_2026-12-19_개정전.docx";
 const AFTER_DOCX = "docs/charter/수문연_최종_회칙.docx";
+/** 옛 코드 게시본 — 지금은 git 이력에만 있다(--verify-git이 그 커밋에서 꺼낸다) */
 const CHARTER_TEXT = "src/routes/(public)/about/charter/charter-text.ts";
+/** 지우기 전 마지막 charter-text.ts(2026-12-19 개정본)를 JSON으로 뜬 것 */
+const LAST_PUBLISHED = "scripts/ops/charter-text-2026-12-19.json";
 
 const args = process.argv.slice(2);
 const WRITE = args.includes("--write");
@@ -63,8 +68,11 @@ async function loadCharterText(file: string) {
 }
 
 const afterView = toLegacyView(after.body, after.addenda);
-const current = await loadCharterText(join(ROOT, CHARTER_TEXT));
-check(`개정 후 원본 → ${CHARTER_TEXT}`, isDeepStrictEqual(afterView, current));
+const lastPublished = JSON.parse(read(LAST_PUBLISHED).toString("utf8"));
+check(
+  `개정 후 원본 → ${LAST_PUBLISHED}`,
+  isDeepStrictEqual(afterView, lastPublished),
+);
 
 if (GIT_REF) {
   const text = execFileSync("git", ["show", `${GIT_REF}:${CHARTER_TEXT}`], {
