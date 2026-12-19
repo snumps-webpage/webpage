@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { z } from "zod";
 import {
   CHARTER_LIMITS as L,
@@ -11,6 +12,7 @@ import {
 import type { AuthenticatedActor } from "$lib/server/core/actor";
 import { AppError } from "$lib/server/core/errors";
 import { newId } from "$lib/server/core/id";
+import { currentTerm } from "$lib/server/core/semester";
 import { nowKstIso } from "$lib/server/core/time";
 import { audit, auditStamp } from "$lib/server/data/audit";
 import { callFlow, type FlowResult } from "$lib/server/data/flows";
@@ -280,10 +282,39 @@ export async function createAmendmentDraft(
   return row;
 }
 
-/** 초안 상태인 개정안 한 행을 바꾼다. 공포·철회된 개정안이면 CONFLICT. */
+/** 개정안 행의 판 표시 — 편집기가 읽은 행과 저장할 때의 행이 같은지 본다. */
+export const amendmentVersion = (a: CharterAmendment) =>
+  createHash("sha256").update(canonicalJson(a)).digest("hex").slice(0, 24);
+
+/** 키 순서와 무관한 JSON — 저장소(jsonb)와 메모리의 같은 행이 같은 글자가 된다. */
+function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
+  if (value && typeof value === "object")
+    return `{${Object.keys(value)
+      .sort()
+      .filter((k) => (value as Record<string, unknown>)[k] !== undefined)
+      .map(
+        (k) =>
+          `${JSON.stringify(k)}:${canonicalJson((value as Record<string, unknown>)[k])}`,
+      )
+      .join(",")}}`;
+  return JSON.stringify(value);
+}
+
+/** 편집기가 읽은 뒤 다른 관리자가 같은 초안을 저장했다 — 편집기는 입력을 지키고 알린다. */
+export const DRAFT_EDIT_CONFLICT_MESSAGE =
+  "다른 관리자가 이 초안을 먼저 저장했습니다. 화면의 편집 내용은 그대로 두었습니다.";
+
+/**
+ * 초안 상태인 개정안 한 행을 바꾼다. 공포·철회된 개정안이면 CONFLICT.
+ * `expectedVersion`(amendmentVersion)을 주면 저장된 행이 그 뒤 바뀌었을 때
+ * CONFLICT — 편집기가 읽은 행 위에서만 덮어쓴다(mutate의 재시도도 매번 다시 본다).
+ * updatedAt은 초 단위라 같은 초의 두 저장을 가르지 못해 행 전체의 해시를 쓴다.
+ */
 async function patchDraft(
   id: string,
   change: (a: CharterAmendment) => CharterAmendment,
+  expectedVersion?: string,
 ): Promise<CharterAmendment> {
   let out: CharterAmendment | undefined;
   await mutate("charter-amendments", (rows) => {
@@ -292,6 +323,13 @@ async function patchDraft(
     if (rows[idx].status !== "draft")
       throw new AppError("CONFLICT", {
         userMessage: "이미 공포됐거나 철회된 개정안은 고칠 수 없습니다.",
+      });
+    if (
+      expectedVersion !== undefined &&
+      amendmentVersion(rows[idx]) !== expectedVersion
+    )
+      throw new AppError("CONFLICT", {
+        userMessage: DRAFT_EDIT_CONFLICT_MESSAGE,
       });
     out = change(rows[idx]);
     const next = [...rows];
@@ -310,14 +348,19 @@ export async function updateAmendmentDraft(
   id: string,
   patch: AmendmentPatchInput,
   actorId: string,
+  opts: { expectedVersion?: string } = {},
 ): Promise<CharterAmendment> {
   const input = parsed(AmendmentPatchInput, patch);
   if (input.drafts) await assertDraftDocuments(input.drafts);
-  const updated = await patchDraft(id, (a) => ({
-    ...a,
-    ...input,
-    updatedAt: nowKstIso(),
-  }));
+  const updated = await patchDraft(
+    id,
+    (a) => ({
+      ...a,
+      ...input,
+      updatedAt: nowKstIso(),
+    }),
+    opts.expectedVersion,
+  );
   await audit({
     actorMemberId: actorId,
     action: "charter.amendment-update",
@@ -401,4 +444,135 @@ export async function promulgateAmendment(
     promulgatedAt: out.promulgatedAt,
     effectiveAt: out.effectiveAt,
   };
+}
+
+/**
+ * 지금 이 회원이 공포할 수 있는가 — 화면의 버튼과 안내용. 판정의 원천은
+ * 흐름이다(관리자 + 공포일 학기의 "회장"); 여기서는 같은 규칙을 지금 학기로 본다.
+ */
+export async function promulgationAuthority(
+  memberId: string,
+): Promise<{ allowed: boolean; reason: "not-president" | null }> {
+  const members = await getTableFresh("members");
+  const term = currentTerm();
+  const me = members.find((m) => m.id === memberId);
+  const president =
+    !!me &&
+    me.isAdmin &&
+    me.status !== "withdrawn" &&
+    me.roles.some((r) => r.term === term && r.title === "회장");
+  return president
+    ? { allowed: true, reason: null }
+    : { allowed: false, reason: "not-president" };
+}
+
+// ---- 기록 채우기 ---------------------------------------------------------------------
+
+export const RECORD_FILL_MESSAGES: Record<string, string> = {
+  "not-promulgated":
+    "공포된 개정안만 기록을 채웁니다. 초안은 편집 화면에서 고치세요.",
+  "already-set":
+    "이미 값이 있는 칸은 바꿀 수 없습니다. 새로고침해 지금 기록을 확인하세요.",
+  nothing: "채울 값을 하나 이상 넣으세요.",
+  "bad-field": "입력 형식이 맞지 않습니다.",
+  "bad-edition": "이 개정안과 관계없는 판입니다.",
+  "date-order":
+    "날짜 순서가 맞지 않습니다(발의 ≤ 의결 ≤ 공포 ≤ 시행, 이전 판 ≤ 다음 판). 이전 판의 날짜를 채우려면 다음 판의 날짜도 함께 채우세요.",
+};
+
+/** 이관 기록의 자리표시 개정명("2026-12-19 개정") — 이것만 바꿀 수 있다. */
+export const PLACEHOLDER_AMENDMENT_TITLE = /^\d{4}-\d{2}-\d{2} 개정$/;
+
+const FillDate = DateOnly.optional();
+export const RecordFillInput = z
+  .object({
+    fields: z
+      .object({
+        title: z
+          .string()
+          .trim()
+          .min(1)
+          .max(L.amendmentTitle)
+          .refine((t) => !PLACEHOLDER_AMENDMENT_TITLE.test(t))
+          .optional(),
+        reason: z.string().trim().min(1).max(L.amendmentReason).optional(),
+        proposedBy: z.enum(AMENDMENT_PROPOSERS).optional(),
+        proposedAt: FillDate,
+        resolvedAt: FillDate,
+        promulgatedAt: FillDate,
+        effectiveAt: FillDate,
+      })
+      .strict(),
+    editions: z.record(
+      z.string().min(1),
+      z.object({ promulgatedAt: FillDate, effectiveAt: FillDate }).strict(),
+    ),
+  })
+  .strict();
+export type RecordFillInput = z.input<typeof RecordFillInput>;
+
+/** 채울 수 있는(비어 있는) 기록 칸 — 화면의 "기록 채우기" 폼이 이것만 보인다. */
+export interface FillableRecord {
+  fields: (keyof RecordFillInput["fields"])[];
+  editions: { id: string; fields: ("promulgatedAt" | "effectiveAt")[] }[];
+}
+
+export function fillableRecord(
+  amendment: CharterAmendment,
+  editions: readonly CharterEdition[],
+): FillableRecord {
+  if (amendment.status !== "promulgated") return { fields: [], editions: [] };
+  const fields: FillableRecord["fields"] = [];
+  if (
+    amendment.createdAt === null &&
+    PLACEHOLDER_AMENDMENT_TITLE.test(amendment.title)
+  )
+    fields.push("title");
+  for (const k of [
+    "reason",
+    "proposedBy",
+    "proposedAt",
+    "resolvedAt",
+    "promulgatedAt",
+    "effectiveAt",
+  ] as const)
+    if (amendment[k] === null) fields.push(k);
+  const bases = new Set(amendment.drafts.map((d) => d.baseEditionId));
+  return {
+    fields,
+    editions: editions
+      .filter((e) => e.amendmentId === null && bases.has(e.id))
+      .map((e) => ({
+        id: e.id,
+        fields: (["promulgatedAt", "effectiveAt"] as const).filter(
+          (k) => e[k] === null,
+        ),
+      }))
+      .filter((e) => e.fields.length > 0),
+  };
+}
+
+/**
+ * 공포된 개정안(이관 기록)의 비어 있는 칸 채우기 — flow_fill_charter_record가
+ * null인 칸만 쓰고, 날짜 순서를 확인하고, 감사 로그를 남긴다.
+ */
+export async function fillCharterRecord(
+  amendmentId: string,
+  input: RecordFillInput,
+  actor: AuthenticatedActor,
+): Promise<{ filled: string[] }> {
+  const data = parsed(RecordFillInput, input);
+  const out = await callFlow<FlowResult & { filled: string[] }>(
+    "flow_fill_charter_record",
+    {
+      amendmentId,
+      actor,
+      now: nowKstIso(),
+      fields: data.fields,
+      editions: data.editions,
+      ...auditStamp(),
+    },
+    { messages: RECORD_FILL_MESSAGES },
+  );
+  return { filled: out.filled };
 }

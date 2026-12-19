@@ -174,6 +174,24 @@ export const MAIL_EVENTS = lookupTable({
       { templateKey: "seminar-cancelled", recipient: "members-opted-in" },
     ],
   },
+  "charter.promulgated": {
+    name: "회칙 개정 공포",
+    description:
+      "회장이 회칙·세칙 개정을 공포하면서 전체 회원 메일을 고른 순간 (고르지 않으면 보내지 않는다)",
+    variables: [
+      "title",
+      "promulgatedAt",
+      "effectiveAt",
+      "reason",
+      "amendmentUrl",
+
+      "optOutUrl",
+    ],
+    allowedRecipients: ["members-opted-in", "admins", "executives"],
+    defaultRules: [
+      { templateKey: "charter-promulgated", recipient: "members-opted-in" },
+    ],
+  },
   "withdrawal.requested": {
     name: "회원 탈퇴 신청",
     description: "회원이 탈퇴를 신청한 순간",

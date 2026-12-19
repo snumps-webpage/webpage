@@ -247,6 +247,37 @@ export const MAIL_TEMPLATE_DEFAULTS: Record<string, MailTemplateDefault> =
 이 공지 메일을 더 이상 받고 싶지 않으시면 아래에서 수신을 해제할 수 있습니다.
 {{optOutUrl}}`,
     },
+    "charter-promulgated": {
+      name: "회칙 개정 공포 공지",
+      description:
+        "회장이 개정을 공포하며 메일 발송을 고르면 수신 동의한 전 회원에게",
+      variables: [
+        "title",
+        "promulgatedAt",
+        "effectiveAt",
+        "reason",
+        "amendmentUrl",
+
+        "optOutUrl",
+      ],
+      subject: "[SNUMPS] 회칙 개정 공포: {{title}}",
+      body: `안녕하세요, 서울대학교 수학문제연구회입니다.
+
+회칙 개정을 공포합니다.
+
+개정명: {{title}}
+공포일: {{promulgatedAt}}
+시행일: {{effectiveAt}}
+
+[개정 이유]
+{{reason}}
+
+공포문과 신구조문대비표: {{amendmentUrl}}
+
+---
+이 공지 메일을 더 이상 받고 싶지 않으시면 아래에서 수신을 해제할 수 있습니다.
+{{optOutUrl}}`,
+    },
     "withdrawal-executive-notice": {
       name: "탈퇴 신청 통지 (회장단)",
       description:

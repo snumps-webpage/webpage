@@ -64,6 +64,7 @@ export const MANUSCRIPT = {
     ADMIN_ACTIVITIES: "Table A-6 · Activity Record Editor",
     ADMIN_GALLERY: "Figure A-7 · Gallery Record Editor",
     ADMIN_EXECUTIVE_PROFILES: "Figure A-8 · Executive Profile Ledger",
+    ADMIN_CHARTER: "Document A-9 · Charter Amendment Drafts",
     PUBLIC_MEMBERS: "Table P-1 · Public Member Register",
     PUBLIC_EXECUTIVES: "Figure P-2 · Executive History",
     ABOUT_INDEX: "Figure P-3 · Public Document Directory",

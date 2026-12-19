@@ -21,12 +21,23 @@ import { AppError } from "$lib/server/core/errors";
 import { currentTerm } from "$lib/server/core/semester";
 import { nowKstIso } from "$lib/server/core/time";
 import type { AuthenticatedActor } from "$lib/server/core/actor";
-import { indexDocument, walk, type CharterNode } from "$lib/domain/charter";
+import {
+  documentRefProblems,
+  indexDocument,
+  latestEdition,
+  walk,
+  type CharterNode,
+} from "$lib/domain/charter";
+import { draftContexts } from "$lib/domain/charter-editor";
 import { seedStudyActor } from "./study-actor-fixture";
 import {
   charterAdminView,
   createAmendmentDraft,
   draftRefProblems,
+  amendmentVersion,
+  fillCharterRecord,
+  fillableRecord,
+  promulgationAuthority,
   promulgateAmendment,
   publicCharter,
   updateAmendmentDraft,
@@ -460,6 +471,8 @@ describe("edition immutability", () => {
     expect(sql.sort()).toEqual([
       "supabase/migrations/20261219000000_charter_documents.sql",
       "supabase/migrations/20261219000100_charter_seed.sql",
+      // 비어 있는 날짜 칸만 채운다 — 본문·부칙은 건드리지 않는다(아래 fill 테스트)
+      "supabase/migrations/20261219000200_charter_record_fill.sql",
     ]);
   });
 
@@ -481,5 +494,287 @@ describe("edition immutability", () => {
       has_function_privilege('authenticated', 'flow_promulgate_charter_amendment(jsonb)', 'execute') as authenticated,
       has_function_privilege('service_role', 'flow_promulgate_charter_amendment(jsonb)', 'execute') as service`);
     expect(row).toEqual({ anon: false, authenticated: false, service: true });
+    const fill = readFileSync(
+      "supabase/migrations/20261219000200_charter_record_fill.sql",
+      "utf8",
+    );
+    await __sql(`do $replay$ begin execute $file$${fill}$file$; end $replay$`);
+    const [fillRow] = await __sql<Record<string, boolean>>(`select
+      has_function_privilege('anon', 'flow_fill_charter_record(jsonb)', 'execute') as anon,
+      has_function_privilege('authenticated', 'flow_fill_charter_record(jsonb)', 'execute') as authenticated,
+      has_function_privilege('service_role', 'flow_fill_charter_record(jsonb)', 'execute') as service`);
+    expect(fillRow).toEqual({
+      anon: false,
+      authenticated: false,
+      service: true,
+    });
+  });
+});
+
+describe("record fill (flow_fill_charter_record)", () => {
+  const SEEDED = "charter-a-2026-12-19";
+  const seeded = async () =>
+    (await charterAdminView()).amendments.find((a) => a.id === SEEDED)!;
+
+  it("fills only the null record fields of the imported amendment and its editions", async () => {
+    const before = await charterAdminView();
+    expect(fillableRecord(await seeded(), before.editions)).toEqual({
+      fields: [
+        "title",
+        "reason",
+        "proposedBy",
+        "proposedAt",
+        "resolvedAt",
+        "promulgatedAt",
+        "effectiveAt",
+      ],
+      editions: [
+        { id: "charter-e1", fields: ["promulgatedAt", "effectiveAt"] },
+      ],
+    });
+    const out = await fillCharterRecord(
+      SEEDED,
+      {
+        fields: {
+          title: "회장단 임기 개정",
+          reason: "임기를 학기에 맞춘다",
+          resolvedAt: "2026-12-12",
+          promulgatedAt: "2026-12-19",
+          effectiveAt: "2026-12-19",
+        },
+        editions: { "charter-e1": { effectiveAt: "2024-11-29" } },
+      },
+      admin,
+    );
+    expect(out.filled).toEqual([
+      "title",
+      "reason",
+      "resolvedAt",
+      "effectiveAt",
+      "promulgatedAt",
+      "charter-e1.effectiveAt",
+    ]);
+    const after = await charterAdminView();
+    const a = after.amendments.find((x) => x.id === SEEDED)!;
+    expect(a).toMatchObject({
+      title: "회장단 임기 개정",
+      reason: "임기를 학기에 맞춘다",
+      proposedBy: null,
+      proposedAt: null,
+      resolvedAt: "2026-12-12",
+      promulgatedAt: "2026-12-19",
+      effectiveAt: "2026-12-19",
+    });
+    const [e1, e2] = after.editions;
+    expect([e1.promulgatedAt, e1.effectiveAt]).toEqual([null, "2024-11-29"]);
+    expect([e2.promulgatedAt, e2.effectiveAt]).toEqual([
+      "2026-12-19",
+      "2026-12-19",
+    ]);
+    // 본문·부칙·초안은 그대로
+    expect(after.editions.map((e) => [e.body, e.addenda])).toEqual(
+      before.editions.map((e) => [e.body, e.addenda]),
+    );
+    expect(a.drafts).toEqual(
+      before.amendments.find((x) => x.id === SEEDED)!.drafts,
+    );
+    expect(
+      (await __auditRows()).find((r) => r.action === "charter.record-fill"),
+    ).toMatchObject({ actor: "adm", target_id: SEEDED });
+    await expectTablesValid();
+    expect(fillableRecord(a, after.editions)).toEqual({
+      fields: ["proposedBy", "proposedAt"],
+      editions: [{ id: "charter-e1", fields: ["promulgatedAt"] }],
+    });
+  });
+
+  it("never overwrites a value and refuses the title once it is no placeholder", async () => {
+    await fillCharterRecord(
+      SEEDED,
+      { fields: { title: "회장단 임기 개정", reason: "처음" }, editions: {} },
+      admin,
+    );
+    expect(
+      await codeOf(
+        fillCharterRecord(
+          SEEDED,
+          { fields: { reason: "덮어쓰기" }, editions: {} },
+          admin,
+        ),
+      ),
+    ).toMatch(/^CONFLICT: 이미 값이 있는 칸/);
+    expect(
+      await codeOf(
+        fillCharterRecord(
+          SEEDED,
+          { fields: { title: "다른 이름" }, editions: {} },
+          admin,
+        ),
+      ),
+    ).toMatch(/^CONFLICT/);
+    expect((await seeded()).reason).toBe("처음");
+  });
+
+  it("keeps the dates of the editions in their stored order", async () => {
+    // 이전 판만 날짜를 알면 날짜 순서에서 다음 판(모름)보다 뒤가 된다
+    expect(
+      await codeOf(
+        fillCharterRecord(
+          SEEDED,
+          {
+            fields: {},
+            editions: { "charter-e1": { effectiveAt: "2024-11-29" } },
+          },
+          admin,
+        ),
+      ),
+    ).toMatch(/^VALIDATION_FAILED: 날짜 순서/);
+    expect(
+      await codeOf(
+        fillCharterRecord(
+          SEEDED,
+          {
+            fields: { promulgatedAt: "2026-12-19", effectiveAt: "2026-12-18" },
+            editions: {},
+          },
+          admin,
+        ),
+      ),
+    ).toMatch(/^VALIDATION_FAILED: 날짜 순서/);
+    expect(
+      await codeOf(
+        fillCharterRecord(
+          SEEDED,
+          {
+            fields: { effectiveAt: "2024-01-01" },
+            editions: { "charter-e1": { effectiveAt: "2024-11-29" } },
+          },
+          admin,
+        ),
+      ),
+    ).toMatch(/^VALIDATION_FAILED: 날짜 순서/);
+    const { editions } = await charterAdminView();
+    expect(editions.map((e) => e.effectiveAt)).toEqual([null, null]);
+  });
+
+  it("refuses drafts, unrelated editions, non-admins and empty input", async () => {
+    const draft = await createAmendmentDraft(meta, ["charter"], "adm");
+    expect(
+      await codeOf(
+        fillCharterRecord(
+          draft.id,
+          { fields: { proposedAt: "2026-12-01" }, editions: {} },
+          admin,
+        ),
+      ),
+    ).toMatch(/^CONFLICT: 공포된 개정안만/);
+    expect(
+      await codeOf(
+        fillCharterRecord(
+          SEEDED,
+          {
+            fields: {},
+            editions: { "charter-e2": { effectiveAt: "2026-12-19" } },
+          },
+          admin,
+        ),
+      ),
+    ).toMatch(/^VALIDATION_FAILED: 이 개정안과 관계없는 판/);
+    expect(
+      await codeOf(
+        fillCharterRecord(SEEDED, { fields: {}, editions: {} }, admin),
+      ),
+    ).toMatch(/^VALIDATION_FAILED: 채울 값을/);
+    const member = await seedStudyActor("plain");
+    expect(
+      await codeOf(
+        fillCharterRecord(
+          SEEDED,
+          { fields: { reason: "x" }, editions: {} },
+          member,
+        ),
+      ),
+    ).toBe("FORBIDDEN");
+    expect(
+      await codeOf(
+        fillCharterRecord(
+          SEEDED,
+          { fields: { proposedAt: "2026-02-30" }, editions: {} },
+          admin,
+        ),
+      ),
+    ).toMatch(/^VALIDATION_FAILED/);
+    expect((await seeded()).reason).toBeNull();
+  });
+});
+
+describe("draft edit conflicts and promulgation authority", () => {
+  it("refuses a save made on a stale read and keeps the stored draft", async () => {
+    const a = await createAmendmentDraft(meta, ["charter"], "adm");
+    const first = await updateAmendmentDraft(
+      a.id,
+      { reason: "첫 저장" },
+      "adm",
+      { expectedVersion: amendmentVersion(a) },
+    );
+    expect(
+      await codeOf(
+        updateAmendmentDraft(a.id, { reason: "늦은 저장" }, "pres", {
+          expectedVersion: amendmentVersion(a),
+        }),
+      ),
+    ).toMatch(/^CONFLICT: 다른 관리자가/);
+    const stored = (await charterAdminView()).amendments.find(
+      (x) => x.id === a.id,
+    )!;
+    expect(stored.reason).toBe("첫 저장");
+    expect(amendmentVersion(stored)).toBe(amendmentVersion(first));
+  });
+
+  it("computes the same ref problems in the browser editor as on the server", async () => {
+    const a = await createAmendmentDraft(meta, ["charter"], "adm");
+    const draft = structuredClone(a.drafts[0]);
+    [...walk(draft.body)].find((n) => n.kind === "paragraph")!.text = [
+      { t: "없는 " },
+      { ref: "ngone0000000" },
+    ];
+    const { documents, editions } = await charterAdminView();
+    const latest = documents.map((d) => {
+      const e = latestEdition(editions.filter((x) => x.documentId === d.id))!;
+      return {
+        documentId: d.id,
+        title: d.title,
+        body: e.body,
+        addenda: e.addenda,
+      };
+    });
+    const browser = draftContexts(
+      [
+        {
+          documentId: draft.documentId,
+          newTitle: null,
+          body: draft.body,
+          addendum: draft.addendum,
+        },
+      ],
+      latest,
+    ).map((c) => ({
+      documentId: c.documentId,
+      problems: documentRefProblems(c.body, c.addenda, c.external),
+    }));
+    const server = draftRefProblems({ drafts: [draft] }, documents, editions);
+    expect(browser).toEqual(server);
+    expect(server[0].problems).toHaveLength(1);
+  });
+
+  it("tells a current-term 회장 admin apart from other admins", async () => {
+    expect(await promulgationAuthority("pres")).toEqual({
+      allowed: true,
+      reason: null,
+    });
+    expect(await promulgationAuthority("adm")).toEqual({
+      allowed: false,
+      reason: "not-president",
+    });
   });
 });
