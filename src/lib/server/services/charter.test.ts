@@ -21,7 +21,14 @@ import { AppError } from "$lib/server/core/errors";
 import { currentTerm } from "$lib/server/core/semester";
 import { nowKstIso } from "$lib/server/core/time";
 import type { AuthenticatedActor } from "$lib/server/core/actor";
-import { indexDocument, walk, type CharterNode } from "$lib/domain/charter";
+import {
+  documentRefProblems,
+  indexDocument,
+  latestEdition,
+  walk,
+  type CharterNode,
+} from "$lib/domain/charter";
+import { draftContexts } from "$lib/domain/charter-editor";
 import { seedStudyActor } from "./study-actor-fixture";
 import {
   charterAdminView,
@@ -487,6 +494,20 @@ describe("edition immutability", () => {
       has_function_privilege('authenticated', 'flow_promulgate_charter_amendment(jsonb)', 'execute') as authenticated,
       has_function_privilege('service_role', 'flow_promulgate_charter_amendment(jsonb)', 'execute') as service`);
     expect(row).toEqual({ anon: false, authenticated: false, service: true });
+    const fill = readFileSync(
+      "supabase/migrations/20261219000200_charter_record_fill.sql",
+      "utf8",
+    );
+    await __sql(`do $replay$ begin execute $file$${fill}$file$; end $replay$`);
+    const [fillRow] = await __sql<Record<string, boolean>>(`select
+      has_function_privilege('anon', 'flow_fill_charter_record(jsonb)', 'execute') as anon,
+      has_function_privilege('authenticated', 'flow_fill_charter_record(jsonb)', 'execute') as authenticated,
+      has_function_privilege('service_role', 'flow_fill_charter_record(jsonb)', 'execute') as service`);
+    expect(fillRow).toEqual({
+      anon: false,
+      authenticated: false,
+      service: true,
+    });
   });
 });
 
@@ -708,6 +729,42 @@ describe("draft edit conflicts and promulgation authority", () => {
     )!;
     expect(stored.reason).toBe("첫 저장");
     expect(amendmentVersion(stored)).toBe(amendmentVersion(first));
+  });
+
+  it("computes the same ref problems in the browser editor as on the server", async () => {
+    const a = await createAmendmentDraft(meta, ["charter"], "adm");
+    const draft = structuredClone(a.drafts[0]);
+    [...walk(draft.body)].find((n) => n.kind === "paragraph")!.text = [
+      { t: "없는 " },
+      { ref: "ngone0000000" },
+    ];
+    const { documents, editions } = await charterAdminView();
+    const latest = documents.map((d) => {
+      const e = latestEdition(editions.filter((x) => x.documentId === d.id))!;
+      return {
+        documentId: d.id,
+        title: d.title,
+        body: e.body,
+        addenda: e.addenda,
+      };
+    });
+    const browser = draftContexts(
+      [
+        {
+          documentId: draft.documentId,
+          newTitle: null,
+          body: draft.body,
+          addendum: draft.addendum,
+        },
+      ],
+      latest,
+    ).map((c) => ({
+      documentId: c.documentId,
+      problems: documentRefProblems(c.body, c.addenda, c.external),
+    }));
+    const server = draftRefProblems({ drafts: [draft] }, documents, editions);
+    expect(browser).toEqual(server);
+    expect(server[0].problems).toHaveLength(1);
   });
 
   it("tells a current-term 회장 admin apart from other admins", async () => {
