@@ -24,6 +24,13 @@
 
 개정 이력 페이지(`/about/charter/history/[period]`)는 아직 원문을 보여 주지 않는다(안내만 표시).
 
+## DB 이관 (진행 중, `docs/specs/2026-12-19-charter-db-design.md`)
+
+두 원본은 `node scripts/ops/ops-charter-import.ts --write`로 시드 마이그레이션
+`supabase/migrations/20261219000100_charter_seed.sql`(문서 1, 판 2, 2026-12-19 개정안 1)이 된다.
+같은 스크립트가 개정 후 판을 `charter-text.ts`와, `--verify-git c4be05a`이면 개정 전 판을 그 커밋의
+게시본과 글자까지 대조한다. 공개·관리자 화면이 DB로 옮겨질 때까지는 위의 코드 경로가 그대로 쓰인다.
+
 ## 2026-12-19 개정 요약
 
 - 제1조(목적) 신설 — 이후 조문 번호가 하나씩 밀림(옛 제1조부터 제30조까지 → 새 제2조부터 제31조까지).
