@@ -99,7 +99,10 @@
   const refProblems = $derived(
     contexts.map((c) => documentRefProblems(c.body, c.addenda, c.external)),
   );
+  // 계산용 Map·Set은 새로 만들어 통째로 바꾸는 값($derived·$state.raw)이라
+  // 반응형 프록시(SvelteMap/SvelteSet)가 필요 없다.
   const refProblemsHere = $derived.by(() => {
+    // eslint-disable-next-line svelte/prefer-svelte-reactivity
     const m = new Map<string, string[]>();
     for (const p of refProblems[active]) {
       const list = m.get(p.nodeId) ?? [];
@@ -126,6 +129,7 @@
   const targets = $derived(refTargets(ctx));
 
   const externalBefore = $derived.by(() => {
+    // eslint-disable-next-line svelte/prefer-svelte-reactivity
     const m = new Map<string, ExternalTarget>();
     for (const d of data.latest)
       if (d.documentId !== draft.documentId)
@@ -172,6 +176,7 @@
     dirty = true;
   }
   function open(id: string) {
+    // eslint-disable-next-line svelte/prefer-svelte-reactivity
     const next = new Set(opened);
     next.add(id);
     // 새 노드가 든 장·조도 펼친다
@@ -201,6 +206,7 @@
       changed: (id) => (area === "body" ? (changedIds.get(id) ?? null) : null),
       isOpen: (id) => opened.has(id),
       toggle: (id) => {
+        // eslint-disable-next-line svelte/prefer-svelte-reactivity
         const next = new Set(opened);
         if (next.has(id)) next.delete(id);
         else next.add(id);

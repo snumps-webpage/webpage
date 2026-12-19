@@ -194,14 +194,19 @@ describe("?/create", () => {
         bylawTitle: "",
         bylawBasisNodeId: "nope",
       }),
-    )) as { status: number; data: { issues: Record<string, string> } };
+    )) as unknown as {
+      status: number;
+      data: { issues: Record<string, string> };
+    };
     expect(out.status).toBe(400);
     expect(out.data.issues).toMatchObject({
       title: "개정명을 적어 주세요.",
       resolvedAt: "의결일이 발의일보다 앞입니다.",
       bylawTitle: "새 세칙의 이름을 적어 주세요.",
     });
-    const none = (await listActions.create(post(adm(), { ...metaFields }))) as {
+    const none = (await listActions.create(
+      post(adm(), { ...metaFields }),
+    )) as unknown as {
       status: number;
       data: { issues: Record<string, string> };
     };
@@ -218,7 +223,7 @@ describe("?/create", () => {
         ...metaFields,
         documentIds: ["charter"],
       }),
-    )) as { status: number };
+    )) as unknown as { status: number };
     expect(out.status).toBe(403);
     expect(await amendmentCount()).toBe(1);
   });
@@ -273,7 +278,7 @@ describe("?/save", () => {
         },
         { id: a.id },
       ),
-    )) as { operation: string; version: string };
+    )) as unknown as { operation: string; version: string };
     expect(out.operation).toBe("saved");
     const stored = (await charterAdminView()).amendments.find(
       (x) => x.id === a.id,
@@ -310,7 +315,7 @@ describe("?/save", () => {
         },
         { id: a.id },
       ),
-    )) as {
+    )) as unknown as {
       status: number;
       data: { conflict: boolean; message: string; currentVersion: string };
     };
@@ -342,7 +347,10 @@ describe("?/save", () => {
     ]) {
       const out = (await editActions.save(
         post(adm(), { ...fields, version: v }, { id: a.id }),
-      )) as { status: number; data: { issues: Record<string, string> } };
+      )) as unknown as {
+        status: number;
+        data: { issues: Record<string, string> };
+      };
       expect(out.status).toBe(400);
       expect(Object.keys(out.data.issues).length).toBeGreaterThan(0);
     }
@@ -360,7 +368,7 @@ describe("?/save", () => {
         { ...metaFields, drafts: editsOf([]), version: amendmentVersion(a) },
         { id: a.id },
       ),
-    )) as { status: number };
+    )) as unknown as { status: number };
     expect(out.status).toBe(403);
   });
 });
@@ -370,9 +378,11 @@ describe("?/withdraw", () => {
     const a = await draft();
     const refused = (await listActions.withdraw(
       post(localsFor("plain", false), { id: a.id }),
-    )) as { status: number };
+    )) as unknown as { status: number };
     expect(refused.status).toBe(403);
-    const out = (await listActions.withdraw(post(adm(), { id: a.id }))) as {
+    const out = (await listActions.withdraw(
+      post(adm(), { id: a.id }),
+    )) as unknown as {
       operation: string;
     };
     expect(out.operation).toBe("withdrawn");
@@ -418,7 +428,9 @@ describe("?/promulgate", () => {
 
   it("refuses another admin on the server (not only by hiding the button)", async () => {
     const a = await draft();
-    const out = (await promulgate(adm(), a.id, { sendMail: "on" })) as {
+    const out = (await promulgate(adm(), a.id, {
+      sendMail: "on",
+    })) as unknown as {
       status: number;
       data: { error: string; message: string };
     };
@@ -458,13 +470,18 @@ describe("?/promulgate", () => {
     const a = await draft();
     const early = (await promulgate(pres(), a.id, {
       effectiveAt: "2000-01-01",
-    })) as { status: number; data: { issues: Record<string, string> } };
+    })) as unknown as {
+      status: number;
+      data: { issues: Record<string, string> };
+    };
     expect(early.data.issues.effectiveAt).toMatch(/앞설 수 없습니다/);
     const unconfirmed = (await promulgate(pres(), a.id, {
       confirmed: "",
-    })) as { status: number };
+    })) as unknown as { status: number };
     expect(unconfirmed.status).toBe(400);
-    const stale = (await promulgate(pres(), a.id, { version: "old" })) as {
+    const stale = (await promulgate(pres(), a.id, {
+      version: "old",
+    })) as unknown as {
       status: number;
     };
     expect(stale.status).toBe(409);
@@ -487,7 +504,7 @@ describe("?/promulgate", () => {
         { id: a.id },
       ),
     );
-    const out = (await promulgate(pres(), a.id)) as {
+    const out = (await promulgate(pres(), a.id)) as unknown as {
       status: number;
       data: { message: string };
     };
@@ -513,7 +530,7 @@ describe("?/fill", () => {
         },
         { id: "charter-a-2026-12-19" },
       ),
-    )) as { operation: string; filled: string[] };
+    )) as unknown as { operation: string; filled: string[] };
     expect(out.operation).toBe("filled");
     expect(out.filled.sort()).toEqual(
       [
@@ -537,7 +554,7 @@ describe("?/fill", () => {
         },
         { id: "charter-a-2026-12-19" },
       ),
-    )) as { status: number; data: { message: string } };
+    )) as unknown as { status: number; data: { message: string } };
     expect(again.status).toBe(409);
     expect(again.data.message).toMatch(/이미 값이 있는 칸/);
   });
@@ -557,7 +574,10 @@ describe("?/fill", () => {
         },
         { id: "charter-a-2026-12-19" },
       ),
-    )) as { status: number; data: { issues: Record<string, string> } };
+    )) as unknown as {
+      status: number;
+      data: { issues: Record<string, string> };
+    };
     expect(bad.status).toBe(400);
     expect(bad.data.issues.proposedAt).toMatch(/날짜 형식/);
     const refused = (await editActions.fill(
@@ -566,7 +586,7 @@ describe("?/fill", () => {
         { reason: "x" },
         { id: "charter-a-2026-12-19" },
       ),
-    )) as { status: number };
+    )) as unknown as { status: number };
     expect(refused.status).toBe(403);
     const a = (await charterAdminView()).amendments[0];
     expect([a.reason, a.proposedAt]).toEqual([null, null]);
