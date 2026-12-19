@@ -20,6 +20,11 @@ import { MailBroadcastDraftSchema } from "./mail-broadcast-draft";
 import { RoleTitleSchema } from "./role-title";
 import { ExecutiveProfileSchema } from "./executive-profile";
 import { SpeakerSchema } from "./speaker";
+import {
+  CharterAmendmentSchema,
+  CharterDocumentSchema,
+  CharterEditionSchema,
+} from "./charter";
 
 /**
  * The table registry — which documents app_tables holds and what shape each
@@ -61,6 +66,11 @@ export const TABLES = {
   "role-titles": RoleTitleSchema,
   // 역대 회장단 공개 프로필 (본인·관리자가 필드별 공개 방식을 고른다)
   "executive-profiles": ExecutiveProfileSchema,
+  // 회칙·세칙 (docs/specs/2026-12-19-charter-db-design.md). 판은 불변 —
+  // 공포 흐름(flow_promulgate_charter_amendment)과 이관 시드만 쓴다.
+  "charter-documents": CharterDocumentSchema,
+  "charter-editions": CharterEditionSchema,
+  "charter-amendments": CharterAmendmentSchema,
 } as const;
 
 export type TableName = keyof typeof TABLES;
@@ -97,3 +107,4 @@ export * from "./mail-broadcast-draft";
 export * from "./role-title";
 export * from "./executive-profile";
 export * from "./speaker";
+export * from "./charter";

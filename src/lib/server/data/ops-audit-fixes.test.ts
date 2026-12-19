@@ -117,7 +117,11 @@ describe("operator audit regressions", () => {
       { doc: unknown },
     ][]) {
       if (name === "members" || name === "private-info") continue; // untouched operational controls
-      const decoded = envelope(TABLES[name].strict()).safeParse(stored.doc);
+      const schema = TABLES[name];
+      // Row-level refinements (charter-*) wrap the object; strict is inside.
+      const decoded = envelope(
+        "strict" in schema ? schema.strict() : schema,
+      ).safeParse(stored.doc);
       expect(decoded.success, `${name}: ${decoded.error?.message}`).toBe(true);
       if (decoded.success) expect(decoded.data).toEqual(stored.doc);
     }
