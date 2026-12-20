@@ -49,7 +49,7 @@
       fill-opacity="0.45"
     >
       <text x="1100" y="980">1</text>
-      <text x="300" y="600">0.618</text>
+      <text x="540" y="50">0.618</text>
       <text x="410" y="980">0.382</text>
     </g>
   </svg>
