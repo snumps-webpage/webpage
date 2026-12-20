@@ -4,7 +4,6 @@
   import DashboardProfilePanel from "$lib/components/dashboard/DashboardProfilePanel.svelte";
   import DashboardWorkSummary from "$lib/components/dashboard/DashboardWorkSummary.svelte";
   import GuestLanding from "$lib/components/dashboard/GuestLanding.svelte";
-  import { toExecutiveRoster } from "$lib/domain/executive-roster";
   import ManuscriptHeader from "$lib/components/ManuscriptHeader.svelte";
   import { MANUSCRIPT } from "$lib/constants";
 
@@ -98,16 +97,10 @@
       </div>
     </article>
   {:else}
-    <GuestLanding
-      executives={toExecutiveRoster(page.data.executives)}
-      executivesLoaded={page.data.executives != null}
-    />
+    <GuestLanding />
   {/if}
 {:else}
-  <GuestLanding
-    executives={toExecutiveRoster(page.data.executives)}
-    executivesLoaded={page.data.executives != null}
-  />
+  <GuestLanding />
 {/if}
 
 <style>
