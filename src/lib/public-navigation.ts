@@ -120,3 +120,88 @@ export const ARCHIVE_DIRECTORY: PublicDirectoryEntry[] = [
     status: "source-pending",
   },
 ];
+
+/** Who is looking at the site chrome — decides which header links exist. */
+export interface SiteViewer {
+  /** signed in and not withdrawn */
+  member: boolean;
+  admin: boolean;
+  /** has events to take attendance for (PRES-03) */
+  presenter: boolean;
+}
+
+interface NavLink {
+  href: string;
+  label: string;
+  mono?: boolean;
+}
+
+/**
+ * Header links (wide screens) and the grouped narrow-screen menu. The link
+ * set is the one the old nav had (About, Archive, Members; Seminar, Study,
+ * Attendance, Settings for members; Admin for admins) plus 회칙 and the
+ * seminar archive for guests, in Korean.
+ */
+export function siteNavigation(viewer: SiteViewer) {
+  const items: NavLink[] = viewer.member
+    ? [
+        { href: "/", label: "내 활동" },
+        { href: "/seminar/apply", label: "세미나 개설" },
+        { href: "/study", label: "스터디" },
+        ...(viewer.presenter
+          ? [{ href: "/events/manage", label: "출석 관리" }]
+          : []),
+        { href: "/about", label: "소개" },
+        { href: "/archive", label: "아카이브" },
+        { href: "/members", label: "회원" },
+        { href: "/settings/notifications", label: "설정" },
+        ...(viewer.admin
+          ? [{ href: "/admin", label: "ADMIN", mono: true }]
+          : []),
+      ]
+    : [
+        { href: "/about", label: "소개" },
+        { href: "/about/charter", label: "회칙" },
+        { href: "/archive", label: "아카이브" },
+        { href: "/archive/seminars", label: "세미나" },
+        { href: "/members", label: "회원" },
+      ];
+
+  const groups: { label: string; items: NavLink[] }[] = [
+    {
+      label: "공개",
+      items: [
+        { href: "/about", label: "동아리 소개" },
+        { href: "/about/charter", label: "회칙" },
+        { href: "/about/executives", label: "역대 회장단" },
+        { href: "/archive", label: "활동 아카이브" },
+        { href: "/archive/seminars", label: "세미나 기록" },
+        { href: "/members", label: "회원 명단" },
+      ],
+    },
+  ];
+  if (viewer.member)
+    groups.push({
+      label: "회원",
+      items: [
+        { href: "/", label: "내 활동" },
+        { href: "/study", label: "내 스터디" },
+        { href: "/seminar/apply", label: "세미나 개설" },
+        ...(viewer.presenter
+          ? [{ href: "/events/manage", label: "발표 출석 관리" }]
+          : []),
+        { href: "/settings/notifications", label: "회원 설정" },
+      ],
+    });
+  if (viewer.member && viewer.admin)
+    groups.push({
+      label: "관리",
+      items: [
+        { href: "/admin", label: "관리자 대시보드" },
+        { href: "/admin/seminars", label: "세미나 운영" },
+        { href: "/admin/activities", label: "활동 기록" },
+        { href: "/admin/gallery", label: "갤러리 관리" },
+      ],
+    });
+  return { items, groups };
+}
