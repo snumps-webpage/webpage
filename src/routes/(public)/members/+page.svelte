@@ -1,7 +1,11 @@
 <script lang="ts">
   import MemberActivityDialog from "$lib/components/MemberActivityDialog.svelte";
-  import ManuscriptHeader from "$lib/components/ManuscriptHeader.svelte";
-  import { MANUSCRIPT } from "$lib/constants";
+  import PublicPage from "$lib/components/public/PublicPage.svelte";
+  import DataTable from "$lib/components/paper/DataTable.svelte";
+  import Button from "$lib/components/paper/Button.svelte";
+  import Notice from "$lib/components/paper/Notice.svelte";
+  import Tag from "$lib/components/paper/Tag.svelte";
+  import type { TableColumn } from "$lib/components/paper/types";
   import {
     MEMBER_STANDING_LABELS,
     MEMBER_VIEWS,
@@ -52,6 +56,29 @@
     );
   });
 
+  const columns: TableColumn[] = [
+    { id: "no", label: "No.", mono: true, narrow: "hide" },
+    { id: "name", label: "이름", rowHeader: true },
+    { id: "standing", label: "지위", narrow: "inline", hideLabel: true },
+    { id: "dept", label: "학과", narrow: "inline", hideLabel: true },
+    { id: "joined", label: "가입일", mono: true, narrow: "inline" },
+    {
+      id: "seminars",
+      label: "주최 세미나",
+      align: "end",
+      mono: true,
+      narrow: "inline",
+    },
+    {
+      id: "studies",
+      label: "주최 스터디",
+      align: "end",
+      mono: true,
+      narrow: "inline",
+    },
+    { id: "roles", label: "임원 이력" },
+  ];
+
   /** 0은 '—' (D-000068) */
   function countLabel(count: number) {
     return count ? String(count) : "—";
@@ -72,14 +99,8 @@
   />
 </svelte:head>
 
-<article class="paper-document public-member-paper">
-  <ManuscriptHeader
-    title="회원 명단"
-    subtitle="Public Member Register"
-    figure={MANUSCRIPT.FIGURES.PUBLIC_MEMBERS}
-  />
-
-  <div class="intro-row">
+<PublicPage title="회원 명단" meta="공개 명부">
+  {#snippet lead()}
     <p>
       이름·학과·가입일·학기별 직책, 회원 지위와 세미나·스터디 주최, 활동 참석
       기록을 공개합니다. 연락처와 관리자 권한은 포함하지 않습니다. 회원 지위는
@@ -90,107 +111,89 @@
       세미나 진행·참석, 4회 이상 진행된 스터디의 과반 참석, 회식·회의 등 동아리
       활동 참석을 세고, 아직 열리지 않은 활동은 세지 않습니다.
     </p>
-    <a class="paper-btn" href="/about/executives">역대 회장단</a>
-  </div>
+  {/snippet}
+  {#snippet actions()}
+    <Button href="/about/executives">역대 회장단</Button>
+  {/snippet}
 
   {#if data.dataAvailable}
-    <div class="view-toggle" role="group" aria-label="명단 보기">
-      {#each MEMBER_VIEWS as option (option)}
-        <button
-          type="button"
-          class="paper-btn small"
-          class:primary={view === option}
-          aria-pressed={view === option}
-          onclick={() => (view = option)}>{MEMBER_VIEW_LABELS[option]}</button
-        >
-      {/each}
+    <div class="tools">
+      <div class="view-toggle" role="group" aria-label="명단 보기">
+        {#each MEMBER_VIEWS as option (option)}
+          <button
+            type="button"
+            class="p-btn view-btn"
+            class:p-btn--primary={view === option}
+            aria-pressed={view === option}
+            onclick={() => (view = option)}>{MEMBER_VIEW_LABELS[option]}</button
+          >
+        {/each}
+      </div>
+
+      <div class="search-panel">
+        <label class="p-label" for="public-member-search">명단 검색</label>
+        <div class="search-row">
+          <input
+            id="public-member-search"
+            class="p-input"
+            type="search"
+            bind:value={query}
+            placeholder="이름, 학과, 가입일, 지위, 학기 또는 직책"
+          />
+          <span class="count" aria-live="polite"
+            >{filteredMembers.length} / {viewMembers.length}</span
+          >
+        </div>
+      </div>
     </div>
 
-    <section class="search-panel">
-      <label class="paper-label" for="public-member-search">명단 검색</label>
-      <input
-        id="public-member-search"
-        type="search"
-        bind:value={query}
-        placeholder="이름, 학과, 가입일, 지위, 학기 또는 직책"
-      />
-      <span>{filteredMembers.length} / {viewMembers.length}</span>
-    </section>
-
-    <div class="member-table-wrap">
-      <table class="member-register">
-        <thead>
-          <tr>
-            <th scope="col">No.</th>
-            <th scope="col">이름</th>
-            <th scope="col">지위</th>
-            <th scope="col">학과</th>
-            <th scope="col">가입일</th>
-            <th scope="col">주최 세미나</th>
-            <th scope="col">주최 스터디</th>
-            <th scope="col">임원 이력</th>
-          </tr>
-        </thead>
-        <tbody>
-          {#each filteredMembers as member, index (member.id)}
-            <tr>
-              <td class="col-no">{String(index + 1).padStart(3, "0")}</td>
-              <th scope="row" class="col-name"
-                ><a
-                  href={`/members/${encodeURIComponent(member.id)}`}
-                  aria-haspopup="dialog"
-                  onclick={(event) => openActivity(event, member)}
-                  >{member.name}</a
-                ></th
-              >
-              <td class="col-standing">
-                <span
-                  class="standing-chip"
-                  class:current={inMemberView(member.standing, "current")}
-                  >{MEMBER_STANDING_LABELS[member.standing]}</span
-                >
-              </td>
-              <td class="col-dept">{member.department}</td>
-              <td class="col-joined">
-                <time datetime={member.joinedAt ?? undefined}
-                  >{joinedLabel(member.joinedAt)}</time
-                >
-              </td>
-              <td
-                class="count col-hosted col-hosted-seminars"
-                data-label="주최 세미나">{countLabel(member.hostedSeminars)}</td
-              >
-              <td
-                class="count col-hosted col-hosted-studies"
-                data-label="주최 스터디">{countLabel(member.hostedStudies)}</td
-              >
-              <td class="col-roles">
-                {#each member.roles as role (`${role.term}-${role.title}`)}
-                  <span class="role-chip">{role.term} {role.title}</span>
-                {:else}
-                  <span class="muted">—</span>
-                {/each}
-              </td>
-            </tr>
+    <DataTable
+      {columns}
+      rows={filteredMembers}
+      rowId={(m) => m.id}
+      number={1}
+      caption="공개 회원 명부"
+      empty="검색 결과가 없습니다."
+      class="member-register"
+    >
+      {#snippet cell(member, col, index)}
+        {#if col.id === "no"}{String(index + 1).padStart(3, "0")}
+        {:else if col.id === "name"}<a
+            href={`/members/${encodeURIComponent(member.id)}`}
+            aria-haspopup="dialog"
+            onclick={(event) => openActivity(event, member)}>{member.name}</a
+          >
+        {:else if col.id === "standing"}<Tag
+            tone={inMemberView(member.standing, "current")
+              ? "accent"
+              : "neutral"}>{MEMBER_STANDING_LABELS[member.standing]}</Tag
+          >
+        {:else if col.id === "dept"}{member.department}
+        {:else if col.id === "joined"}<time
+            datetime={member.joinedAt ?? undefined}
+            >{joinedLabel(member.joinedAt)}</time
+          >
+        {:else if col.id === "seminars"}{countLabel(member.hostedSeminars)}
+        {:else if col.id === "studies"}{countLabel(member.hostedStudies)}
+        {:else}
+          {#each member.roles as role (`${role.term}-${role.title}`)}
+            <span class="role">{role.term} {role.title}</span>
           {:else}
-            <tr class="empty-row"
-              ><td colspan="8" class="empty-state">검색 결과가 없습니다.</td
-              ></tr
-            >
+            <span class="muted">—</span>
           {/each}
-        </tbody>
-      </table>
-    </div>
+        {/if}
+      {/snippet}
+    </DataTable>
 
     <p class="freshness">
       조회 기준 {new Date(data.generatedAt).toLocaleString("ko-KR")}
     </p>
   {:else}
-    <p class="unavailable">
-      명단을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.
-    </p>
+    <Notice tone="error" role="alert"
+      >명단을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.</Notice
+    >
   {/if}
-</article>
+</PublicPage>
 
 {#if selectedMember}
   {#key selectedMember.id}
@@ -202,215 +205,78 @@
 {/if}
 
 <style>
-  .public-member-paper {
-    width: min(100%, 1120px);
-  }
-  .intro-row {
+  .tools {
     display: flex;
-    align-items: center;
+    flex-wrap: wrap;
+    align-items: end;
     justify-content: space-between;
-    gap: 1rem;
-    margin-bottom: 1rem;
-  }
-  .intro-row p {
-    max-width: 48rem;
-    margin: 0;
-    color: var(--latex-muted);
-    font-size: 0.82rem;
-    line-height: 1.65;
+    gap: 16px 24px;
+    margin-bottom: 24px;
   }
   .view-toggle {
     display: flex;
-    gap: 0.4rem;
-    margin-bottom: 0.6rem;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .view-btn {
+    min-height: 40px;
+    padding-inline: 12px;
+    border-color: var(--rule);
+    font-size: 0.875rem;
+    font-weight: 400;
+  }
+  .view-btn[aria-pressed="true"] {
+    border-color: var(--accent);
   }
   .search-panel {
-    position: relative;
-    margin-bottom: 0.9rem;
-    padding: 0.85rem;
-    border: 1px solid var(--latex-rule);
+    flex: 1 1 18rem;
+    max-width: 26rem;
   }
-  .search-panel input {
-    width: 100%;
-    padding-right: 5rem;
-  }
-  .search-panel > span {
-    position: absolute;
-    right: 1.5rem;
-    bottom: 1.55rem;
-    color: var(--latex-muted);
-    font-family: var(--font-mono);
-    font-size: 0.62rem;
-    font-weight: 700;
-  }
-  .member-table-wrap {
-    overflow-x: auto;
-    border: 1px solid var(--latex-rule);
-  }
-  table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 0.78rem;
-  }
-  th,
-  td {
-    padding: 0.62rem 0.65rem;
-    border-right: 1px solid var(--latex-rule);
-    border-bottom: 1px solid var(--latex-rule);
-    text-align: left;
-    vertical-align: top;
-  }
-  tr:last-child th,
-  tr:last-child td {
-    border-bottom: 0;
-  }
-  th:last-child,
-  td:last-child {
-    border-right: 0;
-  }
-  thead th,
-  tbody td:first-child {
-    color: var(--latex-muted);
-    font-family: var(--font-mono);
-    font-size: 0.6rem;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-  }
-  tbody th {
-    font-size: 0.88rem;
-    font-weight: 570;
-  }
-  tbody th a {
-    color: var(--latex-text);
+  .search-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
   }
   .count {
     font-family: var(--font-mono);
-    font-size: 0.72rem;
+    font-size: var(--text-sm);
+    color: var(--meta);
     white-space: nowrap;
   }
-  .standing-chip {
-    display: inline-flex;
-    padding: 0.14rem 0.32rem;
-    border: 1px solid var(--latex-rule);
-    color: var(--latex-muted);
-    font-size: 0.62rem;
-    font-weight: 650;
-    white-space: nowrap;
+  :global(.member-register th a) {
+    color: var(--ink);
+    text-decoration-color: var(--rule-button);
   }
-  .standing-chip.current {
-    border-color: var(--latex-text);
-    color: var(--latex-text);
+  :global(.member-register th a:hover) {
+    color: var(--accent);
   }
-  .role-chip {
-    display: inline-flex;
-    margin: 0 0.3rem 0.3rem 0;
-    padding: 0.18rem 0.3rem;
-    background: color-mix(in srgb, var(--latex-rule) 12%, transparent);
-    font-size: 0.65rem;
+  .role {
+    display: inline-block;
+    margin-right: 10px;
     white-space: nowrap;
   }
   .muted {
-    color: var(--latex-muted);
+    color: var(--meta);
   }
-  .empty-state,
-  .unavailable {
-    margin: 0;
-    padding: 1.5rem;
-    border: 0;
-    color: var(--latex-muted);
-    text-align: center;
+  .freshness {
+    margin: 12px 0 0;
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    color: var(--meta);
+    text-align: right;
   }
-  .unavailable {
-    border: 1px dashed var(--latex-rule);
-  }
-  @media (max-width: 720px) {
-    .intro-row {
-      align-items: stretch;
-      flex-direction: column;
-    }
-    .intro-row a {
+  @media (max-width: 599px) {
+    .view-toggle {
+      flex-wrap: nowrap;
+      overflow-x: auto;
       width: 100%;
+      padding-bottom: 4px;
     }
-    .view-toggle .paper-btn {
-      flex: 1;
+    .view-btn {
+      flex: 0 0 auto;
     }
-    .member-table-wrap {
-      border: 0;
-      overflow: visible;
-    }
-    .member-register thead {
-      display: none;
-    }
-    .member-register,
-    .member-register tbody {
-      display: grid;
-      gap: 0.55rem;
-    }
-    .member-register tbody tr:not(.empty-row) {
-      display: grid;
-      grid-template-columns: auto 1fr auto;
-      grid-template-areas:
-        "no name standing"
-        "dept dept joined"
-        "hosted1 hosted2 hosted2"
-        "roles roles roles";
-      gap: 0.35rem 0.6rem;
-      padding: 0.7rem;
-      border: 1px solid var(--latex-rule);
-      align-items: baseline;
-    }
-    .member-register tbody tr.empty-row,
-    .member-register tbody tr.empty-row td {
-      display: block;
-      border: 0;
-    }
-    .member-register tbody th,
-    .member-register tbody td {
-      padding: 0;
-      border: 0;
-    }
-    .col-no {
-      grid-area: no;
-    }
-    .col-name {
-      grid-area: name;
-      font-size: 0.98rem;
-    }
-    .col-standing {
-      grid-area: standing;
-      justify-self: end;
-    }
-    .col-dept {
-      grid-area: dept;
-      color: var(--latex-muted);
-      font-size: 0.72rem;
-    }
-    .col-joined {
-      grid-area: joined;
-      justify-self: end;
-      color: var(--latex-muted);
-      font-family: var(--font-mono);
-      font-size: 0.58rem;
-    }
-    .col-hosted-seminars {
-      grid-area: hosted1;
-    }
-    .col-hosted-studies {
-      grid-area: hosted2;
-    }
-    .col-hosted {
-      padding-top: 0.45rem;
-      border-top: 1px solid var(--latex-rule);
-      color: var(--latex-muted);
-      font-size: 0.66rem;
-    }
-    .col-hosted::before {
-      content: attr(data-label) " ";
-    }
-    .col-roles {
-      grid-area: roles;
-      padding-top: 0.45rem;
-      border-top: 1px solid var(--latex-rule);
+    .search-panel {
+      max-width: none;
     }
   }
 </style>

@@ -1,9 +1,10 @@
 <script lang="ts">
-  import ManuscriptHeader from "$lib/components/ManuscriptHeader.svelte";
-  import PublicDirectoryNav from "$lib/components/public/PublicDirectoryNav.svelte";
+  import PublicPage from "$lib/components/public/PublicPage.svelte";
   import CharterText from "$lib/components/charter/CharterText.svelte";
+  import Golden from "$lib/components/paper/Golden.svelte";
+  import SectionHeading from "$lib/components/paper/SectionHeading.svelte";
+  import Tag from "$lib/components/paper/Tag.svelte";
   import { dateText } from "$lib/charter-view";
-  import { ABOUT_NAV } from "$lib/public-navigation";
   import type { PageData } from "./$types";
 
   type Part = { text: string; changed: boolean };
@@ -35,16 +36,14 @@
   {/if}
 {/snippet}
 
-<article class="paper-document archive-paper">
-  <ManuscriptHeader
-    title={a.title}
-    subtitle="Promulgation of Charter Amendment"
-    figure="Document P-4d · Amendment"
-  />
-  <PublicDirectoryNav items={[...ABOUT_NAV]} />
-
-  <section class="promulgation" aria-label="공포문">
-    <h2>공포문</h2>
+<PublicPage title={a.title} meta="회칙 개정 · 공포문" section="about">
+  <Golden
+    as="section"
+    class="promulgation"
+    aria-label="공포문"
+    asideLandmark={false}
+  >
+    <SectionHeading number="§1">공포문</SectionHeading>
     <dl>
       <dt>개정명</dt>
       <dd>{a.title}</dd>
@@ -69,31 +68,40 @@
         {dateText(a.effectiveAt)}
       </dd>
     </dl>
-    <h3>개정 이유</h3>
+    <SectionHeading level={3} number="1.1">개정 이유</SectionHeading>
     {#if a.reason}
       <p class="reason">{a.reason}</p>
     {:else}
       <p class="reason missing">기록 없음</p>
     {/if}
-  </section>
+    {#snippet aside()}
+      <p class="aside-links">
+        <a href="/about/charter/history">개정 이력</a><br />
+        <a href="/about/charter">현행 회칙</a>
+      </p>
+    {/snippet}
+  </Golden>
 
-  {#each data.changes as c (c.editionHref)}
+  {#each data.changes as c, ci (c.editionHref)}
     <section class="comparison">
-      <h2>
+      <SectionHeading number="§{ci + 2}">
         신구조문대비표{#if data.changes.length > 1 || c.documentTitle !== "회칙"}
           — {c.documentTitle}{/if}
-      </h2>
+      </SectionHeading>
       <p class="links">
-        {#if c.baseEditionHref}<a href={c.baseEditionHref}>개정 전 전문</a> ·
-        {/if}<a href={c.editionHref}>개정 후 전문</a> ·
+        {#if c.baseEditionHref}<a href={c.baseEditionHref}>개정 전 전문</a
+          >&nbsp;·&nbsp;{/if}<a href={c.editionHref}>개정 후 전문</a> ·
         <a href={c.documentHref}>현행 {c.documentTitle}</a>
       </p>
 
       {#if c.rows.length === 0}
         <p class="links">바뀐 조문이 없습니다.</p>
       {:else}
-        <div class="paper-table-container">
-          <table class="paper-table diff-table">
+        <div class="p-table-wrap">
+          <table class="p-table diff-table">
+            <caption
+              ><span class="p-mono">표 {ci + 1}</span> · 신구조문대비표</caption
+            >
             <thead>
               <tr>
                 <th scope="col">개정 전</th>
@@ -108,7 +116,7 @@
                   </td>
                   <td class="new" data-side="개정 후">
                     {@render side(r.new, "ins", "〈삭제〉")}
-                    {#if r.moved}<span class="note">이동</span>{/if}
+                    {#if r.moved}<Tag tone="muted" class="note">이동</Tag>{/if}
                   </td>
                 </tr>
               {/each}
@@ -126,72 +134,64 @@
 
       {#if c.addendum.length > 0}
         <section class="addendum">
-          <h2>부칙</h2>
+          <SectionHeading size="md">부칙</SectionHeading>
           <CharterText nodes={c.addendum} marks={false} />
         </section>
       {/if}
     </section>
   {/each}
 
-  <p class="links back">
-    <a href="/about/charter/history">← 개정 이력</a>
+  <p class="back">
+    <a class="p-more" href="/about/charter/history">← 개정 이력</a>
   </p>
-</article>
+</PublicPage>
 
 <style>
-  .promulgation h2,
-  .comparison h2 {
-    margin: 0 0 0.6rem;
-    padding-bottom: 0.35rem;
-    border-bottom: 2px solid var(--latex-rule);
-    font-size: 1.05rem;
-    font-weight: 570;
-  }
-  .promulgation h3 {
-    margin: 0.9rem 0 0.3rem;
-    font-size: 0.85rem;
-    font-weight: 570;
-  }
   dl {
     display: grid;
-    grid-template-columns: max-content 1fr;
-    gap: 0.25rem 1rem;
-    margin: 0;
-    font-size: 0.83rem;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 4px 20px;
+    margin: 14px 0 24px;
+    padding: 12px 0;
+    border-top: 2px solid var(--rule-strong);
+    border-bottom: 2px solid var(--rule-strong);
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
   }
   dt {
-    color: var(--latex-muted);
     font-family: var(--font-mono);
-    font-size: 0.72rem;
-    line-height: 1.6rem;
+    font-size: var(--text-sm);
+    line-height: 1.9;
+    color: var(--meta);
   }
   dd {
     margin: 0;
-    line-height: 1.6rem;
+    line-height: 1.9;
   }
   .date {
     font-family: var(--font-mono);
-    font-size: 0.78rem;
   }
   .missing {
-    color: var(--latex-muted);
+    color: var(--meta);
+    font-family: var(--font-sans);
   }
   .reason {
-    margin: 0;
-    font-size: 0.83rem;
-    line-height: 1.8;
+    margin: 8px 0 0;
+    line-height: var(--leading-read);
     white-space: pre-line;
   }
+  .aside-links {
+    margin: 0;
+    line-height: 2;
+  }
   .comparison {
-    margin-top: 2rem;
+    margin-top: 48px;
   }
   .links {
-    margin: 0 0 0.5rem;
-    color: var(--latex-muted);
-    font-size: 0.75rem;
-  }
-  .links a {
-    color: var(--latex-accent);
+    margin: 8px 0 16px;
+    font-family: var(--font-sans);
+    font-size: var(--text-sm);
+    color: var(--ink-3);
   }
   .diff-table {
     table-layout: fixed;
@@ -200,70 +200,77 @@
     width: 50%;
   }
   .diff-table td {
-    vertical-align: top;
-    font-size: 0.82rem;
-    line-height: 1.75;
+    font-family: var(--font-serif);
+    font-size: 0.9375rem;
+    line-height: 1.85;
     overflow-wrap: anywhere;
   }
+  .diff-table td.old {
+    padding-right: 20px;
+  }
   .cite {
-    margin-right: 0.35rem;
-    color: var(--latex-accent);
+    margin-right: 6px;
     font-family: var(--font-mono);
-    font-size: 0.72rem;
+    font-size: 0.85em;
+    color: var(--accent);
   }
   .title {
-    margin-right: 0.35rem;
-    font-weight: 570;
+    margin-right: 6px;
+    font-weight: 600;
   }
   .text {
     display: block;
   }
   .diff-empty {
-    color: var(--latex-muted);
     font-family: var(--font-mono);
-    font-size: 0.75rem;
+    font-size: var(--text-sm);
+    color: var(--meta);
   }
   ins {
-    background: color-mix(in srgb, var(--latex-accent) 16%, transparent);
+    background: var(--accent-wash);
     text-decoration: underline;
-    text-decoration-color: var(--latex-accent);
+    text-decoration-color: var(--accent);
+    text-underline-offset: 0.18em;
   }
   del {
-    background: color-mix(in srgb, var(--latex-muted) 14%, transparent);
-    color: var(--latex-muted);
+    color: var(--ink-3);
+    text-decoration-color: var(--ink-3);
   }
   tr.added td.new,
   tr.removed td.old {
-    background: color-mix(in srgb, var(--latex-accent) 5%, transparent);
+    background: color-mix(in srgb, var(--accent) 4%, transparent);
   }
-  .note {
-    margin-left: 0.3rem;
-    padding: 0.02rem 0.3rem;
-    border: 1px solid var(--latex-rule);
-    color: var(--latex-muted);
-    font-family: var(--font-mono);
-    font-size: 0.6rem;
-    white-space: nowrap;
+  :global(.diff-table .note) {
+    margin-left: 6px;
   }
   .renumbered {
-    margin: 0.4rem 0 0;
-    color: var(--latex-muted);
-    font-size: 0.75rem;
+    margin: 12px 0 0;
+    font-family: var(--font-sans);
+    font-size: var(--text-sm);
     line-height: 1.7;
+    color: var(--ink-3);
   }
   .renumbered .note {
-    margin: 0 0.4rem 0 0;
+    margin-right: 8px;
+    padding: 1px 6px;
+    border: 1px solid var(--rule);
+    font-size: var(--text-xs);
+    color: var(--meta);
   }
   .addendum {
-    margin-top: 1.4rem;
+    margin-top: 32px;
   }
   .back {
-    margin-top: 2rem;
+    margin: 40px 0 0;
   }
   /* 좁은 화면: 두 칸을 위아래로 쌓고 칸마다 "개정 전/후"를 붙인다 */
-  @media (max-width: 640px) {
+  @container (max-width: 559px) {
     .diff-table thead {
-      display: none;
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
     }
     .diff-table,
     .diff-table tbody,
@@ -272,19 +279,29 @@
       display: block;
       width: 100%;
     }
-    .diff-table tr {
-      border-bottom: 1px solid var(--latex-rule);
+    .diff-table caption {
+      display: block;
     }
-    .diff-table td {
+    .diff-table tbody tr {
+      padding: 12px 0;
+      border-bottom: 1px solid var(--rule-row);
+    }
+    .diff-table tbody tr:last-child {
       border-bottom: 0;
+    }
+    .diff-table tbody td {
+      padding: 0 !important;
+      border: 0 !important;
+    }
+    .diff-table td + td {
+      margin-top: 8px;
     }
     .diff-table td::before {
       content: attr(data-side);
       display: block;
-      color: var(--latex-muted);
       font-family: var(--font-mono);
-      font-size: 0.6rem;
-      letter-spacing: 0.05em;
+      font-size: var(--text-xs);
+      color: var(--meta);
     }
   }
 </style>

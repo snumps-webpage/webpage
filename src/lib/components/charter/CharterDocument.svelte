@@ -43,46 +43,51 @@
   .charter-toc {
     display: flex;
     flex-wrap: wrap;
-    gap: 0 1rem;
-    margin: 0 0 1.6rem;
-    padding: 0.6rem 0;
-    border-top: 1px solid var(--latex-rule);
-    border-bottom: 1px solid var(--latex-rule);
+    gap: 2px 20px;
+    margin: 0;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--rule);
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
   }
   .charter-toc a {
-    color: var(--latex-muted);
-    font-family: var(--font-mono);
-    font-size: 0.68rem;
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
     text-decoration: none;
   }
   .charter-toc a:hover {
-    color: var(--latex-text);
     text-decoration: underline;
   }
   .addenda {
-    scroll-margin-top: 4.5rem;
+    scroll-margin-top: 16px;
   }
   .addendum-block {
-    margin: 1.8rem 0 0;
+    padding-top: 36px;
+  }
+  .addendum-block:last-child {
+    border-bottom: 2px solid var(--rule-strong);
   }
   .addendum-block h2 {
-    margin: 0 0 0.9rem;
-    padding-bottom: 0.35rem;
-    border-bottom: 2px solid var(--latex-rule);
-    font-size: 1.05rem;
-    font-weight: 570;
+    margin: 0 0 6px;
+    font-family: var(--font-serif);
+    font-size: clamp(1.1875rem, 1.05rem + 0.5vw, 1.375rem);
+    font-weight: 700;
   }
   .addendum-of {
-    margin-left: 0.1rem;
-    color: var(--latex-muted);
-    font-family: var(--font-mono);
-    font-size: 0.68rem;
-    font-weight: 500;
+    margin-left: 4px;
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
+    font-weight: 400;
+    color: var(--meta);
   }
-  .addendum-of a {
-    color: inherit;
-  }
-  .addendum-of a:hover {
-    color: var(--latex-text);
+  @media (max-width: 599px) {
+    .charter-toc {
+      gap: 0 14px;
+      font-size: 0.8125rem;
+    }
+    .charter-toc a {
+      min-height: var(--touch);
+    }
   }
 </style>

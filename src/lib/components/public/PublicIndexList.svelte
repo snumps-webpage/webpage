@@ -21,22 +21,25 @@
 </script>
 
 <section class="index-tools">
-  <label class="paper-label" for="public-index-search">{searchLabel}</label>
+  <label class="p-label" for="public-index-search">{searchLabel}</label>
   <div class="search-row">
     <input
       id="public-index-search"
+      class="p-input"
       type="search"
       bind:value={query}
       placeholder="제목, 학기, 이름 또는 핵심어"
     />
-    <span aria-live="polite">{filtered.length} / {items.length}</span>
+    <span class="count" aria-live="polite"
+      >{filtered.length} / {items.length}</span
+    >
   </div>
 </section>
 
-<div class="index-list">
+<ol class="index-list">
   {#each filtered as item, index (item.id)}
-    <article class="index-entry">
-      <div class="entry-number">{String(index + 1).padStart(2, "0")}</div>
+    <li class="index-entry">
+      <span class="entry-number">{String(index + 1).padStart(2, "0")}</span>
       <div class="entry-body">
         <p class="eyebrow">{item.eyebrow}</p>
         <h2>
@@ -51,7 +54,7 @@
             {item.title}
           {/if}
         </h2>
-        <p class="description">{item.description}</p>
+        {#if item.description}<p class="description">{item.description}</p>{/if}
         {#if item.metadata.some(Boolean)}
           <ul class="metadata">
             <!-- 표시용 문자열 목록 — 값을 키로 쓰면 실데이터의 빈/중복 문자열에서
@@ -63,115 +66,111 @@
           </ul>
         {/if}
       </div>
-    </article>
+    </li>
   {:else}
-    <p class="empty">{emptyLabel}</p>
+    <li class="empty">{emptyLabel}</li>
   {/each}
-</div>
+</ol>
 
 <style>
   .index-tools {
-    margin-bottom: 0.9rem;
-    padding: 0.8rem;
-    border: 1px solid var(--latex-rule);
+    margin-bottom: 20px;
   }
   .search-row {
-    display: grid;
-    grid-template-columns: 1fr auto;
+    display: flex;
     align-items: center;
-    gap: 0.7rem;
+    gap: 12px;
   }
-  input {
-    width: 100%;
+  .search-row input {
+    flex: 1 1 auto;
     min-width: 0;
-    padding: 0.65rem 0.7rem;
+    max-width: 28rem;
   }
-  .search-row span {
-    color: var(--latex-muted);
+  .count {
     font-family: var(--font-mono);
-    font-size: 0.62rem;
-    font-weight: 700;
+    font-size: var(--text-sm);
+    color: var(--meta);
+    white-space: nowrap;
   }
   .index-list {
-    border-top: 2px solid var(--latex-rule);
-    border-bottom: 2px solid var(--latex-rule);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-top: 2px solid var(--rule-strong);
+    border-bottom: 2px solid var(--rule-strong);
   }
   .index-entry {
     display: grid;
-    grid-template-columns: 3rem 1fr;
-    border-bottom: 1px solid var(--latex-rule);
+    grid-template-columns: 3rem minmax(0, 1fr);
+    gap: 0 16px;
+    padding: 20px 0;
+    border-bottom: 1px solid var(--rule-row);
   }
   .index-entry:last-child {
     border-bottom: 0;
   }
   .entry-number {
-    padding: 0.9rem 0.65rem;
-    border-right: 1px solid var(--latex-rule);
-    color: var(--latex-muted);
+    padding-top: 2px;
     font-family: var(--font-mono);
-    font-size: 0.58rem;
-    text-align: center;
+    font-size: var(--text-sm);
+    color: var(--section-no);
   }
   .entry-body {
     min-width: 0;
-    padding: 0.85rem 0.95rem 0.95rem;
   }
   .eyebrow {
-    margin: 0;
-    color: var(--latex-accent);
+    margin: 0 0 6px;
     font-family: var(--font-mono);
-    font-size: 0.58rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font-size: var(--text-xs);
+    color: var(--meta);
   }
   h2 {
-    margin: 0.18rem 0 0;
-    font-size: 1.14rem;
-    font-weight: 570;
-    line-height: 1.35;
+    margin: 0;
+    font-size: 1.1875rem;
+    font-weight: 600;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
   }
   h2 a {
-    color: inherit;
-    text-decoration-thickness: 1px;
-    text-underline-offset: 0.18em;
+    color: var(--ink);
+    text-decoration-color: var(--rule-button);
+  }
+  h2 a:hover {
+    color: var(--accent);
+    text-decoration-color: currentColor;
   }
   .description {
-    max-width: 46rem;
-    margin: 0.42rem 0 0;
-    color: var(--latex-muted);
-    font-size: 0.82rem;
-    line-height: 1.65;
+    max-width: 42em;
+    margin: 8px 0 0;
+    font-size: var(--text-ui);
+    line-height: 1.8;
+    color: var(--ink-2);
+    overflow-wrap: anywhere;
   }
   .metadata {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.3rem 0.8rem;
-    margin: 0.55rem 0 0;
+    gap: 2px 14px;
+    margin: 10px 0 0;
     padding: 0;
     list-style: none;
-  }
-  .metadata li {
-    color: var(--latex-muted);
-    font-family: var(--font-mono);
-    font-size: 0.6rem;
-  }
-  .metadata li::before {
-    content: "·";
-    margin-right: 0.35rem;
+    font-family: var(--font-sans);
+    font-size: var(--text-sm);
+    color: var(--ink-3);
   }
   .empty {
-    margin: 0.8rem 0;
+    padding: 28px 0;
+    font-family: var(--font-sans);
+    color: var(--meta);
+    text-align: center;
   }
-  @media (max-width: 480px) {
+  @media (max-width: 599px) {
     .index-entry {
-      grid-template-columns: 2.3rem 1fr;
+      grid-template-columns: 2.25rem minmax(0, 1fr);
+      padding: 16px 0;
     }
-    .entry-number {
-      padding-inline: 0.35rem;
-    }
-    .entry-body {
-      padding-inline: 0.75rem;
+    h2 {
+      font-size: 1.0625rem;
     }
   }
 </style>

@@ -1,9 +1,7 @@
 <script lang="ts">
-  import ManuscriptHeader from "$lib/components/ManuscriptHeader.svelte";
+  import PublicPage from "$lib/components/public/PublicPage.svelte";
   import PublicDirectoryGrid from "$lib/components/public/PublicDirectoryGrid.svelte";
-  import PublicDirectoryNav from "$lib/components/public/PublicDirectoryNav.svelte";
-  import { MANUSCRIPT } from "$lib/constants";
-  import { ABOUT_DIRECTORY, ABOUT_NAV } from "$lib/public-navigation";
+  import { ABOUT_DIRECTORY } from "$lib/public-navigation";
 </script>
 
 <svelte:head>
@@ -14,33 +12,13 @@
   />
 </svelte:head>
 
-<article class="paper-document public-paper">
-  <ManuscriptHeader
-    title="동아리 소개"
-    subtitle="About SNUMPS"
-    figure={MANUSCRIPT.FIGURES.ABOUT_INDEX}
-  />
-  <PublicDirectoryNav items={[...ABOUT_NAV]} />
-  <p class="abstract">
-    <strong>Abstract.</strong> 서울대학교 수학문제연구회의 공적 문서와 임원 기록을
-    한 곳에서 찾을 수 있도록 구성했습니다. 정적 문서는 저장소에 버전별로 보존하고,
-    회장단은 회원 직책 데이터에서 파생합니다.
-  </p>
+<PublicPage title="동아리 소개" meta="공개 문서 · 목차" section="about">
+  {#snippet lead()}
+    <p>
+      서울대학교 수학문제연구회의 공적 문서와 임원 기록을 한 곳에서 찾을 수
+      있도록 모았습니다. 회칙은 판마다 보존하고, 회장단은 회원 직책 기록에서
+      가져옵니다.
+    </p>
+  {/snippet}
   <PublicDirectoryGrid entries={ABOUT_DIRECTORY} />
-</article>
-
-<style>
-  .public-paper {
-    width: min(100%, 920px);
-  }
-  .abstract {
-    margin: 0 0 1.4rem;
-    color: var(--latex-muted);
-    font-size: 0.88rem;
-    line-height: 1.75;
-  }
-  .abstract strong {
-    color: var(--latex-text);
-    font-variant: small-caps;
-  }
-</style>
+</PublicPage>

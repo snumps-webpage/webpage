@@ -1,9 +1,10 @@
 <script lang="ts">
-  import ManuscriptHeader from "$lib/components/ManuscriptHeader.svelte";
-  import PublicDirectoryNav from "$lib/components/public/PublicDirectoryNav.svelte";
-  import { MANUSCRIPT } from "$lib/constants";
+  import PublicPage from "$lib/components/public/PublicPage.svelte";
+  import SectionHeading from "$lib/components/paper/SectionHeading.svelte";
+  import Tag from "$lib/components/paper/Tag.svelte";
+  import Notice from "$lib/components/paper/Notice.svelte";
+  import Button from "$lib/components/paper/Button.svelte";
   import { cohortLabel } from "$lib/domain/executive-profile";
-  import { ABOUT_NAV } from "$lib/public-navigation";
 
   let { data } = $props();
   const history = $derived(
@@ -27,55 +28,49 @@
   />
 </svelte:head>
 
-<article class="paper-document executive-history-paper">
-  <ManuscriptHeader
-    title="역대 회장단"
-    subtitle="Executive History"
-    figure={MANUSCRIPT.FIGURES.PUBLIC_EXECUTIVES}
-  />
-  <PublicDirectoryNav items={[...ABOUT_NAV]} />
-
-  <div class="intro-row">
+<PublicPage title="역대 회장단" meta="공개 문서 · 임원 기록" section="about">
+  {#snippet lead()}
     <p>
-      학기별 직책 기록에서 회장·부회장만 파생합니다. 학과·학번·이메일·근황은
+      학기별 직책 기록에서 회장·부회장만 가져옵니다. 학과·학번·이메일·근황은
       각자 공개하기로 고른 항목만 보이며, 전화번호는 현 회장단에만 표시됩니다.
     </p>
-    <a class="paper-btn" href="/members">전체 회원 명단</a>
-  </div>
+  {/snippet}
+  {#snippet actions()}
+    <Button href="/members">전체 회원 명단</Button>
+  {/snippet}
 
   {#if data.dataAvailable}
     <div class="history-list">
       {#each history as term, termIndex (term.term)}
-        <section class:current-term={termIndex === 0} class="term-section">
-          <header>
-            <div>
-              <span>{term.term}</span>
-              <h2>{termLabel(term.term)}</h2>
-            </div>
-            {#if termIndex === 0}<strong>Current</strong>{/if}
-          </header>
+        <section class="term-section" aria-labelledby="term-{term.term}">
+          <div class="term-head">
+            <SectionHeading number={term.term} id="term-{term.term}"
+              >{termLabel(term.term)}</SectionHeading
+            >
+            {#if termIndex === 0}<Tag tone="accent">현 회장단</Tag>{/if}
+          </div>
           <div class="executive-grid">
             {#each term.executives as executive (`${executive.name}-${executive.title}`)}
               <article class="executive-card">
-                <p>{executive.title}</p>
+                <p class="role">{executive.title}</p>
                 <h3>{executive.name}</h3>
                 {#if executive.profile}
-                  {@const profile = executive.profile}
+                  {@const info = executive.profile}
                   {@const line = [
-                    profile.department,
-                    profile.cohort && cohortLabel(profile.cohort),
+                    info.department,
+                    info.cohort && cohortLabel(info.cohort),
                   ]
                     .filter(Boolean)
                     .join(" · ")}
-                  <div class="profile-block">
-                    {#if line}<p class="profile-line">{line}</p>{/if}
-                    {#if profile.publicEmail}
-                      <a href={`mailto:${profile.publicEmail}`}
-                        >{profile.publicEmail}</a
+                  <div class="info-block">
+                    {#if line}<p class="info-line">{line}</p>{/if}
+                    {#if info.publicEmail}
+                      <a href={`mailto:${info.publicEmail}`}
+                        >{info.publicEmail}</a
                       >
                     {/if}
-                    {#if profile.bio}<p class="profile-bio">
-                        {profile.bio}
+                    {#if info.bio}<p class="info-bio">
+                        {info.bio}
                       </p>{/if}
                   </div>
                 {/if}
@@ -103,162 +98,97 @@
       {/each}
     </div>
   {:else}
-    <p class="empty-state">
-      임원 기록을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.
-    </p>
+    <Notice tone="error" role="alert"
+      >임원 기록을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.</Notice
+    >
   {/if}
-</article>
+</PublicPage>
 
 <style>
-  .executive-history-paper {
-    width: min(100%, 920px);
-  }
-  .intro-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-    margin-bottom: 1rem;
-    padding-bottom: 0.85rem;
-    border-bottom: 1px solid var(--latex-rule);
-  }
-  .intro-row p {
-    max-width: 40rem;
-    margin: 0;
-    color: var(--latex-muted);
-    font-size: 0.82rem;
-    line-height: 1.65;
-  }
   .history-list {
-    display: grid;
-    gap: 0.85rem;
+    border-bottom: 2px solid var(--rule-strong);
   }
   .term-section {
-    border: 1px solid var(--latex-rule);
+    padding: 28px 0;
+    border-top: 1px solid var(--rule);
   }
-  .term-section.current-term {
-    border-top: 3px solid var(--latex-text);
+  .term-section:first-child {
+    padding-top: 0;
+    border-top: 0;
   }
-  .term-section > header {
+  .term-head {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-    padding: 0.7rem 0.8rem;
-    border-bottom: 1px solid var(--latex-rule);
-  }
-  .term-section header span,
-  .term-section header strong {
-    color: var(--latex-accent);
-    font-family: var(--font-mono);
-    font-size: 0.58rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
-  .term-section h2 {
-    margin: 0.14rem 0 0;
-    font-size: 1.06rem;
-    font-weight: 570;
+    gap: 8px 16px;
   }
   .executive-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 var(--gutter);
+    margin-top: 14px;
   }
   .executive-card {
     min-width: 0;
-    padding: 0.85rem;
-    border-right: 1px solid var(--latex-rule);
+    padding-top: 14px;
+    border-top: 1px solid var(--rule-row);
   }
-  .executive-card:nth-child(2n) {
-    border-right: 0;
-  }
-  .executive-card p,
-  .executive-card h3 {
+  .role {
     margin: 0;
+    font-family: var(--font-sans);
+    font-size: var(--text-sm);
+    color: var(--meta);
   }
-  /* the title label only — profile paragraphs sit inside .profile-block */
-  .executive-card > p {
-    color: var(--latex-muted);
-    font-family: var(--font-mono);
-    font-size: 0.58rem;
-    font-weight: 700;
-    text-transform: uppercase;
+  h3 {
+    margin: 2px 0 0;
+    font-size: 1.1875rem;
+    font-weight: 600;
   }
-  .executive-card h3 {
-    margin-top: 0.25rem;
-    font-size: 1.1rem;
-    font-weight: 570;
-  }
-  .profile-block {
+  .info-block {
     display: grid;
-    gap: 0.22rem;
-    margin-top: 0.45rem;
+    gap: 4px;
+    margin-top: 6px;
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
   }
-  .profile-block p {
+  .info-block p {
     margin: 0;
   }
-  .profile-line {
-    color: var(--latex-muted);
-    font-size: 0.78rem;
+  .info-line {
+    color: var(--ink-3);
   }
-  .profile-block a {
+  .info-block a,
+  .contact-block a {
     width: fit-content;
     max-width: 100%;
-    color: var(--latex-text);
     font-family: var(--font-mono);
-    font-size: 0.68rem;
+    font-size: var(--text-sm);
     overflow-wrap: anywhere;
-    text-underline-offset: 0.16em;
   }
-  .profile-bio {
-    font-size: 0.78rem;
-    line-height: 1.6;
+  .info-bio {
+    line-height: 1.7;
+    color: var(--ink-2);
     white-space: pre-line;
     overflow-wrap: anywhere;
   }
   .contact-block {
     display: grid;
-    gap: 0.18rem;
-    margin-top: 0.65rem;
-    padding-top: 0.55rem;
-    border-top: 1px solid var(--latex-rule);
-  }
-  .contact-block a {
-    width: fit-content;
-    max-width: 100%;
-    color: var(--latex-text);
-    font-family: var(--font-mono);
-    font-size: 0.68rem;
-    overflow-wrap: anywhere;
-    text-underline-offset: 0.16em;
+    gap: 2px;
+    margin-top: 8px;
   }
   .empty-state {
     margin: 0;
-    padding: 1.5rem;
-    border: 1px dashed var(--latex-rule);
-    color: var(--latex-muted);
+    padding: 28px 0;
+    font-family: var(--font-sans);
+    color: var(--meta);
     text-align: center;
   }
-  @media (max-width: 680px) {
-    .intro-row {
-      align-items: stretch;
-      flex-direction: column;
-    }
-    .intro-row a {
-      width: 100%;
-    }
-  }
-  @media (max-width: 500px) {
+  @container (max-width: 559px) {
     .executive-grid {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
     }
-    .executive-card {
-      border-right: 0;
-      border-bottom: 1px solid var(--latex-rule);
-    }
-    .executive-card:last-child {
-      border-bottom: 0;
+    .executive-card + .executive-card {
+      margin-top: 14px;
     }
   }
 </style>

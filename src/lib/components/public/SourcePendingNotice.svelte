@@ -1,5 +1,6 @@
 <script lang="ts">
   import { page } from "$app/state";
+  import Notice from "$lib/components/paper/Notice.svelte";
 
   let {
     title = "원본 자료 연결 대기",
@@ -11,57 +12,29 @@
   const isAdmin = $derived(page.data.isAdmin === true);
 </script>
 
-<section class="pending-notice" aria-labelledby="pending-source-title">
-  <span aria-hidden="true">§</span>
-  <div>
-    <h2 id="pending-source-title">{title}</h2>
-    {#if isAdmin}
-      <p>{detail}</p>
-      <p class="policy">
-        자료가 없는 상태에서 내용·날짜·링크를 추정해 표시하지 않습니다.
-      </p>
-      <p class="policy admin-only">위 상세 사유는 관리자에게만 표시됩니다.</p>
-    {:else}
-      <p>
-        자료를 준비하고 있습니다. 정리가 끝나는 대로 이 페이지에 게시됩니다.
-      </p>
-    {/if}
-  </div>
-</section>
+<Notice as="section" tone="warn" aria-labelledby="pending-source-title">
+  <h2 id="pending-source-title" class="title">{title}</h2>
+  {#if isAdmin}
+    <p>{detail}</p>
+    <p class="policy">
+      자료가 없는 상태에서 내용·날짜·링크를 추정해 표시하지 않습니다.
+    </p>
+    <p class="policy">위 상세 사유는 관리자에게만 표시됩니다.</p>
+  {:else}
+    <p>자료를 준비하고 있습니다. 정리가 끝나는 대로 이 페이지에 게시됩니다.</p>
+  {/if}
+</Notice>
 
 <style>
-  .pending-notice {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    gap: 0.8rem;
-    padding: 1rem;
-    border: 1px dashed var(--latex-rule);
-  }
-  .pending-notice > span {
-    color: var(--latex-accent);
-    font-family: var(--font-math);
-    font-size: 1.8rem;
-    line-height: 1;
-  }
-  h2,
-  p {
-    margin: 0;
-  }
-  h2 {
-    font-size: 1rem;
-    font-weight: 570;
-  }
-  p {
-    margin-top: 0.32rem;
-    color: var(--latex-muted);
-    font-size: 0.82rem;
-    line-height: 1.6;
+  .title {
+    margin: 0 0 4px;
+    font-family: var(--font-serif);
+    font-size: 1.0625rem;
+    font-weight: 600;
+    color: var(--ink);
   }
   .policy {
     font-family: var(--font-mono);
-    font-size: 0.62rem;
-  }
-  .admin-only {
-    color: var(--latex-accent);
+    font-size: var(--text-xs);
   }
 </style>

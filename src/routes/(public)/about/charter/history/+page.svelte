@@ -1,12 +1,20 @@
 <script lang="ts">
-  import ManuscriptHeader from "$lib/components/ManuscriptHeader.svelte";
-  import PublicDirectoryNav from "$lib/components/public/PublicDirectoryNav.svelte";
+  import PublicPage from "$lib/components/public/PublicPage.svelte";
+  import DataTable from "$lib/components/paper/DataTable.svelte";
+  import Notice from "$lib/components/paper/Notice.svelte";
+  import Tag from "$lib/components/paper/Tag.svelte";
+  import type { TableColumn } from "$lib/components/paper/types";
   import { dateText } from "$lib/charter-view";
-  import { ABOUT_NAV } from "$lib/public-navigation";
   import type { PageData } from "./$types";
 
   let { data }: { data: PageData } = $props();
   const STATE_LABEL = { current: "현행", scheduled: "시행 예정", past: "" };
+  const columns: TableColumn[] = [
+    { id: "title", label: "개정명", hideLabel: true },
+    { id: "kind", label: "종류" },
+    { id: "promulgated", label: "공포일", mono: true },
+    { id: "effective", label: "시행일", mono: true },
+  ];
 </script>
 
 <svelte:head
@@ -16,98 +24,65 @@
   /></svelte:head
 >
 
-<article class="paper-document static-paper">
-  <ManuscriptHeader
-    title="회칙 개정 이력"
-    subtitle="Charter Revision History"
-    figure="Table P-4a · Charter Amendments"
-  />
-  <PublicDirectoryNav items={[...ABOUT_NAV]} />
-
-  <p class="history-note">
-    최근 개정부터 보입니다. 개정명을 누르면 공포문과 신구조문대비표를, 최초 판을
-    누르면 그 판의 전문을 봅니다. <a href="/about/charter">현행 회칙</a>
-  </p>
+<PublicPage title="회칙 개정 이력" meta="회칙 · 개정 목록" section="about">
+  {#snippet lead()}
+    <p>
+      최근 개정부터 보입니다. 개정명을 누르면 공포문과 신구조문대비표를, 최초
+      판을 누르면 그 판의 전문을 봅니다. <a href="/about/charter">현행 회칙</a>
+    </p>
+  {/snippet}
 
   {#if data.entries.length === 0}
-    <p class="history-note">공포된 판이 없습니다.</p>
+    <Notice>공포된 판이 없습니다.</Notice>
   {:else}
-    <div class="paper-table-container">
-      <table class="paper-table history-table">
-        <thead>
-          <tr>
-            <th scope="col">개정명</th>
-            <th scope="col">종류</th>
-            <th scope="col">공포일</th>
-            <th scope="col">시행일</th>
-          </tr>
-        </thead>
-        <tbody>
-          {#each data.entries as e (e.id)}
-            <tr>
-              <td>
-                <a href={e.href}>{e.title}</a>
-                {#if STATE_LABEL[e.state]}<span class="state {e.state}"
-                    >{STATE_LABEL[e.state]}</span
-                  >{/if}
-                {#if e.documents.length > 1 || (e.documents.length === 1 && e.documents[0] !== "회칙")}
-                  <span class="docs">{e.documents.join(" · ")}</span>
-                {/if}
-              </td>
-              <td>{e.kindLabel}</td>
-              <td class="date" class:missing={!e.promulgatedAt}
-                >{dateText(e.promulgatedAt)}</td
-              >
-              <td class="date" class:missing={!e.effectiveAt}
-                >{dateText(e.effectiveAt)}</td
-              >
-            </tr>
-          {/each}
-        </tbody>
-      </table>
-    </div>
+    <DataTable
+      {columns}
+      rows={data.entries}
+      rowId={(e) => e.id}
+      number={1}
+      caption="회칙·세칙 개정 목록"
+      class="history-table"
+    >
+      {#snippet cell(e, col)}
+        {#if col.id === "title"}
+          <a class="entry-title" href={e.href}>{e.title}</a>
+          {#if STATE_LABEL[e.state]}<Tag
+              tone={e.state === "current" ? "accent" : "muted"}
+              >{STATE_LABEL[e.state]}</Tag
+            >{/if}
+          {#if e.documents.length > 1 || (e.documents.length === 1 && e.documents[0] !== "회칙")}
+            <span class="docs">{e.documents.join(" · ")}</span>
+          {/if}
+        {:else if col.id === "kind"}{e.kindLabel}{:else if col.id === "promulgated"}<span
+            class:missing={!e.promulgatedAt}>{dateText(e.promulgatedAt)}</span
+          >{:else}<span class:missing={!e.effectiveAt}
+            >{dateText(e.effectiveAt)}</span
+          >{/if}
+      {/snippet}
+    </DataTable>
   {/if}
-</article>
+</PublicPage>
 
 <style>
-  .history-note {
-    margin: 0 0 1rem;
-    color: var(--latex-muted);
-    font-size: 0.8rem;
-    line-height: 1.7;
+  .entry-title {
+    margin-right: 6px;
+    font-family: var(--font-serif);
+    font-size: 0.9375rem;
+    font-weight: 600;
   }
-  .history-note a,
-  .history-table a {
-    color: var(--latex-accent);
-  }
-  .history-table td {
-    font-size: 0.83rem;
-  }
-  .date {
-    font-family: var(--font-mono);
-    font-size: 0.75rem;
-    white-space: nowrap;
-  }
-  .date.missing {
-    color: var(--latex-muted);
-  }
-  .state {
-    margin-left: 0.4rem;
-    padding: 0.05rem 0.35rem;
-    border: 1px solid currentColor;
-    font-family: var(--font-mono);
-    font-size: 0.6rem;
-    white-space: nowrap;
-  }
-  .state.current {
-    color: var(--latex-accent);
-  }
-  .state.scheduled {
-    color: var(--latex-muted);
+  .missing {
+    color: var(--meta);
+    font-family: var(--font-sans);
   }
   .docs {
     display: block;
-    color: var(--latex-muted);
-    font-size: 0.7rem;
+    font-size: var(--text-sm);
+    color: var(--ink-3);
+  }
+  :global(.history-table td) {
+    white-space: nowrap;
+  }
+  :global(.history-table td:first-child) {
+    white-space: normal;
   }
 </style>

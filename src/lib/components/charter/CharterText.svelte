@@ -48,15 +48,9 @@
 
 {#snippet article(a: ViewNode)}
   <section class="article" id="n-{a.id}">
-    <h3 id={a.anchor}>
-      <span class="art-no">{a.label}</span>({a.title}) {#if marks && a.amended}{#if a.amended.href}<a
-            class="amend-mark"
-            href={a.amended.href}>〈{a.amended.text}〉</a
-          >{:else}<span class="amend-mark">〈{a.amended.text}〉</span>{/if}
-      {/if}
-    </h3>
+    <h3 id={a.anchor}><span class="art-no">{a.label}</span>({a.title})</h3>
     {#if a.parts.length > 0}
-      <p class="clause">{@render parts(a.parts)}</p>
+      <p class="clause plain">{@render parts(a.parts)}</p>
     {/if}
     {#each a.children as c (c.id)}
       {#if c.kind === "paragraph"}
@@ -67,13 +61,30 @@
       {/if}
     {/each}
     {@render list(a.children.filter((c) => c.kind !== "paragraph"))}
-    {#if marks && a.bylaws.length > 0}
-      <p class="related">
-        관련 세칙:
-        {#each a.bylaws as b, i (i)}{#if i > 0},
-          {/if}{#if b.href}<a href={b.href}>{b.text}</a
-            >{:else}{b.text}{/if}{/each}
-      </p>
+    {#if marks && (a.amended || a.bylaws.length > 0)}
+      <!-- 방주: 이 조를 마지막으로 바꾼 개정과 관련 세칙 -->
+      <div class="article-note">
+        {#if a.amended}
+          {@const added = a.amended.text.startsWith("신설")}
+          {@const text = added
+            ? a.amended.text.replace(/^신설\s*·\s*/, "")
+            : a.amended.text}
+          <p>
+            <span class="note-mark">{added ? "신설" : "개정"}</span>
+            {#if a.amended.href}<a class="amend-mark" href={a.amended.href}
+                >〈{text}〉</a
+              >{:else}<span class="amend-mark">〈{text}〉</span>{/if}
+          </p>
+        {/if}
+        {#if a.bylaws.length > 0}
+          <p class="related">
+            관련 세칙:
+            {#each a.bylaws as b, i (i)}{#if i > 0},
+              {/if}{#if b.href}<a href={b.href}>{b.text}</a
+                >{:else}{b.text}{/if}{/each}
+          </p>
+        {/if}
+      </div>
     {/if}
   </section>
 {/snippet}
@@ -93,123 +104,177 @@
 
 <style>
   .chapter {
-    margin: 1.8rem 0 0;
+    padding-top: 36px;
+    scroll-margin-top: 16px;
   }
   .chapter h2 {
-    margin: 0 0 0.9rem;
-    padding-bottom: 0.35rem;
-    border-bottom: 2px solid var(--latex-rule);
-    font-size: 1.05rem;
-    font-weight: 570;
+    margin: 0 0 6px;
+    font-family: var(--font-serif);
+    font-size: clamp(1.1875rem, 1.05rem + 0.5vw, 1.375rem);
+    font-weight: 700;
+    line-height: 1.4;
   }
   .ch-no {
-    margin-right: 0.5rem;
-    color: var(--latex-muted);
+    margin-right: 12px;
     font-family: var(--font-mono);
-    font-size: 0.72rem;
+    font-size: 0.64em;
+    font-weight: 400;
+    color: var(--section-no);
   }
   .article {
-    margin: 0 0 1.1rem;
-    scroll-margin-top: 4.5rem;
+    display: grid;
+    grid-template-columns: var(--golden);
+    column-gap: var(--gutter);
+    align-items: start;
+    padding: 22px 0;
+    border-top: 1px solid var(--rule);
+  }
+  .article > * {
+    grid-column: 1;
+    min-width: 0;
   }
   .article h3,
   .chapter h2,
   .clause,
   .items li {
-    scroll-margin-top: 4.5rem;
+    scroll-margin-top: 16px;
   }
   .article h3 {
-    margin: 0 0 0.35rem;
-    font-size: 0.9rem;
-    font-weight: 570;
+    margin: 0 0 10px;
+    font-family: var(--font-serif);
+    font-size: 1.125rem;
+    font-weight: 700;
+    line-height: 1.5;
   }
   .art-no {
-    margin-right: 0.4rem;
-    color: var(--latex-accent);
-    font-family: var(--font-mono);
-    font-size: 0.72rem;
-  }
-  .amend-mark {
-    margin-left: 0.1rem;
-    color: var(--latex-muted);
-    font-family: var(--font-mono);
-    font-size: 0.62rem;
-    font-weight: 500;
-    text-decoration: none;
-    white-space: nowrap;
-  }
-  a.amend-mark:hover {
-    color: var(--latex-text);
-    text-decoration: underline;
+    margin-right: 8px;
+    color: var(--accent);
   }
   .clause {
-    margin: 0 0 0.3rem;
-    font-size: 0.85rem;
-    line-height: 1.85;
-    text-indent: -1.05rem;
-    padding-left: 1.05rem;
+    margin: 0;
+    font-size: var(--text-body);
+    line-height: 1.95;
+    text-indent: -1.35em;
+    padding-left: 1.35em;
     overflow-wrap: anywhere;
   }
+  .clause.plain {
+    text-indent: 0;
+    padding-left: 0;
+  }
+  .clause + .clause,
+  .items + .clause {
+    margin-top: 8px;
+  }
   .cl-no {
-    margin-right: 0.3rem;
+    display: inline-block;
+    min-width: 1.35em;
+    text-indent: 0;
     font-family: var(--font-mono);
-    font-size: 0.78em;
+    font-size: 0.92em;
+    color: var(--section-no);
   }
   .items {
-    margin: 0.15rem 0 0.5rem;
-    padding-left: 2.1rem;
+    margin: 4px 0 6px;
+    padding-left: 2.6em;
     list-style: none;
   }
   .items li {
-    font-size: 0.83rem;
-    line-height: 1.8;
-    text-indent: -1.3rem;
-    padding-left: 1.3rem;
+    font-size: 0.96875rem;
+    line-height: 1.9;
+    text-indent: -1.6em;
+    padding-left: 1.6em;
     overflow-wrap: anywhere;
   }
   .items .items {
-    margin: 0.1rem 0 0.2rem;
-    padding-left: 1rem;
+    margin: 2px 0 4px;
+    padding-left: 1.2em;
     text-indent: 0;
   }
   .it-no {
     display: inline-block;
-    min-width: 1.3rem;
+    min-width: 1.6em;
     text-indent: 0;
     font-family: var(--font-mono);
-    font-size: 0.85em;
+    font-size: 0.88em;
+    color: var(--ink-3);
   }
   .items.dashed {
-    padding-left: 1.5rem;
+    padding-left: 1.8em;
   }
   .items.dashed li::before {
     content: "—";
     margin-right: 0.45rem;
-    color: var(--latex-muted);
+    color: var(--meta);
   }
   .ref {
     color: inherit;
     text-decoration: underline;
-    text-decoration-color: color-mix(
-      in srgb,
-      var(--latex-accent) 55%,
-      transparent
-    );
+    text-decoration-color: color-mix(in srgb, var(--accent) 55%, transparent);
     text-underline-offset: 0.18em;
   }
   .ref:hover {
-    color: var(--latex-accent);
+    color: var(--accent);
   }
   .ref.missing {
     text-decoration: line-through;
-    color: var(--latex-muted);
+    color: var(--meta);
   }
-  .related {
-    margin: 0.2rem 0 0;
-    color: var(--latex-muted);
-    font-size: 0.75rem;
+  /* 방주 (margin column) */
+  .article > .article-note {
+    grid-column: 2;
+    grid-row: 1 / span 12;
+    padding-left: 24px;
+    border-left: 1px solid var(--rule);
+    font-family: var(--font-sans);
+    font-size: var(--text-sm);
+    line-height: 1.7;
+    color: var(--ink-3);
   }
-  .related a {
-    color: var(--latex-accent);
+  .article-note p {
+    margin: 0;
+  }
+  .article-note p + p {
+    margin-top: 6px;
+  }
+  .note-mark {
+    margin-right: 4px;
+    font-family: var(--font-mono);
+    color: var(--accent);
+  }
+  .amend-mark {
+    white-space: nowrap;
+  }
+  a.amend-mark {
+    text-decoration: none;
+  }
+  a.amend-mark:hover {
+    text-decoration: underline;
+  }
+  @container (max-width: 719px) {
+    .article {
+      grid-template-columns: minmax(0, 1fr);
+      padding: 16px 0;
+    }
+    .article > .article-note {
+      grid-column: 1;
+      grid-row: auto;
+      margin-top: 10px;
+      padding-left: 10px;
+      border-left-width: 2px;
+      font-size: var(--text-xs);
+      line-height: 1.6;
+    }
+    .chapter {
+      padding-top: 24px;
+    }
+    .article h3 {
+      margin-bottom: 8px;
+      font-size: 1rem;
+    }
+    .clause {
+      font-size: 0.9375rem;
+      line-height: 1.9;
+    }
   }
 </style>

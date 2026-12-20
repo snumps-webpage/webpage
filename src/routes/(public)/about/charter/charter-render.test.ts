@@ -168,14 +168,15 @@ describe("charter page from the database", () => {
 
   it("marks amended articles and groups the addenda by amendment", async () => {
     const doc = await charterDom();
-    const mark = doc.getElementById("제11조")!.querySelector("a.amend-mark")!;
+    // the mark sits in the article's margin note (방주), not in the heading
+    const article = (anchor: string) =>
+      doc.getElementById(anchor)!.closest("section.article")!;
+    const mark = article("제11조").querySelector(".article-note a.amend-mark")!;
     expect(mark.textContent).toBe("〈2026-12-19 개정〉");
     expect(mark.getAttribute("href")).toBe(
       "/about/charter/amendments/charter-a-2026-12-19",
     );
-    expect(
-      doc.getElementById("제3조")!.querySelector(".amend-mark"),
-    ).toBeNull();
+    expect(article("제3조").querySelector(".amend-mark")).toBeNull();
     const block = doc.querySelector("#부칙 .addendum-block h2")!;
     expect(squash(block.textContent)).toBe("부칙 〈2026-12-19 개정〉");
     expect(doc.body.textContent).not.toMatch(/null|undefined|Invalid Date/);

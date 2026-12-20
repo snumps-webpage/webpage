@@ -1,94 +1,89 @@
 <script lang="ts">
   import type { PublicDirectoryEntry } from "$lib/public-navigation";
+  import Tag from "$lib/components/paper/Tag.svelte";
+
+  /** Contents list of a public section: numbered entries with ruled rows. */
   let { entries }: { entries: PublicDirectoryEntry[] } = $props();
 </script>
 
-<div class="directory-grid">
+<ol class="directory">
   {#each entries as entry, index (entry.href)}
-    <a href={entry.href} class="directory-entry">
-      <span class="index">{String(index + 1).padStart(2, "0")}</span>
-      <div>
-        <p>{entry.code}</p>
-        <h2>{entry.title}</h2>
-        <span>{entry.description}</span>
+    <li>
+      <span class="no">{String(index + 1).padStart(2, "0")}</span>
+      <div class="body">
+        <h2><a href={entry.href}>{entry.title}</a></h2>
+        <p>{entry.description}</p>
       </div>
-      <strong class:pending={entry.status === "source-pending"}>
-        {entry.status === "available" ? "열람" : "원본 대기"}
-      </strong>
-    </a>
+      {#if entry.status === "source-pending"}
+        <Tag tone="muted" class="status">원본 대기</Tag>
+      {/if}
+    </li>
   {/each}
-</div>
+</ol>
 
 <style>
-  .directory-grid {
-    border-top: 2px solid var(--latex-rule);
-    border-bottom: 2px solid var(--latex-rule);
+  .directory {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-top: 2px solid var(--rule-strong);
+    border-bottom: 2px solid var(--rule-strong);
   }
-  .directory-entry {
+  li {
+    position: relative;
     display: grid;
-    grid-template-columns: 2.8rem minmax(0, 1fr) auto;
-    gap: 0.85rem;
-    align-items: start;
-    padding: 0.9rem 0.8rem;
-    border-bottom: 1px solid var(--latex-rule);
-    color: var(--latex-text);
-    text-decoration: none;
+    grid-template-columns: 3rem minmax(0, 1fr) auto;
+    gap: 0 16px;
+    align-items: baseline;
+    padding: 18px 0;
+    border-bottom: 1px solid var(--rule-row);
   }
-  .directory-entry:last-child {
+  li:last-child {
     border-bottom: 0;
   }
-  .directory-entry:hover {
-    background: color-mix(in srgb, var(--latex-text) 4%, transparent);
-  }
-  .index {
-    color: var(--latex-muted);
+  .no {
     font-family: var(--font-mono);
-    font-size: 0.58rem;
-  }
-  p,
-  h2,
-  div > span {
-    margin: 0;
-  }
-  p {
-    color: var(--latex-accent);
-    font-family: var(--font-mono);
-    font-size: 0.56rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
+    font-size: var(--text-sm);
+    color: var(--section-no);
   }
   h2 {
-    margin-top: 0.16rem;
-    font-size: 1.08rem;
-    font-weight: 570;
+    margin: 0;
+    font-size: 1.1875rem;
+    font-weight: 600;
+    line-height: 1.45;
   }
-  div > span {
-    display: block;
-    max-width: 40rem;
-    margin-top: 0.32rem;
-    color: var(--latex-muted);
-    font-size: 0.78rem;
-    line-height: 1.58;
+  h2 a {
+    color: var(--ink);
+    text-decoration: none;
   }
-  strong {
-    padding: 0.18rem 0.35rem;
-    border: 1px solid var(--latex-rule);
-    font-family: var(--font-mono);
-    font-size: 0.54rem;
-    letter-spacing: 0.05em;
-    white-space: nowrap;
+  /* the whole row is the link's hit area */
+  h2 a::after {
+    content: "";
+    position: absolute;
+    inset: 0;
   }
-  strong.pending {
-    border-style: dashed;
-    color: var(--latex-muted);
+  li:hover h2 a {
+    color: var(--accent);
+    text-decoration: underline;
   }
-  @media (max-width: 560px) {
-    .directory-entry {
-      grid-template-columns: 2rem 1fr;
+  p {
+    margin: 4px 0 0;
+    max-width: 40em;
+    font-size: var(--text-ui);
+    line-height: 1.75;
+    color: var(--ink-2);
+  }
+  li :global(.status) {
+    position: relative;
+  }
+  @media (max-width: 599px) {
+    li {
+      grid-template-columns: 2.25rem minmax(0, 1fr);
     }
-    strong {
+    li :global(.status) {
       grid-column: 2;
-      width: fit-content;
+      justify-self: start;
+      margin-top: 8px;
     }
   }
 </style>

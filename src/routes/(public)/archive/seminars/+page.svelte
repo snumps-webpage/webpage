@@ -1,10 +1,8 @@
 <script lang="ts">
-  import ManuscriptHeader from "$lib/components/ManuscriptHeader.svelte";
-  import PublicDirectoryNav from "$lib/components/public/PublicDirectoryNav.svelte";
+  import PublicPage from "$lib/components/public/PublicPage.svelte";
   import PublicIndexList from "$lib/components/public/PublicIndexList.svelte";
-  import { MANUSCRIPT } from "$lib/constants";
+  import Notice from "$lib/components/paper/Notice.svelte";
   import { seminarIndexItems } from "$lib/domain/public-content";
-  import { ARCHIVE_NAV } from "$lib/public-navigation";
 
   let { data } = $props();
   const items = $derived(seminarIndexItems(data.seminars));
@@ -18,17 +16,13 @@
   />
 </svelte:head>
 
-<article class="paper-document archive-paper">
-  <ManuscriptHeader
-    title="세미나 기록"
-    subtitle="Seminar Archive"
-    figure={MANUSCRIPT.FIGURES.ARCHIVE_SEMINARS}
-  />
-  <PublicDirectoryNav items={[...ARCHIVE_NAV]} label="활동 아카이브 탐색" />
-  <p class="scope-note">
-    일정까지 공개된 세미나 기록만 표시합니다. 신청자 정보와 출석자 명단은
-    포함하지 않습니다.
-  </p>
+<PublicPage title="세미나 기록" meta="아카이브 · 세미나" section="archive">
+  {#snippet lead()}
+    <p>
+      일정까지 공개된 세미나 기록만 싣습니다. 신청자 정보와 출석자 명단은
+      포함하지 않습니다.
+    </p>
+  {/snippet}
   {#if data.dataAvailable}
     <PublicIndexList
       {items}
@@ -36,6 +30,8 @@
       emptyLabel="검색 조건에 맞는 세미나가 없습니다."
     />
   {:else}
-    <p class="empty">기록을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.</p>
+    <Notice tone="error" role="alert"
+      >기록을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.</Notice
+    >
   {/if}
-</article>
+</PublicPage>

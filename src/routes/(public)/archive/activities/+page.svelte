@@ -1,12 +1,10 @@
 <script lang="ts">
-  import ManuscriptHeader from "$lib/components/ManuscriptHeader.svelte";
-  import PublicDirectoryNav from "$lib/components/public/PublicDirectoryNav.svelte";
-  import {
-    ACTIVITY_TYPES,
-    MANUSCRIPT,
-    type ActivityType,
-  } from "$lib/constants";
-  import { ARCHIVE_NAV } from "$lib/public-navigation";
+  import PublicPage from "$lib/components/public/PublicPage.svelte";
+  import DataTable from "$lib/components/paper/DataTable.svelte";
+  import Notice from "$lib/components/paper/Notice.svelte";
+  import Tag from "$lib/components/paper/Tag.svelte";
+  import type { TableColumn } from "$lib/components/paper/types";
+  import { ACTIVITY_TYPES, type ActivityType } from "$lib/constants";
 
   let { data } = $props();
   let query = $state("");
@@ -37,6 +35,12 @@
       .map(({ activity }) => activity);
   });
 
+  const columns: TableColumn[] = [
+    { id: "date", label: "날짜", mono: true },
+    { id: "type", label: "유형" },
+    { id: "title", label: "활동명", rowHeader: true },
+  ];
+
   function dateLabel(value: string) {
     // value is a full ISO datetime from the activities table, or a bare date.
     const parsed = new Date(
@@ -54,29 +58,27 @@
   /></svelte:head
 >
 
-<article class="paper-document activity-paper">
-  <ManuscriptHeader
-    title="활동 대장"
-    subtitle="Public Activity Ledger"
-    figure={MANUSCRIPT.FIGURES.ARCHIVE_ACTIVITIES}
-  />
-  <PublicDirectoryNav items={[...ARCHIVE_NAV]} label="활동 아카이브 탐색" />
-  <p class="scope-note">
-    기존 활동 유형을 그대로 유지하며, 공개 화면에는 참석자 명단이나 ID를 절대
-    포함하지 않습니다.
-  </p>
+<PublicPage title="활동 대장" meta="아카이브 · 활동" section="archive">
+  {#snippet lead()}
+    <p>
+      기존 활동 유형을 그대로 쓰며, 공개 화면에는 참석자 명단이나 ID를 싣지
+      않습니다.
+    </p>
+  {/snippet}
 
   {#if data.dataAvailable}
     <section class="filters" aria-label="활동 필터">
-      <label
-        ><span class="paper-label">검색</span><input
+      <label class="filter-search"
+        ><span class="p-label">검색</span><input
+          class="p-input"
           type="search"
           bind:value={query}
           placeholder="제목, 날짜 또는 유형"
         /></label
       >
       <label
-        ><span class="paper-label">활동 유형</span><select
+        ><span class="p-label">활동 유형</span><select
+          class="p-select"
           bind:value={selectedType}
           ><option value="all">전체</option
           >{#each ACTIVITY_TYPES as type (type)}<option value={type}
@@ -84,84 +86,56 @@
             >{/each}</select
         ></label
       >
-      <span>{activities.length} / {data.activities.length}</span>
+      <span class="count" aria-live="polite"
+        >{activities.length} / {data.activities.length}</span
+      >
     </section>
 
-    <div class="paper-table-container">
-      <table class="paper-table">
-        <thead
-          ><tr
-            ><th scope="col">날짜</th><th scope="col">유형</th><th scope="col"
-              >활동명</th
-            ></tr
-          ></thead
-        >
-        <tbody>
-          {#each activities as activity (activity.id)}
-            <tr
-              ><td
-                ><time datetime={activity.date}>{dateLabel(activity.date)}</time
-                ></td
-              ><td><span class="tag">{activity.type}</span></td><th scope="row"
-                >{activity.title}</th
-              ></tr
-            >
-          {:else}<tr
-              ><td colspan="3" class="empty-cell"
-                >검색 조건에 맞는 활동이 없습니다.</td
-              ></tr
-            >{/each}
-        </tbody>
-      </table>
-    </div>
-  {:else}<p class="empty">
-      기록을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.
-    </p>{/if}
-</article>
+    <DataTable
+      {columns}
+      rows={activities}
+      rowId={(a) => a.id}
+      number={1}
+      caption="공개 활동 연대기 (최근순)"
+      empty="검색 조건에 맞는 활동이 없습니다."
+    >
+      {#snippet cell(activity, col)}
+        {#if col.id === "date"}<time datetime={activity.date}
+            >{dateLabel(activity.date)}</time
+          >{:else if col.id === "type"}<Tag>{activity.type}</Tag
+          >{:else}{activity.title}{/if}
+      {/snippet}
+    </DataTable>
+  {:else}
+    <Notice tone="error" role="alert"
+      >기록을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.</Notice
+    >
+  {/if}
+</PublicPage>
 
 <style>
-  .activity-paper {
-    width: min(100%, 980px);
-  }
   .filters {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(10rem, 0.45fr) auto;
-    gap: 0.7rem;
+    display: flex;
+    flex-wrap: wrap;
     align-items: end;
-    padding: 0.8rem;
-    border: 1px solid var(--latex-rule);
+    gap: 12px 16px;
+    margin-bottom: 24px;
   }
-  .filters input,
-  .filters select {
-    width: 100%;
-    min-height: 2.6rem;
-    padding: 0.55rem 0.65rem;
+  .filters label {
+    flex: 0 1 12rem;
+    min-width: 0;
   }
-  .filters > span {
-    padding-bottom: 0.6rem;
-    color: var(--latex-muted);
+  .filters .filter-search {
+    flex: 1 1 18rem;
+    max-width: 28rem;
+  }
+  .count {
+    padding-bottom: 12px;
     font-family: var(--font-mono);
-    font-size: 0.6rem;
-    font-weight: 700;
+    font-size: var(--text-sm);
+    color: var(--meta);
   }
-  .paper-table tbody th {
-    font-weight: 570;
-  }
-  .paper-table time {
+  time {
     white-space: nowrap;
-  }
-  .empty-cell {
-    padding: 2rem !important;
-    color: var(--latex-muted) !important;
-    text-align: center;
-  }
-  @media (max-width: 650px) {
-    .filters {
-      grid-template-columns: 1fr;
-    }
-    .filters > span {
-      padding: 0;
-      text-align: right;
-    }
   }
 </style>

@@ -61,7 +61,7 @@
 >
   <header class="dialog-toolbar">
     <h2 id="member-activity-title">{member.name} · 활동 기록</h2>
-    <button class="paper-btn small" type="button" onclick={() => dialog.close()}
+    <button class="p-btn" type="button" onclick={() => dialog.close()}
       >닫기</button
     >
   </header>
@@ -71,7 +71,7 @@
     {:else if message}
       <div class="notice" role="alert">
         <p>{message}</p>
-        <button class="paper-btn" type="button" onclick={loadRecord}
+        <button class="p-btn" type="button" onclick={loadRecord}
           >다시 시도</button
         >
       </div>
@@ -79,7 +79,9 @@
       <MemberActivityRecord {data} embedded />
     {/if}
   </div>
-  <footer><a {href} class="paper-btn small">회원 상세 페이지 열기</a></footer>
+  <footer class="dialog-foot">
+    <a {href} class="p-btn">회원 상세 페이지 열기</a>
+  </footer>
 </dialog>
 
 <style>
@@ -88,14 +90,14 @@
     max-width: none;
     max-height: calc(100dvh - 2rem);
     padding: 0;
-    border: 1px solid var(--latex-rule);
-    background: var(--latex-bg);
-    color: var(--latex-text);
+    border: 1px solid var(--rule-strong);
+    background: var(--paper);
+    color: var(--ink);
     overflow-y: auto;
     overscroll-behavior: contain;
   }
   .member-activity-dialog::backdrop {
-    background: rgb(0 0 0 / 45%);
+    background: rgb(27 31 36 / 45%);
   }
   .dialog-toolbar {
     position: sticky;
@@ -105,24 +107,34 @@
     align-items: center;
     justify-content: space-between;
     gap: 1rem;
-    padding: 0.8rem 1rem;
-    border-bottom: 1px solid var(--latex-rule);
-    background: var(--latex-bg);
+    padding: 10px 20px;
+    border-bottom: 1px solid var(--rule);
+    background: var(--paper);
   }
   .dialog-toolbar h2 {
     margin: 0;
-    font-size: 1rem;
+    font-family: var(--font-sans);
+    font-size: 0.9375rem;
+    font-weight: 600;
   }
   .dialog-toolbar button {
     flex-shrink: 0;
     min-height: 44px;
   }
   .notice {
-    padding: 1.2rem;
-    color: var(--latex-muted);
+    margin: 0;
+    padding: 20px;
+    font-family: var(--font-sans);
+    color: var(--ink-3);
   }
-  footer {
-    padding: 0 1rem 1rem;
+  .notice p {
+    margin: 0 0 12px;
+  }
+  .dialog-foot {
+    margin: 0;
+    padding: 0 20px 20px;
+    border-top: 0;
+    background: transparent;
   }
   @media (max-width: 720px) {
     .member-activity-dialog {
