@@ -4,22 +4,47 @@
 > 서버 액션을 부르는 폼은 `use:enhance`로 감싸고, 결과는 **액션이 돌려주는 값**(`operation`, `issues` 등)으로만 화면을 바꾼다 —
 > 각 화면의 결과 타입은 `src/lib/domain/*`에 있다 (예: `DashboardOperationResult`).
 
-## 1. 공용 (`src/lib/components/`)
+## 1. 종이 디자인 시스템 (`src/lib/components/paper/`)
 
-| 컴포넌트            | 역할                                                                           |
-| ------------------- | ------------------------------------------------------------------------------ |
-| `ManuscriptHeader`  | 논문형 페이지 머리 (제목·부제·`Figure X-n`, 캡션은 `MANUSCRIPT.FIGURES`)       |
-| `SymbolBackground`  | 저대비 수학 기호 배경 (장식, `aria-hidden`)                                    |
-| `ExecutiveContacts` | 현 회장단 연락처 — 표지(cover)·푸터(footer) 두 변형                            |
-| `StatusBadge`       | 상태 배지                                                                      |
-| `SuccessScreen`     | 제출 완료 화면                                                                 |
-| `Skeleton`          | 로딩 자리표시                                                                  |
-| `CopyButton`        | 클립보드 복사 (출석 링크 등)                                                   |
-| `Toasts`            | 전역 토스트 — `$lib/toasts`의 Svelte 5 runes 상태를 구독, 루트 레이아웃에 포함 |
+토큰·기본 요소·공용 클래스는 `src/lib/styles/paper.css`(루트 레이아웃이 전역으로 불러옴), 규칙은
+`docs/DESIGN_BLUEPRINT.md`. 새 화면은 이 컴포넌트와 `p-*` 클래스만으로 짓는다.
 
-## 2. 영역별
+| 컴포넌트         | 역할                                                                                                                                               |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Sheet`          | 가운데 정렬 지면(최대 1120px, 좌우 32px·폰 20px). size container라 자식이 `@container`를 쓴다                                                      |
+| `PageHead`       | 페이지 머리 — mono 메타 줄, 명조 h1, 리드·행동 snippet, 아래 2px 먹선                                                                              |
+| `Golden`         | 황금비 격자 본문 1.618 : 방주 1 (방주 왼쪽 얇은 선). 자기 폭 720px 미만이면 한 단, 방주는 본문 아래 2px 선 주석(`asideFirst`면 위)                 |
+| `SectionHeading` | 절 제목 h2–h4 + mono 번호(`§1`, `2.1`, `26-2`)                                                                                                     |
+| `MarginNote`     | 방주·각주 한 줄 (navy mono 표지 + 작은 sans). `FootnoteRef`는 본문의 위첨자 참조                                                                   |
+| `Cover`          | 첫 화면 표지 — 황금 직사각형·나선 작도선(오른쪽, 폰은 모서리의 작은 그림), 2px 먹선으로 닫음                                                       |
+| `SiteHeader`     | 로고+SNUMPS, 텍스트 내비(현재 쪽 2px navy 밑줄). 좁으면 ≡ 버튼 disclosure(aria-expanded, Esc, 초점 이동)                                           |
+| `SiteFooter`     | 위 2px 먹선, 저작권·연락처(mono)·외부 링크                                                                                                         |
+| `SectionNav`     | 형제 쪽 사이 이동(소개·아카이브 메뉴), 현재 쪽 밑줄                                                                                                |
+| `Button`         | `href`면 `<a>`, 아니면 `<button>`. primary(navy 채움)·secondary(1px 테)·outline·quiet, 최소 44px                                                   |
+| `Tag`            | 상태 표시 — 테두리 글자(accent·warn·danger·muted), 알약 모양 금지                                                                                  |
+| `Notice`         | 안내 블록 — 얇은 테 + 2px 왼쪽 선(info·warn·error·success)                                                                                         |
+| `DataTable`      | booktabs 표(위아래 2px 먹선, 머리 아래 1px, 옅은 행 선, 세로선 없음, "표 n" 캡션). 자기 폭 560px 미만이면 쌓인 목록 (`narrow: "hide" \| "inline"`) |
+| `Field`          | 라벨·컨트롤·도움말·오류 묶음. 컨트롤은 snippet으로 받아 `id`·`aria-describedby`·`aria-invalid`를 넘긴다                                            |
 
-- **dashboard/** — `GuestLanding`(비로그인 `/`), `DashboardWorkSummary`(내 신청·스터디·인계 제안),
+공용 클래스(`paper.css`): `p-btn`(+`--primary/--outline/--quiet/--lg/--block`), `p-tag`, `p-input`·`p-select`·`p-textarea`,
+`p-label`, `p-table`, `p-meta`, `p-lead`, `p-more`, `p-mono`, `p-visually-hidden`. 타입은 `paper/types.ts`(`TableColumn`, `NavItem`).
+
+## 2. 공용 (`src/lib/components/`)
+
+| 컴포넌트                                        | 역할                                                                              |
+| ----------------------------------------------- | --------------------------------------------------------------------------------- |
+| `ManuscriptHeader`                              | **옛 디자인(회원·관리 화면 전용, 2–3단계에서 PageHead로 교체)** — 논문형 머리     |
+| `ExecutiveContacts`                             | 현 회장단 연락처 — 푸터(footer) 변형을 씀. 표지(cover) 변형은 현재 쓰는 곳이 없다 |
+| `MemberActivityRecord` · `MemberActivityDialog` | 공개 회원 기록(상세 쪽과 명단의 팝업이 같이 씀)                                   |
+| `StatusBadge`                                   | 상태 배지                                                                         |
+| `SuccessScreen`                                 | 제출 완료 화면                                                                    |
+| `Skeleton`                                      | 로딩 자리표시                                                                     |
+| `CopyButton`                                    | 클립보드 복사 (출석 링크 등)                                                      |
+| `Toasts`                                        | 전역 토스트 — `$lib/toasts`의 Svelte 5 runes 상태를 구독, 루트 레이아웃에 포함    |
+
+## 3. 영역별
+
+- **dashboard/** — `GuestLanding`(비로그인 `/`, 종이 디자인), `DashboardWorkSummary`(내 신청·스터디·인계 제안),
   `DashboardProfilePanel`(내 정보 수정), `DashboardActivityLedger`(학기·종류 필터, 참가 신청·취소).
 - **admin/** — 큐: `AdminApplicationQueue`, `AdminAttendanceQueue`, `AdminEventLedger`, `AdminReviewInbox`.
   기록 편집: `AdminSeminarRecordEditor`, `AdminStudyRecordEditor`, `MemberRecordSections`, `AdminDirectUploadForm`.
@@ -28,10 +53,11 @@
   `PosterUploadField`(presign 업로드), `SpeakerSelector`(`$bindable` 발표자 선택).
 - **seminar/** `SeminarRequestForm` · **study/** `StudyRequestForm`, `StudyRosterPanel`, `StudySessionTimeline`,
   `StudySessionCorrectionDialog`, `StudyTransferPanel` · **signup/** 연락처·메타데이터·동의 필드 ·
-  **public/** `PublicDirectoryGrid`, `PublicDirectoryNav`, `PublicIndexList`, `SourcePendingNotice` ·
+  **public/** `PublicPage`(지면+형제 메뉴+페이지 머리), `PublicDirectoryGrid`, `PublicIndexList`, `SourcePendingNotice` ·
+  **charter/** `CharterDocument`, `CharterText`(조마다 방주 격자), `ScheduledNotice` ·
   **account/** `AccountSettingsNav`.
 
-## 3. 공용 유틸
+## 4. 공용 유틸
 
 ### `src/lib/utils.ts`
 
@@ -92,7 +118,7 @@ if (!parsed.success) return fail(400, parsed.failure);
 ### 기타
 
 - `src/lib/image.ts` — `thumbUrl`, `thumbSrcset`: Vercel 이미지 최적화 URL (dev에서는 원본). 폭은 `svelte.config.js`의 `images.sizes` 중 하나여야 한다.
-- `src/lib/theme.ts` — 라이트/다크/시스템 테마.
+- `src/lib/public-navigation.ts` — 소개·아카이브 형제 메뉴와 목차, `siteNavigation`(머리말 링크·좁은 화면 메뉴 묶음).
 - `src/lib/domain/navigation.ts` — `safeInternalRedirect`: 외부·`//`·`/\` 경로와, URL 해석 뒤에야 `//host`가 되는
   점 세그먼트 형태(`/.//evil.example`)를 `/`로.
 - `src/lib/domain/admin-dashboard.ts` — `adminActionErrorMessage`: 거부된 관리자 액션의 알림 문구

@@ -1,160 +1,92 @@
-# SNUMPS Design Blueprint (Guest Landing)
+# SNUMPS Design Blueprint — 종이(학술지) 디자인
 
-## 1. 목적
+> 사이트는 앱이 아니라 **학술지의 한 쪽**처럼 보인다. 승인된 시안은 `.tmp/design/project/`의
+> `D-*.dc.html`(데스크톱)·`P-*.dc.html`(폰 390px). 값이 이 문서와 다르면 시안을 따른다.
+> 구현: 토큰·기본 요소 `src/lib/styles/paper.css`, 컴포넌트 `src/lib/components/paper/`(목록은 `docs/COMPONENTS.md` §1).
 
-- 비로그인 진입 화면(`/`)을 LaTeX/arXiv 스타일의 정형 미니멀 UI로 유지한다.
-- 다음 디자인 Agent가 동일한 시각 언어와 구현 원칙을 재사용하도록 기준을 고정한다.
+## 1. 적용 범위와 단계
 
-## 2. 적용 범위
+| 단계 | 범위                                                                            | 상태                       |
+| ---- | ------------------------------------------------------------------------------- | -------------------------- |
+| 1    | 토대(토큰·컴포넌트), 사이트 머리말·꼬리말, 모든 공개 쪽(`(public)/**`), 오류 쪽 | 완료                       |
+| 2    | 회원 쪽(`(member)`, `(applicant)`, 로그인 후 `/` 대시보드)                      | 옛 `manuscript.css`로 동작 |
+| 3    | 관리 쪽(`(admin)`)                                                              | 옛 `manuscript.css`로 동작 |
 
-- 포함:
-  - `/` 비로그인 상태 + 해당 상태의 글로벌 헤더/푸터
-  - 로그인 이후 주요 운영 라우트(`/signup*`, `/wait`, `/events/*`, `/seminar*`, `/study*`, `/admin*`)
-  - 팔레트 실험 문서(`experiment/palette-*.md`)의 시각 문법 — 실험 라우트 자체는 삭제됨
-- 제외: 서버 액션/로드/데이터 계약 변경.
+옛 `src/lib/manuscript.css`는 2–3단계 쪽만을 위해 남아 있다. 그 `--latex-*` 토큰은 종이 토큰의 별칭이라
+옛 쪽도 같은 바탕·먹·선·navy를 쓴다. 새 코드는 `--latex-*`·`paper-*` 클래스를 쓰지 않는다.
 
-## 3. 핵심 디자인 철칙
+서버 코드(load·action·라우트·가드)는 디자인 작업에서 바꾸지 않는다.
 
-- 극단적 미니멀리즘: 장식보다 정보 위계 우선.
-- 직선 규칙선 중심: 1px/2px 선으로 섹션 구분.
-- 각진 구조 유지: `border-radius: 0`, 강한 그림자/글래스모피즘 금지.
-- 타이포 중심 구성: 제목/저자/초록/각주 순서가 명확해야 한다.
-- 로고는 강조하되 과사용 금지: 커버 타이틀 영역에서만 큰 비중으로 사용.
+## 2. 철칙
 
-## 4. 페이지 구조 계약
+- 직각 모서리, 그림자 없음, 그라데이션 없음, 강조색은 navy 하나.
+- 위계는 글꼴·크기·규칙선으로 만든다. 상자·카드·알약을 쓰지 않는다.
+- 규칙선: 얇은 선 `--rule`(항목 사이), 2px 먹선 `--rule-strong`(쪽 제목 아래, 꼬리말 위, 표 위아래).
+- **라이트 전용.** 다크 모드와 테마 토글은 새 머리말·꼬리말로 바꾸며 사이트 전체에서 없앴다
+  (`src/lib/theme.ts` 삭제). 다시 넣으려면 토큰 값만 바꾸는 방식으로 설계부터 다시 한다.
 
-- 헤더: 로그인 전/후 모두 동일한 paper rule 헤더를 유지한다.
-  - 좌측: 로고 + 최소 네비게이션(`Seminar` 링크 1개)
-  - 우측: 유틸리티 레일(`ADMIN`, `DB`, `로그아웃`)
-  - 권한 규칙: `ADMIN/DB`는 관리자만 노출, `로그아웃`은 로그인 사용자 공통 노출
-- 푸터: 로그인 전/후 모두 동일한 guest-latex footer 문법(연락처 + 인스타 + 테마 토글)을 사용한다.
-- 커버 페이지 순서:
-  - 굵은 상단 규칙선
-  - 로고
-  - 제목(서울대학교 수학문제연구회)
-  - 소속(SNUMPS)
-  - 저자 블록(회장/부회장 + 연락처)
-  - 얇은 규칙선
-  - Google 로그인 버튼
-  - 안내 문구 + 다음 페이지 힌트
-  - 하단 주석(`* Chair`, `† Vice Chair`)
-- Abstract 페이지 순서:
-  - `Abstract` 제목
-  - 본문(기존 소개 문장 중심 유지)
-  - SNS 활동 문장 + 본문 각주 인용 `[1, 2]`
-  - Footnotes 링크(Instagram, YouTube)
-- 좌측 세로 아이덴티티:
-  - `SNUMPS @ 29 NOV 2024`
-  - 고정 배치, 연한 색, 모바일에서도 유지(가려지면 안 됨).
+## 3. 토큰 (`paper.css` `:root`)
 
-## 5. 토큰/스타일 시스템
+| 토큰                                           | 값                                               | 쓰임                                                    |
+| ---------------------------------------------- | ------------------------------------------------ | ------------------------------------------------------- |
+| `--paper` / `--paper-raised`                   | `#f7f4ee` / `#fbf9f5`                            | 바탕 / 입력 칸                                          |
+| `--ink`                                        | `#1b1f24`                                        | 글자, 2px 선                                            |
+| `--ink-2` / `--ink-3`                          | `#3a3f46` / `#5a5f66`                            | 보조 본문 / 방주·도움말                                 |
+| `--meta`                                       | `#6b6255`                                        | mono 메타 줄, 꼬리말                                    |
+| `--section-no`                                 | `#776b58`                                        | §번호 (시안 `#8a7f6c`는 3.6:1이라 4.8:1로 어둡게)       |
+| `--rule` / `--rule-row`                        | `#d9d2c4` / `#e6e0d4`                            | 얇은 선 / 표 행 선                                      |
+| `--rule-button` / `--rule-control`             | `#b9ae9b` / `#8c8270`                            | 보조 버튼 테 / 입력 칸 테(3.4:1, WCAG 1.4.11)           |
+| `--accent` / `--accent-hover`                  | `#1d3a55` / `#0f2236`                            | 링크, 주 버튼, 현재 쪽 표시, 초점 고리                  |
+| `--warn-ink` / `--warn-rule`                   | `#6b4f15` / `#d9c49b`                            | 경고 태그·안내                                          |
+| `--danger-ink` / `--danger-rule`               | `#8a1d1d` / `#d8aaa3`                            | 오류                                                    |
+| `--font-serif` / `--font-sans` / `--font-mono` | Noto Serif KR / IBM Plex Sans KR / IBM Plex Mono | 제목·읽는 글 / UI(내비·버튼·폼·메타) / 숫자·§·날짜·라벨 |
+| `--sheet-max` / `--sheet-pad`                  | 1120px / 32px(폰 20px)                           | 지면 폭·여백                                            |
+| `--golden` / `--gutter`                        | 1.618fr 1fr / 40px                               | 본문:방주 격자                                          |
+| `--touch`                                      | 44px                                             | 최소 터치 크기                                          |
 
-- 파일 기준:
-  - `/Users/ysh/Desktop/fun/snumps_webpage/src/routes/+layout.svelte`
-  - `/Users/ysh/Desktop/fun/snumps_webpage/src/routes/+page.svelte`
-  - `/Users/ysh/Desktop/fun/snumps_webpage/src/app.html`
-- 폰트 우선순위:
-  - 본문/제목: `"Computer Modern Serif" -> "STIX Two Text" -> serif`
-  - 수학 심볼: `"STIX Two Math"`
-  - 모노: `"JetBrains Mono"`
-- 컬러 토큰(Guest Landing):
-  - Light: `--latex-bg #f4f4f4`, `--latex-text #111111`, `--latex-muted #4a4a4a`, `--latex-rule #1a1a1a`, `--latex-accent #b22222`
-  - Dark: `--latex-bg #121212`, `--latex-text #e8e8e8`, `--latex-muted #b7b7b7`, `--latex-rule #d0d0d0`, `--latex-accent #ff7b7b`
+글꼴은 `src/app.html`의 Google Fonts 한 줄이 위 세 가족만 불러온다. 수식 조판(KaTeX·MathJax)은 없다.
+세미나 포스터 이미지(`poster/SeminarPoster.svelte`)는 자기 글꼴(Noto Sans KR·JetBrains Mono·STIX Two Text)을 스스로 불러온다.
 
-## 6. 정렬/레이아웃 구현 원칙 (중요)
+## 4. 지면과 격자
 
-- 중앙정렬은 컨테이너 기반으로만 한다.
-- 허용 방식:
-  - `max-width`/`width: min(...)`
-  - `margin-inline: auto`
-  - grid/flex의 `justify-items`, `align-items`, `align-content`
-- 금지 방식:
-  - `left: 50%` + `transform: translateX(-50%)`로 강제 중앙 맞춤
-- 이유:
-  - 리사이즈 시 미세 오프셋과 서브픽셀 블러를 유발하고 유지보수성이 떨어진다.
-- 대칭 원칙:
-  - 좌우 패딩은 반드시 동일 값 유지(비대칭 패딩 금지).
+- `Sheet`: 가운데 지면, 최대 1120px, 좌우 32px(폰 20px). size container다.
+- `Golden`: 본문 1.618 : 방주 1, 방주 왼쪽에 얇은 선. **container query**로 자기 폭 720px 미만이면 한 단이 되고
+  방주는 본문 바로 아래 작은 주석(2px 왼쪽 선)으로 내려온다. 메타데이터처럼 먼저 읽어야 할 방주는 `asideFirst`.
+- 회칙 조문(`charter/CharterText`)은 같은 격자를 조마다 쓴다: 본문 열에 조·항·호, 방주에 마지막 개정과 관련 세칙.
+- 반응형은 뷰포트가 아니라 컴포넌트 자기 폭(`@container`)을 기준으로 한다. 뷰포트 media query는 지면 여백·글꼴 같은
+  전역 값에만 쓴다.
 
-## 7. 반응형 규칙
+## 5. 쪽 구성
 
-- 검증 뷰포트: `360px`, `768px`, `1280px`.
-- 모바일(`<=620px`) 원칙:
-  - 저자 블록 1열 스택.
-  - 제목 줄바꿈 허용(`.text-break` block).
-  - 로그인 버튼 폭 100% 사용.
-  - Abstract 폭 제한을 유지하되 중앙축 정렬 고정.
-  - 좌측 세로 아이덴티티 표시 유지.
-- 태블릿(`<=900px`, `<=768px`) 원칙:
-  - 배경 수학 심볼 밀도/개수 감소.
-  - 규칙선/타이틀/로그인 박스 중심축 유지.
+- 머리말(`SiteHeader`): 로고 + 명조 "SNUMPS", 텍스트 내비, 현재 쪽은 2px navy 밑줄(`aria-current="page"`).
+  자기 폭 880px 미만: 로고 + (손님이면 로그인) + ≡ 버튼. ≡는 disclosure — `aria-expanded`·`aria-controls`,
+  열면 첫 링크로 초점, Esc로 닫고 버튼으로 초점 복귀, 이동하면 닫힘. 고정(sticky)하지 않는다.
+- 쪽 머리(`PageHead`): mono 메타 줄 → 명조 h1(44px, 폰 28px) → 리드 → 2px 먹선. 쪽마다 h1은 하나.
+- 절 제목(`SectionHeading`): mono 번호(`§1`, `1.1`)가 제목 이름의 일부다.
+- 꼬리말(`SiteFooter`): 위 2px 먹선, 저작권 · 회장단 연락처(mono) · Instagram/YouTube.
+- 첫 화면(손님 `/`): `Cover`(표지 — 오른쪽에 황금 직사각형·나선 작도선, 폰은 오른쪽 아래 작은 그림) → 초록(ABSTRACT +
+  방주 각주) → §1 활동 → 회원 등록.
 
-## 8. 모션/배경 규칙
+## 6. 요소
 
-- 과한 애니메이션 금지.
-- 허용: 힌트 화살표 정도의 미세 모션.
-- `prefers-reduced-motion` 대응 유지.
-- 배경 수학 심볼은 저대비로만 사용하고 본문 가독성을 침범하지 않는다.
-- 도표/지표 표현은 원형 차트보다 `figure + figcaption + 선형 막대/표`를 우선한다.
-- 전역 배경은 공책 줄무늬(repeating notebook lines) 없이 단색 paper 톤으로 유지한다.
+- 버튼: 주 = navy 채움 + 종이색 글자, 보조 = 1px 테. 높이 44px 이상(큰 것 48px, 폰 표지 50px).
+- 상태: 테두리 글자(`Tag`) — 알약·채움 금지.
+- 표: booktabs(`DataTable`) — 위아래 2px 먹선, 머리 아래 1px 먹선, 옅은 행 선, 세로선 없음, 캡션 "표 n · …"는 위.
+  자기 폭 560px 미만이면 행이 쌓인 목록이 된다(행 머리 열이 제목, 나머지는 "라벨 값").
+- 그림: `figcaption`에 "그림 n".
+- 폼: `Field` + `p-input`/`p-select`/`p-textarea`. 라벨은 sans, 오류는 칸 아래 글로, `aria-invalid`·`aria-describedby` 연결.
+- 안내: `Notice` — 얇은 테 + 2px 왼쪽 선(정보 navy, 경고 갈색, 오류 적색).
 
-## 8-1. 논문 문서형 레이아웃 규칙
+## 7. 접근성
 
-- 폼/관리 페이지는 카드보다 문서형(`paper document`) 구조를 우선한다.
-- 권장 구조:
-  - 문서 헤더(제목 + 부제)
-  - 번호 단락(`1.`, `2.`, `3.`) 기반 섹션
-  - 섹션별 입력 필드(메타데이터/본문/첨부/동의)
-  - 하단 액션 영역
-- 버튼/입력은 `arXiv submission`처럼 단순 선형 박스와 모노 라벨을 유지한다.
-- `/signup` 최소 필드 정책:
-  - 유지: `전화번호`, `배경지식`, `개인정보 동의`, `제출 액션`
-  - 제거: 읽기전용 메타데이터 입력(이름/학과/이메일) 및 장식성 부제
-- `/` 로그인 후 대시보드 규칙:
-  - 카드형 컨테이너 대신 문서형 섹션(`paper-document + numbered sections`) 사용
-  - 접기 UI는 커스텀 카드 토글 대신 `details/summary` 문법 사용
-  - 활동 목록은 모바일 포함 단일 arXiv/booktabs 테이블로 유지(카드 분기 금지)
-  - 도표 캡션은 `Figure n: ...`, 표 캡션은 `Table n: ...` 형식을 따른다.
+- 랜드마크: `header` · `nav`(이름 있음) · `main#main` · `footer`, 첫 탭에 "본문으로 건너뛰기".
+- 제목 순서를 건너뛰지 않는다. 글자 대비 4.5:1 이상(토큰이 보장), 입력 테 3:1 이상.
+- 초점 고리: 2px navy outline, offset 2px — 모든 링크·버튼·입력.
+- `prefers-reduced-motion`: 애니메이션·전환·view transition을 끈다. 필수 모션은 없다.
+- 장식 SVG는 `aria-hidden`.
 
-## 9. 접근성 규칙
+## 8. 바꿀 때 검증
 
-- 로그인 버튼/테마 버튼은 키보드 포커스 가능해야 한다.
-- 본문/보조 텍스트/포인트 색 대비는 WCAG AA 수준을 목표로 한다.
-- 장식 요소(배경 심볼, 로고 데코)는 `aria-hidden` 처리 유지.
-
-## 10. 콘텐츠 고정 규칙
-
-- 제목: `서울대학교 수학문제연구회`
-- 소속: `SNUMPS`
-- 저자 정보:
-  - `김건호*` / `회장 / Author` / `010-3472-6234`
-  - `서성욱†` / `부회장 / Co-author` / `010-2865-4851`
-- 창립 표기 기준일: `29 NOV 2024`
-- Abstract 본문은 기존 소개 문단을 최대한 유지하고, SNS 안내 문장만 추가한다.
-
-## 11. 다음 Agent를 위한 금지/주의 체크리스트
-
-- 금지:
-  - 둥근 버튼/카드(`border-radius` 복귀)
-  - 글래스모피즘/강한 블러/강한 그림자
-  - 감성형 카피 중심 랜딩으로 회귀
-  - 중앙정렬을 transform으로 해결
-  - 동일 selector 중복 선언으로 의도 덮어쓰기
-  - 운영 라우트에서 원형 통계 차트(파이/도넛) 재도입
-- 주의:
-  - Guest Landing만 수정해야 할 때 로그인 이후 UI를 건드리지 않는다.
-  - 정렬 이슈는 먼저 패딩 대칭/폭 제약 중복부터 확인한다.
-  - 전역 토큰은 `--latex-*`를 기준으로 유지하고, 레거시 alias는 호환 목적으로만 유지한다.
-
-## 12. 변경 시 기본 검증
-
-- 정적 검사:
-  - `pnpm check`
-  - `pnpm lint` (환경 의존성 설치 시)
-- 기능 회귀:
-  - 비로그인 `/`에서 `signIn('google')` 정상 동작
-  - 로그인 이후 `/` 대시보드 동작 불변
-- 시각 검수:
-  - 상단 굵은 선/제목/로그인 박스 중심축 일치
-  - 모바일에서 Abstract 가독성과 중앙 정렬 유지
-  - 운영 라우트(대시보드/가입/관리/노션)에서도 규칙선 중심의 동일 축 유지
-  - 검증 뷰포트(`360px`, `768px`, `1280px`)에서 좌우 패딩 대칭 확인
+- `pnpm check`, `pnpm exec vitest run`, 바꾼 파일 prettier·eslint, `pnpm build`.
+- 실측 서버(`scripts/measure/README.md`)에서 1280px·390px로 공개 쪽 전부: 200, 콘솔 오류 0, 가로 스크롤 없음,
+  ≡ 메뉴 키보드 열기/닫기, 회칙 앵커(`#제N조`, `#제N장`, `#부칙`, `#n-<id>`) 위치.
