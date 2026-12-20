@@ -122,6 +122,15 @@
   );
 </script>
 
+<svelte:head>
+  <!-- The poster image keeps its own typefaces; the site (paper design) no
+       longer loads them globally. -->
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;700;800;900&family=STIX+Two+Text:ital,wght@0,400;0,500;0,600;1,400;1,500&display=swap"
+    rel="stylesheet"
+  />
+</svelte:head>
+
 <main class="stage" data-poster-root="seminar">
   <article class="poster" data-mode={mode}>
     <div class="paper-symbols" aria-hidden="true">
