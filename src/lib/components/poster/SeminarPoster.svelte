@@ -494,10 +494,10 @@
     z-index: 1;
     border-top: 1px solid var(--poster-rule);
     padding-top: 0.82rem;
-    /* Taken over from the retired global footer rule (manuscript.css) so
-       the generated image stays pixel-identical. */
+    /* Padding taken over from the retired global footer rule. Its white
+       background was dropped (2026-12-21): it hid the club name on the dark
+       theme; the poster ground now runs to the bottom. */
     padding-bottom: 1.7rem;
-    background: #ffffff;
     display: grid;
     gap: 0.34rem;
   }
