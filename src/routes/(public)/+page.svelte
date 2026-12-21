@@ -2,6 +2,8 @@
   import { page } from "$app/state";
   import DashboardActivityLedger from "$lib/components/dashboard/DashboardActivityLedger.svelte";
   import DashboardProfilePanel from "$lib/components/dashboard/DashboardProfilePanel.svelte";
+  import DashboardStanding from "$lib/components/dashboard/DashboardStanding.svelte";
+  import DashboardToday from "$lib/components/dashboard/DashboardToday.svelte";
   import DashboardWorkSummary from "$lib/components/dashboard/DashboardWorkSummary.svelte";
   import GuestLanding from "$lib/components/dashboard/GuestLanding.svelte";
   import MemberPage from "$lib/components/account/MemberPage.svelte";
@@ -62,6 +64,9 @@
         <Button href="/seminar/apply" variant="primary">세미나 신청</Button>
       {/snippet}
       <Golden asideLabel="내 정보">
+        {#if dashboard.today.length > 0}
+          <DashboardToday items={dashboard.today} />
+        {/if}
         <DashboardWorkSummary {requests} {studies} {pendingTransfer}>
           {#key selectedSemester}
             <DashboardActivityLedger
@@ -73,6 +78,9 @@
         </DashboardWorkSummary>
 
         {#snippet aside()}
+          {#if dashboard.standing}
+            <DashboardStanding standing={dashboard.standing} />
+          {/if}
           <DashboardProfilePanel initialProfile={dashboard.profile} />
           <p class="p-meta generated-at">
             데이터 기준 {new Date(dashboard.generatedAt).toLocaleString(
@@ -90,10 +98,10 @@
       <p class="retry"><Button href="/">새로고침</Button></p>
     </MemberPage>
   {:else}
-    <GuestLanding />
+    <GuestLanding recentSeminars={data.recentSeminars} />
   {/if}
 {:else}
-  <GuestLanding />
+  <GuestLanding recentSeminars={data.recentSeminars} />
 {/if}
 
 <style>
