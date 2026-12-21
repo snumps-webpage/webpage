@@ -150,7 +150,7 @@ const clickInRow = (label) =>
   );
 const notices = () =>
   evaluate(
-    `[...document.querySelectorAll('[role=status],[role=alert],.field-error')].map((n) => n.textContent.trim()).filter(Boolean).join(" / ")`,
+    `[...document.querySelectorAll('[role=status],[role=alert],.field-error,.p-field__error')].map((n) => n.textContent.trim()).filter(Boolean).join(" / ")`,
   );
 
 const out = {};
@@ -184,7 +184,9 @@ const submitPhone = async (value) => {
 out.profileBad = await submitPhone("12");
 out.profileBare = await submitPhone("01012341234");
 
-// seminar apply: the form starts with the requester (C, 이참가) as presenter
+// seminar apply: the form starts with the requester (C, 이참가) as presenter.
+// Its sections are <section> + h2 "§n 제목" since the paper redesign (UI
+// stage 2); the heading must read exactly "발표자" once the § number is cut.
 await send("Page.navigate", { url: `${base}/seminar/apply` });
 await sleep(4000);
 // The hidden field was renamed `speakerIds` → `presenterIds` on 2026-12-01 when
@@ -196,7 +198,7 @@ out.applyPresenters = await evaluate(
 );
 out.requesterId = (await memberIdOf("c@snu.ac.kr")) ?? null;
 out.applyPresenterShown = await evaluate(
-  `[...document.querySelectorAll(".paper-section")].some((n) => n.querySelector(".paper-section-title")?.textContent.trim() === "발표자" && n.textContent.includes("이참가"))`,
+  `[...document.querySelectorAll("form section")].some((n) => n.querySelector("h2")?.textContent.replace(/^\\s*§\\d+/, "").trim() === "발표자" && n.textContent.includes("이참가"))`,
 );
 out.consoleErrors = consoleErrors;
 out.posts = [...posts.values()];

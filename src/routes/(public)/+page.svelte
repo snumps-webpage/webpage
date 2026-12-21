@@ -4,8 +4,10 @@
   import DashboardProfilePanel from "$lib/components/dashboard/DashboardProfilePanel.svelte";
   import DashboardWorkSummary from "$lib/components/dashboard/DashboardWorkSummary.svelte";
   import GuestLanding from "$lib/components/dashboard/GuestLanding.svelte";
-  import ManuscriptHeader from "$lib/components/ManuscriptHeader.svelte";
-  import { MANUSCRIPT } from "$lib/constants";
+  import MemberPage from "$lib/components/account/MemberPage.svelte";
+  import Button from "$lib/components/paper/Button.svelte";
+  import Golden from "$lib/components/paper/Golden.svelte";
+  import Notice from "$lib/components/paper/Notice.svelte";
 
   let { data } = $props();
   const session = $derived(page.data.session);
@@ -52,50 +54,41 @@
           fromMemberName: dashboard.pendingTransfers[0].fromMemberName,
         }
       : null}
-    <article class="paper-document dashboard-paper">
-      <div class="dashboard-heading">
-        <ManuscriptHeader
-          title="활동 현황"
-          subtitle={`Issue ${selectedSemester}`}
-          figure={MANUSCRIPT.FIGURES.DASHBOARD}
-        />
-        <div class="member-index">
-          <span>Member</span>
-          <strong>{dashboard.profile.name}</strong>
-          <span>{dashboard.profile.department}</span>
-        </div>
-      </div>
+    <MemberPage
+      title="활동 현황"
+      meta={`${selectedSemester} · ${dashboard.profile.name} · ${dashboard.profile.department}`}
+    >
+      {#snippet actions()}
+        <Button href="/seminar/apply" variant="primary">세미나 신청</Button>
+      {/snippet}
+      <Golden asideLabel="내 정보">
+        <DashboardWorkSummary {requests} {studies} {pendingTransfer}>
+          {#key selectedSemester}
+            <DashboardActivityLedger
+              initialActivities={activities}
+              semesters={dashboard.semesters}
+              {selectedSemester}
+            />
+          {/key}
+        </DashboardWorkSummary>
 
-      <DashboardWorkSummary {requests} {studies} {pendingTransfer} />
-
-      <DashboardProfilePanel initialProfile={dashboard.profile} />
-
-      {#key selectedSemester}
-        <DashboardActivityLedger
-          initialActivities={activities}
-          semesters={dashboard.semesters}
-          {selectedSemester}
-        />
-      {/key}
-
-      <p class="generated-at">
-        데이터 기준 {new Date(dashboard.generatedAt).toLocaleString("ko-KR")}
-      </p>
-    </article>
+        {#snippet aside()}
+          <DashboardProfilePanel initialProfile={dashboard.profile} />
+          <p class="p-meta generated-at">
+            데이터 기준 {new Date(dashboard.generatedAt).toLocaleString(
+              "ko-KR",
+            )}
+          </p>
+        {/snippet}
+      </Golden>
+    </MemberPage>
   {:else if dashboard && "error" in dashboard}
-    <article class="paper-document dashboard-paper">
-      <ManuscriptHeader
-        title="활동 현황"
-        subtitle="Service Unavailable"
-        figure={MANUSCRIPT.FIGURES.DASHBOARD}
-      />
-      <p class="paper-status-note" role="alert">
-        {dashboard.error} 잠시 후 다시 시도해 주세요.
-      </p>
-      <div class="paper-actions">
-        <a class="paper-btn" href="/">새로고침</a>
-      </div>
-    </article>
+    <MemberPage title="활동 현황" meta="일시적으로 불러올 수 없음">
+      <Notice tone="error" role="alert">
+        <p>{dashboard.error} 잠시 후 다시 시도해 주세요.</p>
+      </Notice>
+      <p class="retry"><Button href="/">새로고침</Button></p>
+    </MemberPage>
   {:else}
     <GuestLanding />
   {/if}
@@ -104,52 +97,11 @@
 {/if}
 
 <style>
-  .dashboard-paper {
-    width: min(100%, 1040px);
-  }
-  .dashboard-heading {
-    position: relative;
-  }
-  .member-index {
-    position: absolute;
-    top: 0;
-    right: 0;
-    display: grid;
-    grid-template-columns: auto auto;
-    gap: 0.18rem 0.55rem;
-    align-items: baseline;
-    padding: 0.55rem 0.65rem;
-    border: 1px solid var(--latex-rule);
-  }
-  .member-index > span {
-    color: var(--latex-muted);
-    font: 700 0.55rem/1.2 var(--font-mono);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
-  .member-index > span:last-child {
-    grid-column: 1 / -1;
-    text-align: right;
-    text-transform: none;
-  }
-  .member-index strong {
-    font-size: 0.72rem;
-  }
   .generated-at {
-    margin: 0.7rem 0 0;
-    color: var(--latex-muted);
-    font: 0.58rem/1.3 var(--font-mono);
-    text-align: right;
+    margin-top: 28px;
+    font-size: var(--text-xs);
   }
-  @media (max-width: 700px) {
-    .member-index {
-      position: static;
-      grid-template-columns: auto 1fr auto;
-      margin: -1rem 0 1rem;
-    }
-    .member-index > span:last-child {
-      grid-column: auto;
-      text-align: right;
-    }
+  .retry {
+    margin: 20px 0 0;
   }
 </style>

@@ -1,10 +1,15 @@
 <script lang="ts">
+  import type { Snippet } from "svelte";
   import type { DashboardRequestItem } from "$lib/domain/dashboard";
   import {
     STUDY_STATUS_LABELS,
     type StudyRelationship,
     type StudyStatus,
   } from "$lib/domain/studies";
+  import Button from "$lib/components/paper/Button.svelte";
+  import Notice from "$lib/components/paper/Notice.svelte";
+  import SectionHeading from "$lib/components/paper/SectionHeading.svelte";
+  import Tag from "$lib/components/paper/Tag.svelte";
 
   interface WorkStudyItem {
     id: string;
@@ -15,14 +20,20 @@
     canManage: boolean;
   }
 
+  /**
+   * 대시보드 본문: 주최자 전달 제안(있을 때), `children`(대시보드는 여기에
+   * §1 활동과 출석을 둔다), §2 내 스터디, §3 개설 신청.
+   */
   let {
     requests,
     studies,
     pendingTransfer,
+    children,
   }: {
     requests: DashboardRequestItem[];
     studies: WorkStudyItem[];
     pendingTransfer: { studyTitle: string; fromMemberName: string } | null;
+    children?: Snippet;
   } = $props();
 
   function requestStatus(status: DashboardRequestItem["status"]) {
@@ -35,6 +46,14 @@
     }[status];
   }
 
+  const REQUEST_TONE = {
+    pending: "warn",
+    approved: "accent",
+    rejected: "danger",
+    withdrawn: "muted",
+    cancelled: "muted",
+  } as const;
+
   function studyRelation(study: WorkStudyItem) {
     return {
       organizer: "주최",
@@ -46,196 +65,88 @@
 </script>
 
 {#if pendingTransfer}
-  <aside class="transfer-callout">
-    <div><span>Action Required</span><strong>주최자 전달 제안</strong></div>
+  <Notice tone="warn" title="주최자 전달 제안" class="transfer-callout">
     <p>
       <b>{pendingTransfer.studyTitle}</b>의 {pendingTransfer.fromMemberName} 님이
       주최자 역할을 전달하려 합니다.
     </p>
-    <a class="paper-btn primary small" href="/study">확인</a>
-  </aside>
+    <p class="transfer-action">
+      <Button href="/study" variant="outline" class="p-btn--sm">확인</Button>
+    </p>
+  </Notice>
 {/if}
 
-<div class="work-grid">
-  <section class="work-panel">
-    <header>
-      <div>
-        <span>My Proposals</span>
-        <h2>개설 신청</h2>
-      </div>
-      <a href="/seminar/apply">세미나 신청</a>
-    </header>
-    <div class="record-list">
-      {#each requests as request (request.id)}
-        <article>
-          <div>
-            <span>{request.type === "seminar" ? "세미나" : "스터디"}</span
-            ><strong>{request.title}</strong>
-          </div>
-          <div class="record-action">
-            <span data-status={request.status}
-              >{requestStatus(request.status)}</span
-            >{#if request.actionPath}<a href={request.actionPath}>관리</a>{/if}
-          </div>
-        </article>
-      {:else}
-        <p class="empty">개설 신청 내역이 없습니다.</p>
-      {/each}
-    </div>
-    <footer><a href="/study/apply">스터디 개설 신청 →</a></footer>
-  </section>
+{@render children?.()}
 
-  <section class="work-panel">
-    <header>
-      <div>
-        <span>My Studies</span>
-        <h2>참여 스터디</h2>
-      </div>
-      <a href="/study">전체 보기</a>
-    </header>
-    <div class="record-list">
-      {#each studies as study (study.id)}
-        <article>
-          <div>
-            <span>{study.semester} · {studyRelation(study)}</span><strong
-              >{study.title}</strong
-            >
-          </div>
-          <div class="record-action">
-            <span>{STUDY_STATUS_LABELS[study.status]}</span><a
-              href={study.canManage
-                ? `/study/${study.id}/manage`
-                : `/study/${study.id}`}>{study.canManage ? "관리" : "상세"}</a
-            >
-          </div>
-        </article>
-      {:else}
-        <p class="empty">참여 중인 스터디가 없습니다.</p>
-      {/each}
-    </div>
-    <footer><a href="/study">스터디 찾아보기 →</a></footer>
-  </section>
-</div>
+<section class="p-section" aria-labelledby="dash-studies">
+  <div class="p-section__head">
+    <SectionHeading number="§2" id="dash-studies">내 스터디</SectionHeading>
+    <a class="p-more" href="/study">전체 보기</a>
+  </div>
+  <ul class="p-items">
+    {#each studies as study (study.id)}
+      <li class="p-item">
+        <div class="p-item__body">
+          <p class="p-item__meta">
+            {study.semester} · {studyRelation(study)} · {STUDY_STATUS_LABELS[
+              study.status
+            ]}
+          </p>
+          <p class="p-item__title">{study.title}</p>
+        </div>
+        <a
+          class="p-more"
+          href={study.canManage
+            ? `/study/${study.id}/manage`
+            : `/study/${study.id}`}>{study.canManage ? "관리" : "상세"}</a
+        >
+      </li>
+    {:else}
+      <li class="p-empty">참여 중인 스터디가 없습니다.</li>
+    {/each}
+  </ul>
+  <a class="p-more" href="/study">스터디 찾아보기 →</a>
+</section>
+
+<section class="p-section" aria-labelledby="dash-requests">
+  <div class="p-section__head">
+    <SectionHeading number="§3" id="dash-requests">개설 신청</SectionHeading>
+    <a class="p-more" href="/seminar/apply">세미나 신청</a>
+  </div>
+  <ul class="p-items">
+    {#each requests as request (request.id)}
+      <li class="p-item">
+        <div class="p-item__body">
+          <p class="p-item__meta">
+            {request.type === "seminar" ? "세미나" : "스터디"}
+          </p>
+          <p class="p-item__title">{request.title}</p>
+        </div>
+        <div class="p-item__actions">
+          <span data-status={request.status}
+            ><Tag tone={REQUEST_TONE[request.status]}
+              >{requestStatus(request.status)}</Tag
+            ></span
+          >{#if request.actionPath}<a class="p-more" href={request.actionPath}
+              >관리</a
+            >{/if}
+        </div>
+      </li>
+    {:else}
+      <li class="p-empty">개설 신청 내역이 없습니다.</li>
+    {/each}
+  </ul>
+  <a class="p-more" href="/study/apply">스터디 개설 신청 →</a>
+</section>
 
 <style>
-  .transfer-callout {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    gap: 0.8rem 1.2rem;
-    align-items: center;
-    margin-bottom: 1rem;
-    padding: 0.75rem 0.85rem;
-    border: 1px solid var(--latex-rule);
-    border-left: 4px solid var(--latex-accent);
+  :global(.transfer-callout) {
+    margin-bottom: 32px !important;
   }
-  .transfer-callout div {
-    display: grid;
-    gap: 0.18rem;
+  .transfer-action {
+    margin-top: 8px !important;
   }
-  .transfer-callout span,
-  .work-panel header span,
-  .record-list article > div:first-child > span {
-    color: var(--latex-muted);
-    font: 700 0.58rem/1.2 var(--font-mono);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
-  .transfer-callout p {
-    margin: 0;
-    color: var(--latex-muted);
-    font-size: 0.75rem;
-  }
-  .transfer-callout p b {
-    color: var(--latex-text);
-  }
-  .work-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 1rem;
-    margin-bottom: 1rem;
-  }
-  .work-panel {
-    border: 1px solid var(--latex-rule);
-  }
-  .work-panel header {
-    display: flex;
-    align-items: end;
-    justify-content: space-between;
-    gap: 0.6rem;
-    padding: 0.7rem 0.8rem;
-    border-bottom: 2px solid var(--latex-rule);
-  }
-  .work-panel header div {
-    display: grid;
-    gap: 0.18rem;
-  }
-  .work-panel h2 {
-    margin: 0;
-    font-size: 1rem;
-    font-weight: 560;
-  }
-  .work-panel header a,
-  .work-panel footer a,
-  .record-action a {
-    color: var(--latex-text);
-    font: 700 0.62rem/1.2 var(--font-mono);
-    text-decoration: underline;
-    text-underline-offset: 0.18em;
-  }
-  .record-list article {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 0.7rem;
-    align-items: center;
-    min-height: 3.8rem;
-    padding: 0.55rem 0.8rem;
-    border-bottom: 1px solid var(--latex-rule);
-  }
-  .record-list article > div:first-child {
-    min-width: 0;
-    display: grid;
-    gap: 0.2rem;
-  }
-  .record-list strong {
-    overflow-wrap: anywhere;
-    font-size: 0.76rem;
-  }
-  .record-action {
-    display: grid;
-    justify-items: end;
-    gap: 0.25rem;
-  }
-  .record-action > span {
-    color: var(--latex-muted);
-    font: 0.58rem/1.2 var(--font-mono);
-    white-space: nowrap;
-  }
-  .record-action > span[data-status="rejected"] {
-    color: var(--latex-accent);
-  }
-  .record-action > span[data-status="cancelled"] {
-    text-decoration: line-through;
-  }
-  .work-panel footer {
-    padding: 0.55rem 0.8rem;
-    text-align: right;
-  }
-  .empty {
-    margin: 0;
-    padding: 1rem 0.8rem;
-    color: var(--latex-muted);
-    font-size: 0.72rem;
-  }
-  @media (max-width: 760px) {
-    .work-grid {
-      grid-template-columns: 1fr;
-    }
-    .transfer-callout {
-      grid-template-columns: 1fr auto;
-    }
-    .transfer-callout p {
-      grid-column: 1 / -1;
-      grid-row: 2;
-    }
+  .p-items .p-empty {
+    border-bottom: 1px solid var(--rule);
   }
 </style>
