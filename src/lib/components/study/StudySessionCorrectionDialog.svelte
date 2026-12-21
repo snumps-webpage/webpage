@@ -16,6 +16,7 @@
   import { enhance } from "$app/forms";
   import { actionErrorText } from "$lib/domain/api";
   import { untrack } from "svelte";
+  import Notice from "$lib/components/paper/Notice.svelte";
 
   interface Props {
     session: StudySession;
@@ -67,7 +68,7 @@
   >
     <input type="hidden" name="eventId" value={session.eventId} />
     <header>
-      <p>Correction · Session {session.sessionNo}</p>
+      <p class="p-meta">정정 · {session.sessionNo}회차</p>
       <h2>회차 정보 정정</h2>
       <span
         >회차 생성에는 입력이 없으며, 이 화면은 오입력 정정에만 사용합니다.</span
@@ -75,37 +76,53 @@
     </header>
 
     <!-- eventId is a hidden field — its issue reads as a form-level one. -->
-    {#if issues._form ?? issues.eventId}<p class="form-error" role="alert">
-        {issues._form ?? issues.eventId}
-      </p>{/if}
+    {#if issues._form ?? issues.eventId}<Notice tone="error" role="alert"
+        ><p>{issues._form ?? issues.eventId}</p></Notice
+      >{/if}
 
-    <div class="paper-field">
-      <label class="paper-label" for={`session-title-${session.eventId}`}
+    <div>
+      <label class="p-label" for={`session-title-${session.eventId}`}
         >회차 제목</label
       >
       <input
+        class="p-input"
         id={`session-title-${session.eventId}`}
         name="title"
         bind:value={title}
         aria-invalid={!!issues.title}
+        aria-describedby={issues.title
+          ? `session-title-${session.eventId}-error`
+          : undefined}
         oninput={() => delete issues.title}
       />
-      {#if issues.title}<p class="field-error">{issues.title}</p>{/if}
+      {#if issues.title}<p
+          class="p-error"
+          id={`session-title-${session.eventId}-error`}
+        >
+          {issues.title}
+        </p>{/if}
     </div>
 
-    <div class="paper-field">
-      <label class="paper-label" for={`session-start-${session.eventId}`}
+    <div>
+      <label class="p-label" for={`session-start-${session.eventId}`}
         >시작 시각 · KST</label
       >
       <input
+        class="p-input"
         id={`session-start-${session.eventId}`}
         name="date"
         type="datetime-local"
         bind:value={startedAtLocal}
         aria-invalid={!!issues.startedAtLocal}
+        aria-describedby={issues.startedAtLocal
+          ? `session-start-${session.eventId}-error`
+          : undefined}
         oninput={() => delete issues.startedAtLocal}
       />
-      {#if issues.startedAtLocal}<p class="field-error">
+      {#if issues.startedAtLocal}<p
+          class="p-error"
+          id={`session-start-${session.eventId}-error`}
+        >
           {issues.startedAtLocal}
         </p>{/if}
     </div>
@@ -113,11 +130,11 @@
     <div class="dialog-actions">
       <button
         type="button"
-        class="paper-btn"
+        class="p-btn"
         disabled={processing}
         onclick={() => dialog?.close()}>취소</button
       >
-      <button class="paper-btn primary" disabled={processing}
+      <button class="p-btn p-btn--primary" disabled={processing}
         >{processing ? "저장 중…" : "정정 저장"}</button
       >
     </div>
@@ -126,80 +143,59 @@
 
 <style>
   dialog {
-    width: min(94vw, 620px);
+    box-sizing: border-box;
+    width: min(calc(100vw - 32px), 620px);
     margin: auto;
     padding: 0;
-    border: 1px solid var(--latex-rule);
-    border-top: 4px solid var(--latex-text);
-    background: var(--latex-bg);
-    color: var(--latex-text);
+    border: 1px solid var(--rule);
+    border-top: 2px solid var(--rule-strong);
+    background: var(--paper);
+    color: var(--ink);
   }
 
   dialog::backdrop {
-    background: rgb(0 0 0 / 42%);
-    backdrop-filter: blur(2px);
+    background: rgb(27 31 36 / 40%);
   }
 
   form {
     display: grid;
-    gap: 1rem;
-    padding: 1.1rem;
+    gap: 18px;
+    padding: 24px;
   }
 
   header {
-    padding-bottom: 0.8rem;
-    border-bottom: 1px solid var(--latex-rule);
-  }
-
-  header p,
-  h2,
-  header span {
-    margin: 0;
-  }
-
-  header p {
-    color: var(--latex-accent);
-    font-family: var(--font-mono);
-    font-size: 0.6rem;
-    font-weight: 700;
-    letter-spacing: 0.09em;
-    text-transform: uppercase;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--rule);
   }
 
   h2 {
-    margin-top: 0.2rem;
-    font-size: 1.3rem;
-    font-weight: 560;
+    margin: 6px 0 0;
+    font-family: var(--font-serif);
+    font-size: 1.375rem;
+    font-weight: 700;
+    line-height: 1.35;
   }
 
   header span {
     display: block;
-    margin-top: 0.35rem;
-    color: var(--latex-muted);
-    font-size: 0.78rem;
-  }
-
-  .paper-field {
-    margin: 0;
-  }
-
-  .field-error,
-  .form-error {
-    margin: 0.35rem 0 0;
-    color: var(--latex-accent);
-    font-size: 0.78rem;
-    font-weight: 600;
+    margin-top: 6px;
+    font-family: var(--font-sans);
+    font-size: var(--text-sm);
+    color: var(--ink-3);
   }
 
   .dialog-actions {
     display: flex;
+    flex-wrap: wrap;
     justify-content: flex-end;
-    gap: 0.4rem;
+    gap: 10px;
+    padding-top: 16px;
+    border-top: 2px solid var(--rule-strong);
   }
 
   @media (max-width: 520px) {
-    dialog {
-      width: calc(100vw - 1rem);
+    form {
+      padding: 20px;
     }
 
     .dialog-actions {

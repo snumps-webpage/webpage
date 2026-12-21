@@ -1,13 +1,23 @@
 <script lang="ts">
   import { enhance } from "$app/forms";
-  import ManuscriptHeader from "$lib/components/ManuscriptHeader.svelte";
+  import MemberPage from "$lib/components/account/MemberPage.svelte";
   import StudyRequestForm from "$lib/components/study/StudyRequestForm.svelte";
-  import { MANUSCRIPT } from "$lib/constants";
+  import Golden from "$lib/components/paper/Golden.svelte";
+  import Notice from "$lib/components/paper/Notice.svelte";
+  import SectionHeading from "$lib/components/paper/SectionHeading.svelte";
+  import Tag from "$lib/components/paper/Tag.svelte";
 
   let { data } = $props();
   const requests = $derived(data.myRequests);
   let notice = $state<string | null>(null);
   let withdrawingId = $state<string | null>(null);
+
+  const STATUS_TONES = {
+    pending: "warn",
+    approved: "accent",
+    rejected: "danger",
+    withdrawn: "muted",
+  } as const;
 
   function statusLabel(status: (typeof requests)[number]["status"]) {
     return {
@@ -21,45 +31,47 @@
 
 <svelte:head><title>스터디 개설 신청 · SNUMPS</title></svelte:head>
 
-<article class="paper-document study-apply-paper">
-  <ManuscriptHeader
-    title="스터디 개설 신청"
-    subtitle="Study Group Proposal"
-    figure={MANUSCRIPT.FIGURES.STUDY_APPLY}
-  />
-
+<MemberPage title="스터디 개설 신청" meta="스터디 · 개설 신청">
   {#if notice}
-    <div class="notice" role="status">
+    <Notice tone="success" role="status" class="apply-notice">
       <p>{notice}</p>
-      <button aria-label="알림 닫기" onclick={() => (notice = null)}>×</button>
-    </div>
+      <button
+        type="button"
+        class="notice-close"
+        aria-label="알림 닫기"
+        onclick={() => (notice = null)}>×</button
+      >
+    </Notice>
   {/if}
 
-  <div class="apply-layout">
-    <section class="proposal-sheet">
-      <div class="section-heading">
-        <p>01 · Proposal</p>
-        <h2>개설 내용</h2>
-      </div>
+  <Golden asideLabel="내 신청">
+    <section aria-labelledby="proposal-heading">
+      <SectionHeading number="§1" id="proposal-heading" class="apply-heading"
+        >개설 내용</SectionHeading
+      >
       <StudyRequestForm
         defaultSemester={data.defaultSemester}
         onSubmitted={() => (notice = "스터디 개설 신청을 제출했습니다.")}
       />
     </section>
 
-    <aside class="request-index">
-      <div class="section-heading">
-        <p>02 · My Requests</p>
-        <h2>내 신청</h2>
-      </div>
-      <div class="request-list">
+    {#snippet aside()}
+      <SectionHeading
+        number="§2"
+        size="sm"
+        id="requests-heading"
+        class="apply-heading">내 신청</SectionHeading
+      >
+      <ul class="request-list">
         {#each requests as request (request.id)}
-          <article class="request-card" data-status={request.status}>
-            <header>
+          <li class="request-card" data-status={request.status}>
+            <div class="request-head">
               <strong>{request.title}</strong>
-              <span>{statusLabel(request.status)}</span>
-            </header>
-            <p>
+              <Tag tone={STATUS_TONES[request.status]}
+                >{statusLabel(request.status)}</Tag
+              >
+            </div>
+            <p class="p-meta">
               {request.semester} · {new Date(
                 request.submittedAt,
               ).toLocaleDateString("ko-KR")}
@@ -81,7 +93,7 @@
               >
                 <input type="hidden" name="id" value={request.id} />
                 <button
-                  class="paper-btn small"
+                  class="p-btn p-btn--sm p-btn--danger"
                   disabled={withdrawingId === request.id}
                   onclick={(event) => {
                     if (!confirm("이 스터디 개설 신청을 철회하시겠습니까?")) {
@@ -91,116 +103,68 @@
                 >
               </form>
             {/if}
-          </article>
+          </li>
         {:else}
-          <p class="empty-line">제출한 신청이 없습니다.</p>
+          <li class="p-empty">제출한 신청이 없습니다.</li>
         {/each}
-      </div>
-    </aside>
-  </div>
-</article>
+      </ul>
+    {/snippet}
+  </Golden>
+</MemberPage>
 
 <style>
-  .study-apply-paper {
-    width: min(100%, 1100px);
-  }
-
-  .apply-layout {
-    display: grid;
-    grid-template-columns: minmax(0, 1.5fr) minmax(17rem, 0.6fr);
-    gap: 0.9rem;
-    align-items: start;
-  }
-
-  .proposal-sheet,
-  .request-index {
-    border: 1px solid var(--latex-rule);
-  }
-
-  .section-heading {
-    padding: 0.75rem 0.9rem;
-    border-bottom: 2px solid var(--latex-rule);
-  }
-
-  .section-heading p,
-  h2 {
-    margin: 0;
-  }
-
-  .section-heading p {
-    color: var(--latex-accent);
-    font-family: var(--font-mono);
-    font-size: 0.58rem;
-    font-weight: 700;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-  }
-
-  h2 {
-    margin-top: 0.18rem;
-    font-size: 1.15rem;
-    font-weight: 560;
-  }
-
-  .proposal-sheet :global(form) {
-    padding: 1rem;
-  }
-
-  .request-list {
-    padding: 0.75rem;
-  }
-
-  .request-card {
-    padding: 0.7rem;
-    border: 1px solid var(--latex-rule);
-  }
-
-  .request-card + .request-card {
-    margin-top: 0.5rem;
-  }
-
-  .request-card[data-status="pending"] {
-    border-left: 3px solid var(--latex-accent);
-  }
-
-  .request-card header {
-    display: flex;
-    align-items: start;
+  :global(.apply-notice) {
+    display: flex !important;
+    align-items: center;
     justify-content: space-between;
-    gap: 0.5rem;
+    gap: 8px;
+    margin-bottom: 20px !important;
+    padding-block: 4px !important;
   }
-
-  .request-card strong {
-    font-size: 0.82rem;
+  .notice-close {
+    flex: none;
+    width: var(--touch);
+    min-height: var(--touch);
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font-family: var(--font-sans);
+    font-size: 1.1rem;
+    cursor: pointer;
   }
-
-  .request-card header span {
-    color: var(--latex-muted);
-    font-family: var(--font-mono);
-    font-size: 0.56rem;
-    font-weight: 700;
+  :global(.apply-heading) {
+    margin-bottom: 16px !important;
   }
-
-  .request-card p {
-    margin: 0.3rem 0 0;
-    color: var(--latex-muted);
-    font-size: 0.7rem;
-  }
-
-  .request-card form {
-    margin-top: 0.55rem;
-    text-align: right;
-  }
-
-  .empty-line {
+  .request-list {
     margin: 0;
-    color: var(--latex-muted);
-    font-size: 0.78rem;
+    padding: 0;
+    list-style: none;
+    border-top: 1px solid var(--rule);
   }
-
-  @media (max-width: 820px) {
-    .apply-layout {
-      grid-template-columns: 1fr;
-    }
+  .request-card {
+    display: grid;
+    gap: 6px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  .request-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .request-head strong {
+    font-family: var(--font-serif);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+  }
+  .request-card .p-meta {
+    font-size: var(--text-xs);
+  }
+  .request-card form {
+    margin-top: 4px;
   }
 </style>

@@ -5,8 +5,9 @@
   import { untrack } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
   import CopyButton from "$lib/components/CopyButton.svelte";
-  import ManuscriptHeader from "$lib/components/ManuscriptHeader.svelte";
-  import { MANUSCRIPT } from "$lib/constants";
+  import MemberPage from "$lib/components/account/MemberPage.svelte";
+  import Notice from "$lib/components/paper/Notice.svelte";
+  import SectionHeading from "$lib/components/paper/SectionHeading.svelte";
   import { formatKstSchedule } from "$lib/domain/date-format";
 
   let { data } = $props();
@@ -88,18 +89,20 @@
   >
 </svelte:head>
 
-<article class="paper-document attendance-register">
-  <ManuscriptHeader
-    title={selectedSession
-      ? `${data.studyTitle} · ${selectedSession.title}`
-      : data.studyTitle}
-    subtitle="Organizer Attendance Register"
-    figure={MANUSCRIPT.FIGURES.STUDY_ATTENDANCE}
-  />
+<MemberPage
+  title={selectedSession
+    ? `${data.studyTitle} · ${selectedSession.title}`
+    : data.studyTitle}
+  meta="스터디 · 회차별 출석부"
+>
+  {#snippet actions()}
+    <a href={`/study/${data.studyId}/manage`} class="p-btn">관리 허브</a>
+  {/snippet}
 
   <div class="attendance-toolbar">
-    <label for="session-selector">회차 선택</label>
+    <label class="p-label" for="session-selector">회차 선택</label>
     <select
+      class="p-select"
       id="session-selector"
       value={selectedSession?.eventId}
       onchange={(event) => switchSession(event.currentTarget.value)}
@@ -110,41 +113,47 @@
         </option>
       {/each}
     </select>
-    <a href={`/study/${data.studyId}/manage`} class="paper-btn small"
-      >관리 허브</a
-    >
   </div>
 
   {#if selectedSession}
-    <section class="session-index">
+    <dl class="session-index">
       <div>
-        <span>회차</span><strong>{selectedSession.sessionNo ?? "-"}</strong>
+        <dt>회차</dt>
+        <dd class="p-mono">{selectedSession.sessionNo ?? "-"}</dd>
       </div>
       <div>
-        <span>시작</span><strong>{formatDate(selectedSession.date)}</strong>
+        <dt>시작</dt>
+        <dd>{formatDate(selectedSession.date)}</dd>
       </div>
       <div>
-        <span>상태</span><strong
-          >{sessionStatusLabel(selectedSession.status)}</strong
-        >
+        <dt>상태</dt>
+        <dd>{sessionStatusLabel(selectedSession.status)}</dd>
       </div>
       <div>
-        <span>선택</span><strong>{selectedCount} / {attendees.length}</strong>
+        <dt>선택</dt>
+        <dd class="p-mono">{selectedCount} / {attendees.length}</dd>
       </div>
-    </section>
+    </dl>
 
-    <aside class="merge-note">
-      <strong>회차별 출석부</strong>
-      이 화면에서 관리하는 참여자만 갱신하며, 다른 출석 경로에서 기록된 관리 범위
-      밖의 값은 보존합니다.
-    </aside>
+    <Notice title="회차별 출석부" class="merge-note">
+      이 화면에서 관리하는 참여자만 갱신하며, 다른 출석 경로에서 기록된 관리
+      범위 밖의 값은 보존합니다.
+    </Notice>
 
     {#if notice}
-      <div class="notice" data-tone={notice.tone} role="status">
+      <Notice
+        tone={notice.tone === "error" ? "error" : "success"}
+        role="status"
+        class="attendance-notice"
+      >
         <p>{notice.message}</p>
-        <button aria-label="알림 닫기" onclick={() => (notice = null)}>×</button
+        <button
+          type="button"
+          class="notice-close"
+          aria-label="알림 닫기"
+          onclick={() => (notice = null)}>×</button
         >
-      </div>
+      </Notice>
     {/if}
 
     <form
@@ -183,46 +192,43 @@
     >
       <input type="hidden" name="eventId" value={selectedSession.eventId} />
 
-      <div class="register-heading">
-        <div>
-          <p>Participant Register</p>
-          <h2>참여자 명부</h2>
-        </div>
-        <button type="button" class="paper-btn small" onclick={toggleAll}>
+      <div class="p-section__head register-heading">
+        <SectionHeading number="§1" size="md">참여자 명부</SectionHeading>
+        <button type="button" class="p-btn p-btn--sm" onclick={toggleAll}>
           {allSelected ? "전체 해제" : "전체 선택"}
         </button>
       </div>
 
-      <div class="attendance-list">
+      <ul class="attendance-list">
         {#each attendees as member, index (member.id)}
-          <label
-            class="attendance-row"
-            class:checked={selectedIds.has(member.id)}
-          >
-            <span class="row-index">{String(index + 1).padStart(2, "0")}</span>
-            <input
-              type="checkbox"
-              name="attendeeIds"
-              value={member.id}
-              checked={selectedIds.has(member.id)}
-              onchange={(event) =>
-                setSelected(member.id, event.currentTarget.checked)}
-            />
-            <span class="check-mark" aria-hidden="true"
-              >{selectedIds.has(member.id) ? "✓" : ""}</span
+          <li>
+            <label
+              class="attendance-row"
+              class:checked={selectedIds.has(member.id)}
             >
-            <span class="member-name">{member.name}</span>
-            <span class="member-department">{member.department}</span>
-            <span class="checkin-source">
-              {member.attended ? "기존 체크인" : "미체크인"}
-            </span>
-          </label>
+              <span class="row-index">{String(index + 1).padStart(2, "0")}</span
+              >
+              <input
+                type="checkbox"
+                name="attendeeIds"
+                value={member.id}
+                checked={selectedIds.has(member.id)}
+                onchange={(event) =>
+                  setSelected(member.id, event.currentTarget.checked)}
+              />
+              <span class="member-name">{member.name}</span>
+              <span class="member-department">{member.department}</span>
+              <span class="checkin-source">
+                {member.attended ? "기존 체크인" : "미체크인"}
+              </span>
+            </label>
+          </li>
         {/each}
-      </div>
+      </ul>
 
       <div class="register-actions">
         <div class="share-link">
-          <span>참여자용 출석 링크</span>
+          <span class="p-label">참여자용 출석 링크</span>
           <code>{selectedSession.attendPath}</code>
           <CopyButton
             text={`${page.url.origin}${selectedSession.attendPath}`}
@@ -230,7 +236,7 @@
           />
         </div>
         <button
-          class="paper-btn primary"
+          class="p-btn p-btn--primary"
           disabled={attendees.length === 0 || processing}
         >
           {processing ? "저장 중…" : `${selectedCount}명 출석 저장`}
@@ -238,221 +244,170 @@
       </div>
     </form>
   {:else}
-    <p class="empty-line">아직 생성된 회차가 없습니다.</p>
+    <p class="p-empty">아직 생성된 회차가 없습니다.</p>
   {/if}
-</article>
+</MemberPage>
 
 <style>
-  .attendance-register {
-    width: min(100%, 980px);
-  }
-
   .attendance-toolbar {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 0.65rem;
-    margin-bottom: 0.9rem;
-  }
-
-  .attendance-toolbar label,
-  .session-index span,
-  .register-heading p,
-  .share-link > span {
-    color: var(--latex-muted);
-    font-family: var(--font-mono);
-    font-size: 0.6rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
-
-  select {
-    width: 100%;
-    min-height: 2.75rem;
-    padding: 0.55rem 0.7rem;
-    border: 1px solid var(--latex-rule);
+    max-width: 32rem;
+    margin-bottom: 20px;
   }
 
   .session-index {
-    display: grid;
-    grid-template-columns: 0.6fr 1.7fr 0.8fr 0.8fr;
-    border: 1px solid var(--latex-rule);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 32px;
+    margin: 0 0 20px;
+    padding: 12px 0;
+    border-top: 1px solid var(--rule);
+    border-bottom: 1px solid var(--rule);
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
   }
 
-  .session-index div {
-    display: grid;
-    gap: 0.15rem;
-    padding: 0.65rem 0.75rem;
-    border-right: 1px solid var(--latex-rule);
+  .session-index dt {
+    font-size: var(--text-xs);
+    color: var(--meta);
   }
 
-  .session-index div:last-child {
-    border-right: 0;
+  .session-index dd {
+    margin: 2px 0 0;
+    color: var(--ink);
   }
 
-  .session-index strong {
-    font-size: 0.8rem;
-    font-weight: 560;
+  :global(.merge-note) {
+    margin-bottom: 20px !important;
   }
 
-  .merge-note {
-    margin: 0.8rem 0;
-    padding: 0.7rem 0.8rem;
-    border-left: 3px solid var(--latex-accent);
-    background: color-mix(in srgb, var(--latex-accent) 4%, transparent);
-    color: var(--latex-muted);
-    font-size: 0.76rem;
-    line-height: 1.6;
+  :global(.attendance-notice) {
+    display: flex !important;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 20px !important;
+    padding-block: 4px !important;
   }
 
-  .merge-note strong {
-    display: block;
-    color: var(--latex-text);
-  }
-
-  .notice {
-    margin-bottom: 0.8rem;
-    padding: 0.6rem 0.75rem;
-  }
-
-  .register-heading p,
-  h2 {
-    margin: 0;
+  .notice-close {
+    flex: none;
+    width: var(--touch);
+    min-height: var(--touch);
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font-family: var(--font-sans);
+    font-size: 1.1rem;
+    cursor: pointer;
   }
 
   .register-heading {
-    display: flex;
-    align-items: end;
-    justify-content: space-between;
-    gap: 0.8rem;
-    padding: 0.75rem 0;
-    border-top: 2px solid var(--latex-rule);
-    border-bottom: 1px solid var(--latex-rule);
-  }
-
-  h2 {
-    margin-top: 0.2rem;
-    font-size: 1.15rem;
-    font-weight: 560;
+    margin-bottom: 10px;
   }
 
   .attendance-list {
-    border-bottom: 2px solid var(--latex-rule);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-top: 2px solid var(--rule-strong);
+    border-bottom: 2px solid var(--rule-strong);
+  }
+
+  .attendance-list li + li {
+    border-top: 1px solid var(--rule-row);
   }
 
   .attendance-row {
     display: grid;
-    grid-template-columns: 2rem 1.6rem minmax(8rem, 1fr) minmax(8rem, 1fr) auto;
+    grid-template-columns: 2rem 18px minmax(0, 1fr) minmax(0, 1fr) auto;
     align-items: center;
-    gap: 0.55rem;
-    min-height: 3.7rem;
-    padding: 0.55rem 0.65rem;
-    border-bottom: 1px solid
-      color-mix(in srgb, var(--latex-rule) 26%, transparent);
+    gap: 12px;
+    min-height: 52px;
+    padding: 6px 0;
+    font-family: var(--font-sans);
     cursor: pointer;
   }
 
-  .attendance-row:last-child {
-    border-bottom: 0;
-  }
-
   .attendance-row.checked {
-    background: color-mix(in srgb, var(--latex-text) 4%, transparent);
+    box-shadow: inset 2px 0 0 var(--accent);
   }
 
   .attendance-row input {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    opacity: 0;
+    width: 18px;
+    height: 18px;
+    min-height: 0;
+    margin: 0;
+    accent-color: var(--accent);
   }
 
-  .row-index,
-  .checkin-source,
-  code {
-    color: var(--latex-muted);
+  .row-index {
+    padding-left: 8px;
     font-family: var(--font-mono);
-    font-size: 0.62rem;
-  }
-
-  .check-mark {
-    display: grid;
-    place-items: center;
-    width: 1.45rem;
-    height: 1.45rem;
-    border: 1px solid var(--latex-rule);
-    font-family: var(--font-mono);
-    font-size: 0.78rem;
+    font-size: var(--text-xs);
+    color: var(--section-no);
   }
 
   .member-name {
-    font-weight: 620;
+    font-family: var(--font-serif);
+    font-weight: 600;
+    color: var(--ink);
   }
 
   .member-department,
   .checkin-source {
-    color: var(--latex-muted);
-    font-size: 0.74rem;
+    font-size: var(--text-sm);
+    color: var(--ink-3);
+  }
+
+  .checkin-source {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
   }
 
   .register-actions {
     display: flex;
+    flex-wrap: wrap;
     align-items: end;
     justify-content: space-between;
-    gap: 1rem;
-    margin-top: 0.9rem;
+    gap: 16px;
+    margin-top: 20px;
   }
 
   .share-link {
-    display: grid;
-    grid-template-columns: auto auto;
+    display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 0.25rem 0.45rem;
+    gap: 4px 8px;
     min-width: 0;
+    max-width: 100%;
   }
 
-  .share-link > span {
-    grid-column: 1 / -1;
+  .share-link .p-label {
+    flex-basis: 100%;
+    margin: 0;
   }
 
   code {
+    min-width: 0;
+    max-width: calc(100% - 52px);
     overflow: hidden;
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+    color: var(--ink-2);
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  .empty-line {
-    margin: 0;
-    padding: 1rem 0;
-    color: var(--latex-muted);
-    font-size: 0.8rem;
-  }
-
-  @media (max-width: 720px) {
-    .attendance-toolbar {
-      grid-template-columns: 1fr;
-    }
-
-    .session-index {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
-    .session-index div:nth-child(2) {
-      border-right: 0;
-    }
-
-    .session-index div:nth-child(-n + 2) {
-      border-bottom: 1px solid var(--latex-rule);
-    }
-
+  @media (max-width: 599px) {
     .attendance-row {
-      grid-template-columns: 1.5rem 1.6rem minmax(0, 1fr) auto;
+      grid-template-columns: 1.75rem 18px minmax(0, 1fr) auto;
+      row-gap: 0;
     }
 
     .member-department {
       grid-column: 3 / -1;
-      margin-top: -0.4rem;
+      grid-row: 2;
     }
 
     .checkin-source {
@@ -460,14 +415,8 @@
       grid-row: 1;
     }
 
-    .register-actions {
-      align-items: stretch;
-      flex-direction: column;
-    }
-
-    .share-link,
     .register-actions > button {
-      width: 100%;
+      flex: 1 1 100%;
     }
   }
 </style>

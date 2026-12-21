@@ -1,6 +1,7 @@
 <script lang="ts">
   import { enhance } from "$app/forms";
   import type { StudyMemberSummary } from "$lib/domain/studies";
+  import SectionHeading from "$lib/components/paper/SectionHeading.svelte";
 
   interface Props {
     pendingTransfer: {
@@ -58,30 +59,33 @@
   }
 </script>
 
-<section class="transfer-panel">
-  <header>
-    <div>
-      <p>03 · Succession</p>
-      <h2>주최자 전달</h2>
-    </div>
-    <span>상대방 수락 후 변경</span>
-  </header>
+<section class="p-section transfer-panel" aria-labelledby="transfer-heading">
+  <div class="p-section__head">
+    <SectionHeading number="§4" id="transfer-heading"
+      >주최자 전달</SectionHeading
+    >
+    <span class="p-meta">상대방 수락 후 변경</span>
+  </div>
 
   {#if pendingTransfer}
-    <div class="pending-transfer">
-      <div>
-        <strong>{pendingTransfer.toName}</strong>
-        <p>{pendingTransfer.toDepartment} · 수락 대기 중</p>
-        <time datetime={pendingTransfer.requestedAt}
-          >{new Date(pendingTransfer.requestedAt).toLocaleString("ko-KR")}</time
-        >
+    <div class="p-item pending-transfer">
+      <div class="p-item__body">
+        <p class="p-item__meta">
+          <time datetime={pendingTransfer.requestedAt}
+            >{new Date(pendingTransfer.requestedAt).toLocaleString(
+              "ko-KR",
+            )}</time
+          >
+        </p>
+        <p class="p-item__title">{pendingTransfer.toName}</p>
+        <p class="note">{pendingTransfer.toDepartment} · 수락 대기 중</p>
       </div>
       <form
         method="POST"
         action="?/cancelTransfer"
         use:enhance={() => enhanceTransfer("cancel")}
       >
-        <button class="paper-btn small" disabled={processing}>제안 철회</button>
+        <button class="p-btn p-btn--sm" disabled={processing}>제안 철회</button>
       </form>
     </div>
   {:else if canTransfer}
@@ -91,12 +95,14 @@
       action="?/proposeTransfer"
       use:enhance={() => enhanceTransfer("propose")}
     >
-      <label class="paper-label" for="transfer-member">새 주최자</label>
-      <div>
+      <label class="p-label" for="transfer-member">새 주최자</label>
+      <div class="proposal-row">
         <select
+          class="p-select"
           id="transfer-member"
           name="toMemberId"
           bind:value={memberId}
+          aria-describedby="transfer-hint"
           required
         >
           <option value="" disabled>현재 참여자 선택</option>
@@ -106,108 +112,46 @@
             >
           {/each}
         </select>
-        <button
-          class="paper-btn primary small"
-          disabled={processing || !memberId}>전달 제안</button
+        <button class="p-btn p-btn--primary" disabled={processing || !memberId}
+          >전달 제안</button
         >
       </div>
-      <p>
+      <p class="p-hint" id="transfer-hint">
         현재 참여자에게만 제안할 수 있습니다. 수락 전까지 주최자 권한은 그대로
         유지됩니다.
       </p>
     </form>
   {:else}
-    <p class="disabled-note">
+    <p class="p-empty">
       종료되거나 취소된 스터디에서는 주최자를 변경할 수 없습니다.
     </p>
   {/if}
 </section>
 
 <style>
-  .transfer-panel {
-    margin-top: 0.9rem;
-    border: 1px solid var(--latex-rule);
+  .pending-transfer {
+    border-top: 1px solid var(--rule);
   }
-  .transfer-panel > header {
-    display: flex;
-    align-items: start;
-    justify-content: space-between;
-    gap: 0.8rem;
-    padding: 0.75rem 0.85rem;
-    border-bottom: 2px solid var(--latex-rule);
-  }
-  .transfer-panel header p,
-  .transfer-panel h2,
-  .pending-transfer p,
-  .proposal-form p,
-  .disabled-note {
+  .pending-transfer form {
     margin: 0;
   }
-  .transfer-panel header p,
-  .transfer-panel header span,
-  time {
-    color: var(--latex-muted);
-    font-family: var(--font-mono);
-    font-size: 0.58rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+  .note {
+    margin: 2px 0 0;
+    font-family: var(--font-sans);
+    font-size: var(--text-sm);
+    color: var(--ink-3);
   }
-  .transfer-panel header p {
-    color: var(--latex-accent);
-  }
-  .transfer-panel h2 {
-    margin-top: 0.15rem;
-    font-size: 1.05rem;
-    font-weight: 570;
-  }
-  .pending-transfer,
   .proposal-form {
-    padding: 0.85rem;
+    max-width: 36rem;
   }
-  .pending-transfer {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-  }
-  .pending-transfer strong {
-    font-size: 0.84rem;
-  }
-  .pending-transfer p,
-  .proposal-form p,
-  .disabled-note {
-    color: var(--latex-muted);
-    font-size: 0.74rem;
-    line-height: 1.55;
-  }
-  .proposal-form > div {
+  .proposal-row {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
-    gap: 0.45rem;
-    margin-top: 0.35rem;
-  }
-  .proposal-form select {
-    min-width: 0;
-  }
-  .proposal-form p {
-    margin-top: 0.45rem;
-  }
-  .disabled-note {
-    padding: 0.85rem;
+    gap: 10px;
   }
   @media (max-width: 560px) {
-    .transfer-panel > header,
-    .pending-transfer {
-      align-items: stretch;
-      flex-direction: column;
-    }
-    .proposal-form > div {
+    .proposal-row {
       grid-template-columns: 1fr;
-    }
-    .pending-transfer button,
-    .proposal-form button {
-      width: 100%;
     }
   }
 </style>

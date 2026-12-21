@@ -1,6 +1,9 @@
 <script lang="ts">
   import { enhance } from "$app/forms";
-  import ManuscriptHeader from "$lib/components/ManuscriptHeader.svelte";
+  import MemberPage from "$lib/components/account/MemberPage.svelte";
+  import Golden from "$lib/components/paper/Golden.svelte";
+  import Notice from "$lib/components/paper/Notice.svelte";
+  import SectionHeading from "$lib/components/paper/SectionHeading.svelte";
   import StudyRosterPanel from "$lib/components/study/StudyRosterPanel.svelte";
   import StudySessionTimeline from "$lib/components/study/StudySessionTimeline.svelte";
   import StudyTransferPanel from "$lib/components/study/StudyTransferPanel.svelte";
@@ -10,7 +13,6 @@
     STUDY_STATUS_LABELS,
     type StudyStatus,
   } from "$lib/domain/studies";
-  import { MANUSCRIPT } from "$lib/constants";
 
   let { data } = $props();
   const study = $derived(data.study);
@@ -112,98 +114,98 @@
   <title>{study.title} 관리 · SNUMPS</title>
 </svelte:head>
 
-<article class="paper-document study-manage-paper">
-  <ManuscriptHeader
-    title={study.title}
-    subtitle="Study Organizer Workspace"
-    figure={MANUSCRIPT.FIGURES.STUDY_MANAGE}
-  />
-
-  <div class="study-index">
-    <div>
-      <span>Term</span><strong>{study.semester}</strong>
-    </div>
-    <div>
-      <span>Status</span><strong>{statusLabel}</strong>
-    </div>
-    <div>
-      <span>Members</span><strong>{participants.length}</strong>
-    </div>
-    <div>
-      <span>Sessions</span><strong>{sessions.length}</strong>
-    </div>
-  </div>
-
-  <section class="study-summary">
-    <div>
-      <p class="eyebrow">Study Abstract</p>
-      <p>{study.description}</p>
-      <dl>
-        <div>
-          <dt>교재</dt>
-          <dd>{study.textbook}</dd>
-        </div>
-        <div>
-          <dt>운영 메모</dt>
-          <dd>{study.note}</dd>
-        </div>
+<MemberPage
+  title={study.title}
+  meta={`스터디 관리 · ${study.semester} · ${statusLabel}`}
+>
+  <Golden asideLabel="스터디 상태">
+    <section aria-labelledby="summary-heading">
+      <SectionHeading number="§1" id="summary-heading" class="manage-heading"
+        >개요</SectionHeading
+      >
+      <p class="description">{study.description}</p>
+      <dl class="p-dl summary-dl">
+        <dt>교재</dt>
+        <dd>{study.textbook}</dd>
+        <dt>운영 메모</dt>
+        <dd>{study.note}</dd>
       </dl>
-    </div>
-    <div class="status-control">
-      <span>Study State</span>
-      {#each nextStatuses as next (next)}
-        {@const transition = TRANSITIONS[next]}
-        <form
-          method="POST"
-          action="?/setStudyStatus"
-          use:enhance={() => statusEnhancer(next, transition.fallback)}
-        >
-          <input type="hidden" name="status" value={next} />
-          <button
-            class="paper-btn small"
-            class:primary={transition.tone === "primary"}
-            class:danger={transition.tone === "danger"}
-            disabled={statusProcessing}
-            onclick={(event) => {
-              if (transition.confirm && !confirm(transition.confirm)) {
-                event.preventDefault();
-              }
-            }}>{transition.label}</button
+    </section>
+
+    {#snippet aside()}
+      <h2 class="p-kicker">스터디 상태</h2>
+      <dl class="p-dl study-index">
+        <dt>학기</dt>
+        <dd class="p-mono">{study.semester}</dd>
+        <dt>상태</dt>
+        <dd>{statusLabel}</dd>
+        <dt>참여자</dt>
+        <dd class="p-mono">{participants.length}</dd>
+        <dt>회차</dt>
+        <dd class="p-mono">{sessions.length}</dd>
+      </dl>
+      <div class="status-control">
+        {#each nextStatuses as next (next)}
+          {@const transition = TRANSITIONS[next]}
+          <form
+            method="POST"
+            action="?/setStudyStatus"
+            use:enhance={() => statusEnhancer(next, transition.fallback)}
           >
-        </form>
-      {:else}
-        <p>
-          {study.status === "cancelled" ? "취소된" : "종료된"} 스터디입니다. 회차와
-          참여자 변경이 잠겼고, 출석부 정정만 할 수 있습니다.
-        </p>
-      {/each}
-    </div>
-  </section>
+            <input type="hidden" name="status" value={next} />
+            <button
+              class="p-btn p-btn--sm p-btn--block"
+              class:p-btn--primary={transition.tone === "primary"}
+              class:p-btn--danger={transition.tone === "danger"}
+              disabled={statusProcessing}
+              onclick={(event) => {
+                if (transition.confirm && !confirm(transition.confirm)) {
+                  event.preventDefault();
+                }
+              }}>{transition.label}</button
+            >
+          </form>
+        {:else}
+          <p>
+            {study.status === "cancelled" ? "취소된" : "종료된"} 스터디입니다. 회차와
+            참여자 변경이 잠겼고, 출석부 정정만 할 수 있습니다.
+          </p>
+        {/each}
+      </div>
+    {/snippet}
+  </Golden>
 
   {#if notice}
-    <div class="notice" data-tone={notice.tone} role="status">
+    <Notice
+      tone={notice.tone === "error" ? "error" : "success"}
+      role="status"
+      class="manage-notice"
+    >
       <p>{notice.message}</p>
-      <button aria-label="알림 닫기" onclick={() => (notice = null)}>×</button>
-    </div>
+      <button
+        type="button"
+        class="notice-close"
+        aria-label="알림 닫기"
+        onclick={() => (notice = null)}>×</button
+      >
+    </Notice>
   {/if}
 
-  <div class="management-grid">
-    <StudySessionTimeline
-      studyId={study.id}
-      {sessions}
-      canEdit={canMutate}
-      onNotice={showNotice}
-      onError={showError}
-    />
-    <StudyRosterPanel
-      {pendingParticipants}
-      {participants}
-      organizerIds={study.organizerIds}
-      canManage={canMutate}
-      onNotice={showNotice}
-      onError={showError}
-    />
-  </div>
+  <StudySessionTimeline
+    studyId={study.id}
+    {sessions}
+    canEdit={canMutate}
+    onNotice={showNotice}
+    onError={showError}
+  />
+  <StudyRosterPanel
+    {pendingParticipants}
+    {participants}
+    organizerIds={study.organizerIds}
+    canManage={canMutate}
+    onNotice={showNotice}
+    onError={showError}
+  />
 
   <StudyTransferPanel
     pendingTransfer={study.pendingTransfer}
@@ -213,180 +215,76 @@
     onError={showError}
   />
 
-  <footer>
-    <a href="/study" class="paper-btn">스터디 목록</a>
-    <span>데이터 기준 {new Date(data.generatedAt).toLocaleString("ko-KR")}</span
+  <footer class="manage-footer">
+    <a href="/study" class="p-btn">스터디 목록</a>
+    <span class="p-meta"
+      >데이터 기준 {new Date(data.generatedAt).toLocaleString("ko-KR")}</span
     >
   </footer>
-</article>
+</MemberPage>
 
 <style>
-  .study-manage-paper {
-    width: min(100%, 1320px);
+  :global(.manage-heading) {
+    margin-bottom: 14px !important;
   }
-
-  .study-index {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    margin-bottom: 1rem;
-    border: 1px solid var(--latex-rule);
-  }
-
-  .study-index div {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    align-items: baseline;
-    gap: 0.5rem;
-    padding: 0.65rem 0.8rem;
-    border-right: 1px solid var(--latex-rule);
-  }
-
-  .study-index div:last-child {
-    border-right: 0;
-  }
-
-  .study-index span,
-  .status-control > span,
-  dt,
-  .eyebrow {
-    color: var(--latex-muted);
-    font-family: var(--font-mono);
-    font-size: 0.6rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
-
-  .study-index strong {
-    font-family: var(--font-math);
-    font-size: 1rem;
-    font-weight: 550;
-  }
-
-  .study-summary {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 1rem;
-    margin-bottom: 1rem;
-    padding: 0.9rem;
-    border: 1px solid var(--latex-rule);
-  }
-
-  .study-summary p,
-  dl,
-  dd {
+  .description {
     margin: 0;
+    max-width: 44em;
+    line-height: var(--leading-read);
   }
-
-  .study-summary > div:first-child > p:not(.eyebrow) {
-    margin-top: 0.3rem;
-    font-size: 0.86rem;
-    line-height: 1.65;
+  .summary-dl {
+    margin-top: 20px;
+    padding-top: 14px;
+    border-top: 1px solid var(--rule);
   }
-
-  dl {
-    display: grid;
-    gap: 0.35rem;
-    margin-top: 0.65rem;
+  .study-index {
+    font-size: var(--text-sm);
   }
-
-  dl div {
-    display: grid;
-    grid-template-columns: 5rem minmax(0, 1fr);
-    gap: 0.5rem;
-  }
-
-  dd {
-    font-size: 0.78rem;
-  }
-
   .status-control {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    flex-wrap: wrap;
-    gap: 0.35rem;
-    max-width: 24rem;
-    padding-left: 1rem;
-    border-left: 1px solid var(--latex-rule);
+    display: grid;
+    gap: 8px;
+    margin-top: 18px;
   }
-
   .status-control form {
     margin: 0;
   }
-
   .status-control p {
-    max-width: 18rem;
-    color: var(--latex-muted);
-    font-size: 0.74rem;
+    margin: 0;
+    font-size: var(--text-sm);
+    line-height: 1.7;
+    color: var(--ink-3);
   }
-
-  .notice button {
-    font-size: 1.05rem;
-  }
-
-  .management-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1.45fr) minmax(20rem, 0.75fr);
-    gap: 0.9rem;
-    align-items: start;
-  }
-
-  footer {
-    display: flex;
+  :global(.manage-notice) {
+    display: flex !important;
     align-items: center;
     justify-content: space-between;
-    gap: 1rem;
-    margin-top: 1rem;
-    padding-top: 0.8rem;
-    border-top: 1px solid var(--latex-rule);
+    gap: 8px;
+    margin-top: 28px !important;
+    padding-block: 4px !important;
   }
-
-  footer span {
-    color: var(--latex-muted);
-    font-family: var(--font-mono);
-    font-size: 0.6rem;
+  .notice-close {
+    flex: none;
+    width: var(--touch);
+    min-height: var(--touch);
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font-family: var(--font-sans);
+    font-size: 1.1rem;
+    cursor: pointer;
   }
-
-  @media (max-width: 980px) {
-    .management-grid {
-      grid-template-columns: 1fr;
-    }
+  .manage-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 44px;
+    padding-top: 16px;
+    border-top: 2px solid var(--rule-strong);
   }
-
-  @media (max-width: 720px) {
-    .study-index {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
-    .study-index div:nth-child(2) {
-      border-right: 0;
-    }
-
-    .study-index div:nth-child(-n + 2) {
-      border-bottom: 1px solid var(--latex-rule);
-    }
-
-    .study-summary {
-      grid-template-columns: 1fr;
-    }
-
-    .status-control {
-      justify-content: stretch;
-      max-width: none;
-      padding: 0.8rem 0 0;
-      border-top: 1px solid var(--latex-rule);
-      border-left: 0;
-    }
-
-    .status-control form,
-    .status-control button {
-      width: 100%;
-    }
-
-    footer {
-      align-items: stretch;
-      flex-direction: column;
-    }
+  .manage-footer .p-meta {
+    font-size: var(--text-xs);
   }
 </style>

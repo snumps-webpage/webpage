@@ -2,6 +2,8 @@
   import { enhance } from "$app/forms";
   import type { SubmitFunction } from "@sveltejs/kit";
   import type { StudyMemberSummary } from "$lib/domain/studies";
+  import SectionHeading from "$lib/components/paper/SectionHeading.svelte";
+  import Tag from "$lib/components/paper/Tag.svelte";
 
   interface Props {
     pendingParticipants: StudyMemberSummary[];
@@ -53,29 +55,25 @@
   }
 </script>
 
-<section class="roster-panel" aria-labelledby="roster-heading">
-  <header class="section-heading">
-    <div>
-      <p>Roster · Participant Control</p>
-      <h2 id="roster-heading">참여자 관리</h2>
-    </div>
-    <span>{participants.length}명</span>
-  </header>
+<section class="p-section roster-panel" aria-labelledby="roster-heading">
+  <div class="p-section__head">
+    <SectionHeading number="§3" id="roster-heading">참여자 관리</SectionHeading>
+    <Tag>{participants.length}명</Tag>
+  </div>
 
   <div class="roster-block pending-block">
-    <div class="block-heading">
-      <h3>참여 대기</h3>
-      <span>{pendingParticipants.length}</span>
-    </div>
-    <div class="member-list">
+    <h3 class="block-heading">
+      참여 대기 <span class="p-mono">{pendingParticipants.length}</span>
+    </h3>
+    <ul class="p-items member-list">
       {#each pendingParticipants as member (member.id)}
-        <article class="member-row pending-row">
-          <div>
-            <strong>{member.name}</strong>
-            <span>{member.department}</span>
+        <li class="p-item member-row pending-row">
+          <div class="p-item__body">
+            <p class="p-item__title member-name">{member.name}</p>
+            <p class="member-dept">{member.department}</p>
           </div>
           {#if canManage}
-            <div class="row-actions">
+            <div class="p-item__actions row-actions">
               <form
                 method="POST"
                 action="?/acceptParticipant"
@@ -87,7 +85,7 @@
               >
                 <input type="hidden" name="memberId" value={member.id} />
                 <button
-                  class="paper-btn primary small"
+                  class="p-btn p-btn--sm p-btn--primary"
                   disabled={processingMemberId === member.id}
                 >
                   수락
@@ -104,7 +102,7 @@
               >
                 <input type="hidden" name="memberId" value={member.id} />
                 <button
-                  class="paper-btn small"
+                  class="p-btn p-btn--sm"
                   disabled={processingMemberId === member.id}
                 >
                   거절
@@ -112,27 +110,26 @@
               </form>
             </div>
           {/if}
-        </article>
+        </li>
       {:else}
-        <p class="empty-line">대기 중인 신청이 없습니다.</p>
+        <li class="p-empty">대기 중인 신청이 없습니다.</li>
       {/each}
-    </div>
+    </ul>
   </div>
 
   <div class="roster-block">
-    <div class="block-heading">
-      <h3>현재 참여자</h3>
-      <span>{participants.length}</span>
-    </div>
-    <div class="member-list">
+    <h3 class="block-heading">
+      현재 참여자 <span class="p-mono">{participants.length}</span>
+    </h3>
+    <ul class="p-items member-list">
       {#each participants as member (member.id)}
-        <article class="member-row">
-          <div>
-            <strong>{member.name}</strong>
-            <span>{member.department}</span>
+        <li class="p-item member-row">
+          <div class="p-item__body">
+            <p class="p-item__title member-name">{member.name}</p>
+            <p class="member-dept">{member.department}</p>
           </div>
           {#if organizerIds.includes(member.id)}
-            <span class="role-mark">Organizer</span>
+            <span class="role-mark"><Tag tone="accent">Organizer</Tag></span>
           {:else if canManage}
             <form
               method="POST"
@@ -145,7 +142,7 @@
             >
               <input type="hidden" name="memberId" value={member.id} />
               <button
-                class="text-action"
+                class="p-btn p-btn--sm p-btn--quiet text-action"
                 disabled={processingMemberId === member.id}
                 onclick={(event) => {
                   if (
@@ -157,146 +154,51 @@
               >
             </form>
           {/if}
-        </article>
+        </li>
       {/each}
-    </div>
+    </ul>
   </div>
 </section>
 
 <style>
-  .roster-panel {
-    min-width: 0;
-    border: 1px solid var(--latex-rule);
-  }
-
-  .section-heading,
-  .block-heading,
-  .member-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
-  }
-
-  .section-heading {
-    padding: 0.85rem 1rem;
-    border-bottom: 2px solid var(--latex-rule);
-  }
-
-  .section-heading p {
-    margin: 0 0 0.2rem;
-    color: var(--latex-accent);
-    font-family: var(--font-mono);
-    font-size: 0.58rem;
-    font-weight: 700;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-  }
-
-  h2,
-  h3,
-  p {
-    margin: 0;
-  }
-
-  h2 {
-    font-size: 1.2rem;
-    font-weight: 560;
-  }
-
-  .section-heading > span,
-  .block-heading span,
-  .role-mark {
-    font-family: var(--font-mono);
-    font-size: 0.62rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-  }
-
-  .section-heading > span {
-    padding: 0.25rem 0.45rem;
-    border: 1px solid var(--latex-rule);
-  }
-
   .roster-block + .roster-block {
-    border-top: 1px solid var(--latex-rule);
+    margin-top: 28px;
   }
-
   .block-heading {
-    padding: 0.6rem 0.8rem;
-    background: color-mix(in srgb, var(--latex-text) 3%, transparent);
+    margin: 0 0 8px;
+    font-family: var(--font-sans);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: var(--ink);
   }
-
-  .block-heading h3 {
-    font-size: 0.82rem;
-    font-weight: 650;
+  .block-heading span {
+    margin-left: 6px;
+    font-weight: 400;
+    color: var(--meta);
   }
-
   .member-row {
-    min-height: 3.5rem;
-    padding: 0.65rem 0.8rem;
-    border-top: 1px solid color-mix(in srgb, var(--latex-rule) 25%, transparent);
+    padding-block: 12px;
   }
-
-  .member-row > div:first-child {
-    display: grid;
-    min-width: 0;
+  .member-name {
+    font-size: 1rem;
   }
-
-  .member-row strong {
-    font-size: 0.88rem;
+  .member-dept {
+    margin: 2px 0 0;
+    font-family: var(--font-sans);
+    font-size: var(--text-sm);
+    color: var(--ink-3);
   }
-
-  .member-row span {
-    color: var(--latex-muted);
-    font-size: 0.72rem;
-  }
-
   .pending-row {
-    border-left: 3px solid var(--latex-accent);
+    box-shadow: inset 2px 0 0 var(--warn-rule);
+    padding-left: 12px;
   }
-
-  .row-actions {
-    display: flex;
-    gap: 0.3rem;
-  }
-
-  form {
+  .member-row form {
     margin: 0;
   }
-
-  .role-mark {
-    color: var(--latex-accent) !important;
-  }
-
   .text-action {
-    min-height: 2.5rem;
-    border: 0;
-    background: transparent;
-    color: var(--latex-accent);
-    cursor: pointer;
-    font-size: 0.68rem;
-    text-decoration: underline;
-    text-underline-offset: 0.2rem;
+    color: var(--danger-ink);
   }
-
-  .empty-line {
-    padding: 1rem 0.8rem;
-    color: var(--latex-muted);
-    font-size: 0.78rem;
-  }
-
-  @media (max-width: 520px) {
-    .pending-row {
-      align-items: start;
-      flex-direction: column;
-    }
-
-    .row-actions,
-    .row-actions form,
-    .row-actions button {
-      width: 100%;
-    }
+  .member-list .p-empty {
+    border-bottom: 1px solid var(--rule);
   }
 </style>

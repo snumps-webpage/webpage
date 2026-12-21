@@ -2,6 +2,9 @@
   import { enhance } from "$app/forms";
   import { page } from "$app/state";
   import CopyButton from "$lib/components/CopyButton.svelte";
+  import Notice from "$lib/components/paper/Notice.svelte";
+  import SectionHeading from "$lib/components/paper/SectionHeading.svelte";
+  import Tag from "$lib/components/paper/Tag.svelte";
   import {
     formatKstLocalInput,
     formatKstSchedule,
@@ -59,14 +62,13 @@
   }
 </script>
 
-<section class="session-panel" aria-labelledby="sessions-heading">
-  <header class="section-heading">
-    <div>
-      <p>Sessions · Manual Timeline</p>
-      <h2 id="sessions-heading">회차와 출석</h2>
-    </div>
-    <span>{sessions.length}회</span>
-  </header>
+<section class="p-section session-panel" aria-labelledby="sessions-heading">
+  <div class="p-section__head">
+    <SectionHeading number="§2" id="sessions-heading"
+      >회차와 출석</SectionHeading
+    >
+    <Tag>{sessions.length}회</Tag>
+  </div>
 
   <div class="creation-sheet">
     <div>
@@ -101,116 +103,116 @@
       }}
     >
       <input type="hidden" name="date" value={nowKstLocal()} />
-      <button class="paper-btn primary" disabled={!canEdit || creating}>
+      <button class="p-btn p-btn--primary" disabled={!canEdit || creating}>
         {creating ? "회차 생성 중…" : "새 회차 만들기"}
       </button>
     </form>
   </div>
 
   {#if latestCreated}
-    <aside class="created-sheet" role="status">
-      <div>
-        <strong>{latestCreated.title} 출석 링크가 열렸습니다.</strong>
-        <span>{formatDate(latestCreated.date)} · 출석 진행 중</span>
+    <Notice tone="success" role="status" class="created-sheet">
+      <div class="created-body">
+        <div>
+          <strong>{latestCreated.title} 출석 링크가 열렸습니다.</strong>
+          <span>{formatDate(latestCreated.date)} · 출석 진행 중</span>
+        </div>
+        <div class="created-actions">
+          <CopyButton
+            text={`${page.url.origin}${latestCreated.attendPath}`}
+            title="출석 링크 복사"
+          />
+          <a
+            class="p-btn p-btn--sm p-btn--primary"
+            href={`/study/${studyId}/attendance?event=${latestCreated.eventId}`}
+            >출석부 열기</a
+          >
+        </div>
       </div>
-      <div class="created-actions">
-        <CopyButton
-          text={`${page.url.origin}${latestCreated.attendPath}`}
-          title="출석 링크 복사"
-        />
-        <a
-          class="paper-btn primary small"
-          href={`/study/${studyId}/attendance?event=${latestCreated.eventId}`}
-          >출석부 열기</a
-        >
-      </div>
-    </aside>
+    </Notice>
   {/if}
 
-  <ol class="session-timeline">
+  <ol class="p-items session-timeline">
     {#each sessions as session (session.eventId)}
-      <li class="session-entry" data-status={session.status}>
-        <div class="session-number">
+      <li class="p-item session-entry" data-status={session.status}>
+        <div class="session-number" aria-hidden="true">
           {String(session.sessionNo ?? 0).padStart(2, "0")}
         </div>
-        <article>
-          <header class="session-heading">
-            <div>
-              <h3>{session.title}</h3>
-              <p>{formatDate(session.date)} · KST</p>
-            </div>
-            <span class="status-mark">{statusLabel(session.status)}</span>
-          </header>
-          <dl>
-            <div>
-              <dt>출석</dt>
-              <dd>{session.attendanceCount}명</dd>
-            </div>
-            <div>
-              <dt>Event</dt>
-              <dd>{session.eventId}</dd>
-            </div>
+        <div class="p-item__body">
+          <p class="p-item__meta">{formatDate(session.date)} · KST</p>
+          <h3 class="p-item__title session-title">{session.title}</h3>
+          <dl class="session-dl">
+            <dt>출석</dt>
+            <dd>{session.attendanceCount}명</dd>
+            <dt>Event</dt>
+            <dd class="p-mono event-id">{session.eventId}</dd>
           </dl>
-          <div class="session-actions">
-            {#if session.status !== "cancelled"}
-              <CopyButton
-                text={`${page.url.origin}${session.attendPath}`}
-                title={`${session.title} 출석 링크 복사`}
-              />
-              <a
-                class="paper-btn small"
-                href={`/study/${studyId}/attendance?event=${session.eventId}`}
-                >출석부</a
-              >
-            {/if}
-            {#if canEdit && session.status !== "cancelled"}
+        </div>
+        <div class="p-item__actions session-actions">
+          <Tag
+            tone={session.status === "active"
+              ? "accent"
+              : session.status === "cancelled"
+                ? "muted"
+                : "neutral"}>{statusLabel(session.status)}</Tag
+          >
+          {#if session.status !== "cancelled"}
+            <CopyButton
+              text={`${page.url.origin}${session.attendPath}`}
+              title={`${session.title} 출석 링크 복사`}
+            />
+            <a
+              class="p-btn p-btn--sm"
+              href={`/study/${studyId}/attendance?event=${session.eventId}`}
+              >출석부</a
+            >
+          {/if}
+          {#if canEdit && session.status !== "cancelled"}
+            <button
+              class="p-btn p-btn--sm"
+              onclick={() => (selectedSession = session)}>정정</button
+            >
+          {/if}
+          {#if canEdit && session.status !== "cancelled"}
+            <form
+              method="POST"
+              action="?/cancelSession"
+              use:enhance={() => {
+                cancellingEventId = session.eventId;
+                return async ({ result, update }) => {
+                  cancellingEventId = null;
+                  if (result.type === "success") {
+                    await update();
+                    onNotice(
+                      "회차를 취소했습니다. 취소한 회차는 다시 열리지 않습니다.",
+                    );
+                  } else {
+                    onError(
+                      failureMessage(result, "회차를 취소하지 못했습니다."),
+                    );
+                  }
+                };
+              }}
+            >
+              <input type="hidden" name="eventId" value={session.eventId} />
               <button
-                class="paper-btn small"
-                onclick={() => (selectedSession = session)}>정정</button
+                class="p-btn p-btn--sm p-btn--danger"
+                disabled={cancellingEventId === session.eventId}
+                onclick={(event) => {
+                  if (
+                    !confirm(
+                      `${session.title}를 취소하시겠습니까? 취소한 회차는 다시 열 수 없습니다.`,
+                    )
+                  ) {
+                    event.preventDefault();
+                  }
+                }}>취소</button
               >
-            {/if}
-            {#if canEdit && session.status !== "cancelled"}
-              <form
-                method="POST"
-                action="?/cancelSession"
-                use:enhance={() => {
-                  cancellingEventId = session.eventId;
-                  return async ({ result, update }) => {
-                    cancellingEventId = null;
-                    if (result.type === "success") {
-                      await update();
-                      onNotice(
-                        "회차를 취소했습니다. 취소한 회차는 다시 열리지 않습니다.",
-                      );
-                    } else {
-                      onError(
-                        failureMessage(result, "회차를 취소하지 못했습니다."),
-                      );
-                    }
-                  };
-                }}
-              >
-                <input type="hidden" name="eventId" value={session.eventId} />
-                <button
-                  class="paper-btn danger small"
-                  disabled={cancellingEventId === session.eventId}
-                  onclick={(event) => {
-                    if (
-                      !confirm(
-                        `${session.title}를 취소하시겠습니까? 취소한 회차는 다시 열 수 없습니다.`,
-                      )
-                    ) {
-                      event.preventDefault();
-                    }
-                  }}>취소</button
-                >
-              </form>
-            {/if}
-          </div>
-        </article>
+            </form>
+          {/if}
+        </div>
       </li>
     {:else}
-      <li class="empty-line">아직 생성된 회차가 없습니다.</li>
+      <li class="p-empty">아직 생성된 회차가 없습니다.</li>
     {/each}
   </ol>
 </section>
@@ -229,225 +231,114 @@
 {/if}
 
 <style>
-  .session-panel {
-    min-width: 0;
-    border: 1px solid var(--latex-rule);
-  }
-
-  .section-heading,
-  .creation-sheet,
-  .created-sheet,
-  .session-heading,
-  .session-actions {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.8rem;
-  }
-
-  .section-heading {
-    padding: 0.85rem 1rem;
-    border-bottom: 2px solid var(--latex-rule);
-  }
-
-  .section-heading p {
-    margin: 0 0 0.2rem;
-    color: var(--latex-accent);
-    font-family: var(--font-mono);
-    font-size: 0.58rem;
-    font-weight: 700;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-  }
-
-  h2,
-  h3,
-  p,
-  dl,
-  dd {
-    margin: 0;
-  }
-
-  h2 {
-    font-size: 1.2rem;
-    font-weight: 560;
-  }
-
-  .section-heading > span {
-    padding: 0.25rem 0.45rem;
-    border: 1px solid var(--latex-rule);
-    font-family: var(--font-mono);
-    font-size: 0.62rem;
-    font-weight: 700;
-  }
-
   .creation-sheet {
-    align-items: end;
-    padding: 0.9rem 1rem;
-    border-bottom: 1px solid var(--latex-rule);
-    background: color-mix(in srgb, var(--latex-text) 3%, transparent);
-  }
-
-  .creation-sheet strong,
-  .created-sheet strong {
-    font-size: 0.88rem;
-  }
-
-  .creation-sheet p,
-  .created-sheet span {
-    display: block;
-    margin-top: 0.25rem;
-    color: var(--latex-muted);
-    font-size: 0.74rem;
-    line-height: 1.5;
-  }
-
-  .created-sheet {
-    margin: 0.8rem;
-    padding: 0.75rem;
-    border: 1px solid var(--latex-rule);
-    border-left: 4px solid var(--latex-accent);
-  }
-
-  .created-actions,
-  .session-actions {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.35rem;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 20px;
+    margin-bottom: 16px;
+    padding: 16px 0;
+    border-top: 1px solid var(--rule);
+    border-bottom: 1px solid var(--rule);
+    font-family: var(--font-sans);
   }
-
-  .session-timeline {
-    margin: 0;
-    padding: 0.85rem;
-    list-style: none;
+  .creation-sheet > div {
+    flex: 1 1 18rem;
   }
-
+  .creation-sheet strong,
+  .created-body strong {
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .creation-sheet p,
+  .created-body span {
+    display: block;
+    margin: 4px 0 0;
+    font-size: var(--text-sm);
+    line-height: 1.6;
+    color: var(--ink-3);
+  }
+  :global(.created-sheet) {
+    margin-bottom: 16px !important;
+  }
+  .created-body {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 16px;
+  }
+  .created-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
   .session-entry {
-    display: grid;
-    grid-template-columns: 2.4rem minmax(0, 1fr);
-    gap: 0.7rem;
-    position: relative;
+    flex-wrap: nowrap;
+    align-items: flex-start;
   }
-
-  .session-entry:not(:last-child) {
-    padding-bottom: 0.8rem;
-  }
-
-  .session-entry:not(:last-child)::before {
-    content: "";
-    position: absolute;
-    top: 2.2rem;
-    bottom: -0.1rem;
-    left: 1.18rem;
-    border-left: 1px solid var(--latex-rule);
-  }
-
   .session-number {
-    display: grid;
-    place-items: center;
-    align-self: start;
-    aspect-ratio: 1;
-    border: 1px solid var(--latex-rule);
-    background: var(--latex-bg);
+    flex: none;
+    width: 2.25rem;
+    padding-top: 2px;
     font-family: var(--font-mono);
-    font-size: 0.68rem;
-    font-weight: 700;
-    z-index: 1;
+    font-size: var(--text-sm);
+    color: var(--section-no);
   }
-
-  .session-entry > article {
-    min-width: 0;
-    padding: 0.75rem;
-    border: 1px solid var(--latex-rule);
+  .session-title {
+    font-size: 1rem;
   }
-
-  .session-entry[data-status="active"] > article {
-    border-top: 3px solid var(--latex-accent);
-  }
-
-  .session-entry[data-status="cancelled"] > article {
-    opacity: 0.58;
-  }
-
-  h3 {
-    font-size: 0.95rem;
+  .session-entry[data-status="active"] .session-number {
+    color: var(--accent);
     font-weight: 600;
   }
-
-  .session-heading p {
-    margin-top: 0.18rem;
-    color: var(--latex-muted);
-    font-size: 0.72rem;
+  .session-entry[data-status="cancelled"] .p-item__body {
+    opacity: 0.6;
   }
-
-  .status-mark,
-  dt {
-    color: var(--latex-muted);
-    font-family: var(--font-mono);
-    font-size: 0.57rem;
-    font-weight: 700;
-    letter-spacing: 0.07em;
-    text-transform: uppercase;
-  }
-
-  dl {
+  .session-dl {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.5rem;
-    margin-top: 0.65rem;
-    padding-top: 0.55rem;
-    border-top: 1px solid color-mix(in srgb, var(--latex-rule) 28%, transparent);
+    grid-template-columns: max-content minmax(0, 1fr) max-content minmax(
+        0,
+        1fr
+      );
+    gap: 4px 10px;
+    margin: 8px 0 0;
+    font-family: var(--font-sans);
+    font-size: var(--text-sm);
   }
-
-  dd {
+  .session-dl dt {
+    color: var(--meta);
+  }
+  .session-dl dd {
+    margin: 0;
+    min-width: 0;
+  }
+  .event-id {
     overflow: hidden;
-    font-family: var(--font-mono);
-    font-size: 0.66rem;
+    font-size: var(--text-xs);
     text-overflow: ellipsis;
+    white-space: nowrap;
   }
-
-  .session-actions {
-    justify-content: flex-end;
-    margin-top: 0.65rem;
-  }
-
   .session-actions form {
     margin: 0;
   }
-
-  .empty-line {
-    padding: 1rem;
-    color: var(--latex-muted);
-    font-size: 0.8rem;
+  .session-timeline .p-empty {
+    border-bottom: 1px solid var(--rule);
   }
-
-  @media (max-width: 680px) {
-    .creation-sheet,
-    .created-sheet {
-      align-items: stretch;
-      flex-direction: column;
-    }
-
-    .creation-sheet form,
-    .creation-sheet button,
-    .created-actions,
-    .created-actions a {
-      width: 100%;
-    }
-  }
-
-  @media (max-width: 460px) {
+  @container (max-width: 559px) {
     .session-entry {
-      grid-template-columns: 2rem minmax(0, 1fr);
-      gap: 0.45rem;
+      flex-wrap: wrap;
     }
-
-    .session-entry:not(:last-child)::before {
-      left: 0.98rem;
+    .session-entry .p-item__body {
+      flex-basis: calc(100% - 3rem);
     }
-
-    dl {
-      grid-template-columns: 1fr;
+    .session-actions {
+      padding-left: 2.25rem;
+    }
+    .session-dl {
+      grid-template-columns: max-content minmax(0, 1fr);
     }
   }
 </style>

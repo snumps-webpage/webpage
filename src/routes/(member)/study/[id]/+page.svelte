@@ -1,7 +1,10 @@
 <script lang="ts">
   import { enhance } from "$app/forms";
-  import ManuscriptHeader from "$lib/components/ManuscriptHeader.svelte";
-  import { MANUSCRIPT } from "$lib/constants";
+  import MemberPage from "$lib/components/account/MemberPage.svelte";
+  import Golden from "$lib/components/paper/Golden.svelte";
+  import Notice from "$lib/components/paper/Notice.svelte";
+  import SectionHeading from "$lib/components/paper/SectionHeading.svelte";
+  import Tag from "$lib/components/paper/Tag.svelte";
   import { isStudyClosed, STUDY_STATUS_LABELS } from "$lib/domain/studies";
 
   let { data } = $props();
@@ -73,269 +76,193 @@
 
 <svelte:head><title>{study.title} · SNUMPS 스터디</title></svelte:head>
 
-<article class="paper-document study-detail-paper">
-  <ManuscriptHeader
-    title={study.title}
-    subtitle="Study Enrollment Sheet"
-    figure={MANUSCRIPT.FIGURES.STUDY_DETAIL}
-  />
-
-  <div class="detail-index">
-    <div><span>Term</span><strong>{study.semester}</strong></div>
-    <div><span>Status</span><strong>{statusLabel}</strong></div>
-    <div><span>Relation</span><strong>{relationshipLabel}</strong></div>
-    <div><span>Members</span><strong>{participantCount}</strong></div>
-  </div>
-
+<MemberPage
+  title={study.title}
+  meta={`스터디 · ${study.semester} · ${statusLabel}`}
+>
   {#if notice}
-    <div class="notice" data-tone={notice.tone} role="status">
+    <Notice
+      tone={notice.tone === "error" ? "error" : "success"}
+      role="status"
+      class="detail-notice"
+    >
       <p>{notice.message}</p>
-      <button aria-label="알림 닫기" onclick={() => (notice = null)}>×</button>
-    </div>
+      <button
+        type="button"
+        class="notice-close"
+        aria-label="알림 닫기"
+        onclick={() => (notice = null)}>×</button
+      >
+    </Notice>
   {/if}
 
-  <div class="detail-grid">
-    <section class="abstract-sheet">
-      <p class="eyebrow">01 · Study Abstract</p>
-      <h2>진행 내용</h2>
+  <Golden asideLabel="참여 상태" asideFirst>
+    <section aria-labelledby="abstract-heading">
+      <SectionHeading number="§1" id="abstract-heading" class="detail-heading"
+        >진행 내용</SectionHeading
+      >
       <p class="description">{study.description}</p>
-      <dl>
-        <div>
-          <dt>교재·자료</dt>
-          <dd>{study.textbook}</dd>
-        </div>
-        <div>
-          <dt>주최자</dt>
-          <dd>
-            {study.organizers
-              .map((member) => `${member.name} · ${member.department}`)
-              .join(", ")}
-          </dd>
-        </div>
-        <div>
-          <dt>운영 방식</dt>
-          <dd>{study.note}</dd>
-        </div>
+      <dl class="p-dl detail-dl">
+        <dt>교재·자료</dt>
+        <dd>{study.textbook}</dd>
+        <dt>주최자</dt>
+        <dd>
+          {study.organizers
+            .map((member) => `${member.name} · ${member.department}`)
+            .join(", ")}
+        </dd>
+        <dt>운영 방식</dt>
+        <dd>{study.note}</dd>
       </dl>
+      <p class="back"><a class="p-btn" href="/study">스터디 목록</a></p>
     </section>
 
-    <aside class="enrollment-sheet">
-      <p class="eyebrow">02 · Enrollment</p>
-      <h2>참여 상태</h2>
-      <div class="relationship-stamp" data-relationship={relationship}>
-        {relationshipLabel}
+    {#snippet aside()}
+      <div class="enrollment-sheet">
+        <h2 class="p-kicker">참여 상태</h2>
+        <dl class="p-dl detail-index">
+          <dt>학기</dt>
+          <dd class="p-mono">{study.semester}</dd>
+          <dt>상태</dt>
+          <dd>{statusLabel}</dd>
+          <dt>참여자</dt>
+          <dd class="p-mono">{participantCount}</dd>
+        </dl>
+        <p class="relationship-stamp" data-relationship={relationship}>
+          <Tag
+            tone={relationship === "pending"
+              ? "warn"
+              : relationship === "none"
+                ? "muted"
+                : "accent"}>{relationshipLabel}</Tag
+          >
+        </p>
+
+        {#if relationship === "organizer"}
+          <p>
+            이 스터디의 주최자입니다. 참여자 승인과 회차·출석 관리는 관리
+            화면에서 진행합니다.
+          </p>
+          <a
+            class="p-btn p-btn--primary p-btn--block"
+            href={`/study/${study.id}/manage`}>스터디 관리</a
+          >
+        {:else if closed && relationship !== "none"}
+          <p>
+            {study.status === "cancelled" ? "취소된" : "종료된"} 스터디입니다. 참여
+            상태는 더 바꿀 수 없습니다.
+          </p>
+        {:else if relationship === "participant"}
+          <p>
+            현재 참여자로 등록되어 있습니다. 나가면 참여자 명단에서 즉시
+            제외됩니다.
+          </p>
+          <form
+            method="POST"
+            action="?/leave"
+            use:enhance={() => actionEnhancer("leave")}
+          >
+            <button
+              class="p-btn p-btn--danger p-btn--block"
+              disabled={processing}
+              onclick={(event) => {
+                if (!confirm("이 스터디에서 나가시겠습니까?"))
+                  event.preventDefault();
+              }}>스터디 나가기</button
+            >
+          </form>
+        {:else if relationship === "pending"}
+          <p>
+            주최자가 참여 신청을 검토하고 있습니다. 승인 전에는 신청을 취소할 수
+            있습니다.
+          </p>
+          <form
+            method="POST"
+            action="?/leave"
+            use:enhance={() => actionEnhancer("leave")}
+          >
+            <button class="p-btn p-btn--block" disabled={processing}
+              >참여 신청 취소</button
+            >
+          </form>
+        {:else if canJoin}
+          <p>
+            참여 신청을 보내면 주최자의 승인을 거쳐 참여자 명단에 추가됩니다.
+          </p>
+          <form
+            method="POST"
+            action="?/join"
+            use:enhance={() => actionEnhancer("join")}
+          >
+            <button
+              class="p-btn p-btn--primary p-btn--block"
+              disabled={processing}>참여 신청</button
+            >
+          </form>
+        {:else}
+          <p>현재는 새 참여 신청을 받지 않습니다.</p>
+        {/if}
       </div>
-
-      {#if relationship === "organizer"}
-        <p>
-          이 스터디의 주최자입니다. 참여자 승인과 회차·출석 관리는 관리 화면에서
-          진행합니다.
-        </p>
-        <a class="paper-btn primary" href={`/study/${study.id}/manage`}
-          >스터디 관리</a
-        >
-      {:else if closed && relationship !== "none"}
-        <p>
-          {study.status === "cancelled" ? "취소된" : "종료된"} 스터디입니다. 참여
-          상태는 더 바꿀 수 없습니다.
-        </p>
-      {:else if relationship === "participant"}
-        <p>
-          현재 참여자로 등록되어 있습니다. 나가면 참여자 명단에서 즉시
-          제외됩니다.
-        </p>
-        <form
-          method="POST"
-          action="?/leave"
-          use:enhance={() => actionEnhancer("leave")}
-        >
-          <button
-            class="paper-btn danger"
-            disabled={processing}
-            onclick={(event) => {
-              if (!confirm("이 스터디에서 나가시겠습니까?"))
-                event.preventDefault();
-            }}>스터디 나가기</button
-          >
-        </form>
-      {:else if relationship === "pending"}
-        <p>
-          주최자가 참여 신청을 검토하고 있습니다. 승인 전에는 신청을 취소할 수
-          있습니다.
-        </p>
-        <form
-          method="POST"
-          action="?/leave"
-          use:enhance={() => actionEnhancer("leave")}
-        >
-          <button class="paper-btn" disabled={processing}>참여 신청 취소</button
-          >
-        </form>
-      {:else if canJoin}
-        <p>참여 신청을 보내면 주최자의 승인을 거쳐 참여자 명단에 추가됩니다.</p>
-        <form
-          method="POST"
-          action="?/join"
-          use:enhance={() => actionEnhancer("join")}
-        >
-          <button class="paper-btn primary" disabled={processing}
-            >참여 신청</button
-          >
-        </form>
-      {:else}
-        <p>현재는 새 참여 신청을 받지 않습니다.</p>
-      {/if}
-    </aside>
-  </div>
-
-  <footer><a href="/study" class="paper-btn">스터디 목록</a></footer>
-</article>
+    {/snippet}
+  </Golden>
+</MemberPage>
 
 <style>
-  .study-detail-paper {
-    width: min(100%, 1080px);
+  :global(.detail-notice) {
+    display: flex !important;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 20px !important;
+    padding-block: 4px !important;
   }
-  .detail-index {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    margin-bottom: 1rem;
-    border: 1px solid var(--latex-rule);
+  .notice-close {
+    flex: none;
+    width: var(--touch);
+    min-height: var(--touch);
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font-family: var(--font-sans);
+    font-size: 1.1rem;
+    cursor: pointer;
   }
-  .detail-index div {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    gap: 0.5rem;
-    align-items: baseline;
-    padding: 0.7rem 0.8rem;
-    border-right: 1px solid var(--latex-rule);
-  }
-  .detail-index div:last-child {
-    border-right: 0;
-  }
-  .detail-index span,
-  .eyebrow,
-  dt {
-    color: var(--latex-muted);
-    font-family: var(--font-mono);
-    font-size: 0.6rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
-  .detail-index strong {
-    font-family: var(--font-math);
-    font-weight: 560;
-  }
-  .detail-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1.55fr) minmax(17rem, 0.65fr);
-    gap: 0.9rem;
-    align-items: start;
-  }
-  .abstract-sheet,
-  .enrollment-sheet {
-    padding: 1rem;
-    border: 1px solid var(--latex-rule);
-  }
-  .eyebrow,
-  h2,
-  .description,
-  dl,
-  dd,
-  .enrollment-sheet > p {
-    margin: 0;
-  }
-  .eyebrow {
-    color: var(--latex-accent);
-  }
-  h2 {
-    margin-top: 0.2rem;
-    font-size: 1.18rem;
-    font-weight: 570;
+  :global(.detail-heading) {
+    margin-bottom: 14px !important;
   }
   .description {
-    margin-top: 0.9rem;
-    font-size: 0.86rem;
-    line-height: 1.75;
+    margin: 0;
+    max-width: 44em;
+    font-size: var(--text-body);
+    line-height: var(--leading-read);
+    color: var(--ink);
   }
-  dl {
-    display: grid;
-    gap: 0.55rem;
-    margin-top: 1rem;
-    padding-top: 0.8rem;
-    border-top: 1px solid var(--latex-rule);
+  .detail-dl {
+    margin-top: 24px;
+    padding-top: 16px;
+    border-top: 1px solid var(--rule);
   }
-  dl div {
-    display: grid;
-    grid-template-columns: 6rem minmax(0, 1fr);
-    gap: 0.75rem;
+  .back {
+    margin: 24px 0 0;
   }
-  dd {
-    font-size: 0.8rem;
-    line-height: 1.55;
+  .enrollment-sheet h2 {
+    font-weight: 400;
+  }
+  .detail-index {
+    font-size: var(--text-sm);
   }
   .relationship-stamp {
-    margin: 1rem 0 0.75rem;
-    padding: 0.7rem;
-    border: 2px double var(--latex-rule);
-    font-family: var(--font-mono);
-    font-size: 0.72rem;
-    font-weight: 750;
-    letter-spacing: 0.12em;
-    text-align: center;
-  }
-  .relationship-stamp[data-relationship="pending"] {
-    color: var(--latex-accent);
+    margin: 16px 0 10px;
   }
   .enrollment-sheet > p {
-    color: var(--latex-muted);
-    font-size: 0.78rem;
-    line-height: 1.65;
+    margin: 0;
+    font-size: var(--text-sm);
+    line-height: 1.7;
+    color: var(--ink-3);
   }
   .enrollment-sheet form,
   .enrollment-sheet > a {
-    display: block;
-    margin-top: 0.8rem;
-  }
-  .enrollment-sheet button,
-  .enrollment-sheet > a {
-    width: 100%;
-  }
-  footer {
-    display: flex;
-    justify-content: flex-start;
-    margin-top: 1rem;
-    padding-top: 0.8rem;
-    border-top: 1px solid var(--latex-rule);
-  }
-  @media (max-width: 760px) {
-    .detail-index {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-    .detail-index div:nth-child(2) {
-      border-right: 0;
-    }
-    .detail-index div:nth-child(-n + 2) {
-      border-bottom: 1px solid var(--latex-rule);
-    }
-    .detail-grid {
-      grid-template-columns: 1fr;
-    }
-  }
-  @media (max-width: 460px) {
-    .detail-index {
-      grid-template-columns: 1fr;
-    }
-    .detail-index div {
-      border-right: 0;
-      border-bottom: 1px solid var(--latex-rule);
-    }
-    .detail-index div:last-child {
-      border-bottom: 0;
-    }
-    dl div {
-      grid-template-columns: 1fr;
-      gap: 0.18rem;
-    }
+    margin-top: 12px;
   }
 </style>

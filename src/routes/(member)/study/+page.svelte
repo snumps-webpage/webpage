@@ -1,7 +1,10 @@
 <script lang="ts">
   import { enhance } from "$app/forms";
-  import ManuscriptHeader from "$lib/components/ManuscriptHeader.svelte";
-  import { MANUSCRIPT } from "$lib/constants";
+  import MemberPage from "$lib/components/account/MemberPage.svelte";
+  import Button from "$lib/components/paper/Button.svelte";
+  import Notice from "$lib/components/paper/Notice.svelte";
+  import SectionHeading from "$lib/components/paper/SectionHeading.svelte";
+  import Tag from "$lib/components/paper/Tag.svelte";
   import { STUDY_STATUS_LABELS, type StudyStatus } from "$lib/domain/studies";
 
   let { data } = $props();
@@ -15,6 +18,13 @@
   function statusLabel(status: StudyStatus) {
     return STUDY_STATUS_LABELS[status];
   }
+
+  const STATUS_TONES = {
+    recruiting: "warn",
+    ongoing: "accent",
+    finished: "muted",
+    cancelled: "muted",
+  } as const satisfies Record<StudyStatus, string>;
 
   function relationshipLabel(
     relationship: (typeof studies)[number]["myState"],
@@ -61,318 +71,186 @@
 
 <svelte:head><title>스터디 · SNUMPS</title></svelte:head>
 
-<article class="paper-document study-index-paper">
-  <ManuscriptHeader
-    title="스터디"
-    subtitle="Study Groups and Session Records"
-    figure={MANUSCRIPT.FIGURES.STUDY_INDEX}
-  />
-
-  <div class="index-toolbar">
+<MemberPage title="스터디" meta={`스터디 · ${studies.length}개`}>
+  {#snippet lead()}
     <p>참여 중인 스터디와 주최자 작업을 한곳에서 확인합니다.</p>
-    <div>
-      <span>{studies.length} Studies</span>
-      <a href="/study/apply" class="paper-btn primary small">개설 신청</a>
-    </div>
-  </div>
+  {/snippet}
+  {#snippet actions()}
+    <Button href="/study/apply" variant="primary">개설 신청</Button>
+  {/snippet}
 
   {#if notice}
-    <div class="notice" data-tone={notice.tone} role="status">
+    <Notice
+      tone={notice.tone === "error" ? "error" : "success"}
+      role="status"
+      class="study-notice"
+    >
       <p>{notice.message}</p>
-      <button aria-label="알림 닫기" onclick={() => (notice = null)}>×</button>
-    </div>
+      <button
+        type="button"
+        class="notice-close"
+        aria-label="알림 닫기"
+        onclick={() => (notice = null)}>×</button
+      >
+    </Notice>
   {/if}
 
   {#if transferOffers.length}
-    <section class="transfer-inbox" aria-label="주최자 전달 제안">
-      <header>
-        <p>Action Required</p>
-        <h2>주최자 전달 제안</h2>
-      </header>
-      {#each transferOffers as offer (offer.studyId)}
-        <article>
-          <div>
-            <strong>{offer.studyTitle}</strong>
-            <p>{offer.fromName} 님이 주최자 역할을 전달하려 합니다.</p>
-            <span>{new Date(offer.requestedAt).toLocaleString("ko-KR")}</span>
-          </div>
-          <div class="offer-actions">
-            <form
-              method="POST"
-              action="?/declineTransfer"
-              use:enhance={() => transferEnhancer(offer.studyId, false)}
-            >
-              <input type="hidden" name="studyId" value={offer.studyId} />
-              <button
-                class="paper-btn small"
-                disabled={processingStudyId === offer.studyId}>거절</button
+    <section class="p-section transfer-inbox" aria-label="주최자 전달 제안">
+      <SectionHeading level={2} size="md">주최자 전달 제안</SectionHeading>
+      <ul class="p-items">
+        {#each transferOffers as offer (offer.studyId)}
+          <li class="p-item">
+            <div class="p-item__body">
+              <p class="p-item__meta">
+                {new Date(offer.requestedAt).toLocaleString("ko-KR")}
+              </p>
+              <p class="p-item__title">{offer.studyTitle}</p>
+              <p class="offer-note">
+                {offer.fromName} 님이 주최자 역할을 전달하려 합니다.
+              </p>
+            </div>
+            <div class="p-item__actions">
+              <form
+                method="POST"
+                action="?/declineTransfer"
+                use:enhance={() => transferEnhancer(offer.studyId, false)}
               >
-            </form>
-            <form
-              method="POST"
-              action="?/acceptTransfer"
-              use:enhance={() => transferEnhancer(offer.studyId, true)}
-            >
-              <input type="hidden" name="studyId" value={offer.studyId} />
-              <button
-                class="paper-btn primary small"
-                disabled={processingStudyId === offer.studyId}>수락</button
+                <input type="hidden" name="studyId" value={offer.studyId} />
+                <button
+                  class="p-btn p-btn--sm"
+                  disabled={processingStudyId === offer.studyId}>거절</button
+                >
+              </form>
+              <form
+                method="POST"
+                action="?/acceptTransfer"
+                use:enhance={() => transferEnhancer(offer.studyId, true)}
               >
-            </form>
-          </div>
-        </article>
-      {/each}
+                <input type="hidden" name="studyId" value={offer.studyId} />
+                <button
+                  class="p-btn p-btn--sm p-btn--primary"
+                  disabled={processingStudyId === offer.studyId}>수락</button
+                >
+              </form>
+            </div>
+          </li>
+        {/each}
+      </ul>
     </section>
   {/if}
 
-  <section class="study-list" aria-label="스터디 목록">
-    {#each studies as study (study.id)}
-      <article class="study-card" data-status={study.status}>
-        <header>
-          <div>
-            <p>{study.semester} · {relationshipLabel(study.myState)}</p>
-            <h2>{study.title}</h2>
+  <section class="p-section" aria-label="스터디 목록">
+    <ul class="p-items study-list">
+      {#each studies as study (study.id)}
+        <li class="study-card" data-status={study.status}>
+          <div class="card-head">
+            <div class="p-item__body">
+              <p class="p-item__meta">
+                {study.semester} · {relationshipLabel(study.myState)}
+              </p>
+              <h2 class="p-item__title card-title">{study.title}</h2>
+            </div>
+            <Tag tone={STATUS_TONES[study.status]}
+              >{statusLabel(study.status)}</Tag
+            >
           </div>
-          <span>{statusLabel(study.status)}</span>
-        </header>
-        <p class="description">{study.description}</p>
-        <dl>
-          <div>
+          <p class="description">{study.description}</p>
+          <dl class="p-dl card-meta">
             <dt>교재</dt>
             <dd>{study.textbook}</dd>
-          </div>
-          <div>
             <dt>주최자</dt>
             <dd>{study.organizerNames.join(", ")}</dd>
-          </div>
-          <div>
             <dt>참여자</dt>
             <dd>{study.participantCount}명</dd>
+          </dl>
+          <div class="p-item__actions card-actions">
+            <a class="p-btn p-btn--sm" href={`/study/${study.id}`}>상세 보기</a>
+            {#if study.myState === "organizer"}
+              <a
+                class="p-btn p-btn--sm p-btn--primary"
+                href={`/study/${study.id}/manage`}>스터디 관리</a
+              >
+            {/if}
           </div>
-        </dl>
-        <div class="card-actions">
-          <a class="paper-btn" href={`/study/${study.id}`}>상세 보기</a>
-          {#if study.myState === "organizer"}
-            <a class="paper-btn primary" href={`/study/${study.id}/manage`}
-              >스터디 관리</a
-            >
-          {/if}
-        </div>
-      </article>
-    {:else}
-      <p class="empty">참여 중인 스터디가 없습니다.</p>
-    {/each}
+        </li>
+      {:else}
+        <li class="p-empty">참여 중인 스터디가 없습니다.</li>
+      {/each}
+    </ul>
   </section>
 
-  <footer>
+  <p class="p-meta generated-at">
     데이터 기준 {new Date(data.generatedAt).toLocaleString("ko-KR")}
-  </footer>
-</article>
+  </p>
+</MemberPage>
 
 <style>
-  .study-index-paper {
-    width: min(100%, 980px);
-  }
-
-  .index-toolbar {
-    display: flex;
+  :global(.study-notice) {
+    display: flex !important;
     align-items: center;
     justify-content: space-between;
-    gap: 1rem;
-    margin-bottom: 1rem;
-    padding-bottom: 0.8rem;
-    border-bottom: 1px solid var(--latex-rule);
+    gap: 8px;
+    margin-bottom: 20px !important;
+    padding-block: 4px !important;
   }
-
-  .index-toolbar p,
-  .description,
-  dl,
-  dd,
-  footer {
-    margin: 0;
+  .notice-close {
+    flex: none;
+    width: var(--touch);
+    min-height: var(--touch);
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font-family: var(--font-sans);
+    font-size: 1.1rem;
+    cursor: pointer;
   }
-
-  .index-toolbar p {
-    color: var(--latex-muted);
-    font-size: 0.86rem;
+  .transfer-inbox :global(.p-sh) {
+    margin-bottom: 10px;
   }
-
-  .index-toolbar span,
-  .study-card header p,
-  .study-card header > span,
-  dt,
-  footer {
-    color: var(--latex-muted);
-    font-family: var(--font-mono);
-    font-size: 0.6rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+  .offer-note {
+    margin: 4px 0 0;
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
+    color: var(--ink-2);
   }
-
-  .index-toolbar > div {
-    display: flex;
-    align-items: center;
-    gap: 0.65rem;
-  }
-
-  .transfer-inbox {
-    margin-bottom: 1rem;
-    padding: 0.9rem;
-    border: 2px solid var(--latex-text);
-  }
-
-  .transfer-inbox > header p,
-  .transfer-inbox > header h2,
-  .transfer-inbox article p {
-    margin: 0;
-  }
-
-  .transfer-inbox > header p {
-    color: var(--latex-accent);
-    font-family: var(--font-mono);
-    font-size: 0.58rem;
-    font-weight: 700;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-  }
-
-  .transfer-inbox > header h2 {
-    margin-top: 0.15rem;
-  }
-
-  .transfer-inbox article {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-    margin-top: 0.75rem;
-    padding-top: 0.75rem;
-    border-top: 1px solid var(--latex-rule);
-  }
-
-  .transfer-inbox article strong {
-    font-size: 0.86rem;
-  }
-  .transfer-inbox article p {
-    margin-top: 0.2rem;
-    color: var(--latex-muted);
-    font-size: 0.76rem;
-  }
-  .transfer-inbox article span {
-    color: var(--latex-muted);
-    font-family: var(--font-mono);
-    font-size: 0.56rem;
-  }
-  .offer-actions,
-  .card-actions {
-    display: flex;
-    gap: 0.4rem;
-  }
-  .offer-actions form {
-    margin: 0;
-  }
-
-  .study-list {
-    display: grid;
-    gap: 0.8rem;
-  }
-
   .study-card {
     display: grid;
-    gap: 0.8rem;
-    padding: 1rem;
-    border: 1px solid var(--latex-rule);
+    gap: 12px;
+    padding: 20px 0;
+    border-bottom: 1px solid var(--rule);
   }
-
   .study-card[data-status="ongoing"] {
-    border-top: 3px solid var(--latex-accent);
+    box-shadow: inset 2px 0 0 var(--accent);
+    padding-left: 16px;
   }
-
-  .study-card header {
+  .card-head {
     display: flex;
-    align-items: start;
+    flex-wrap: wrap;
+    align-items: flex-start;
     justify-content: space-between;
-    gap: 0.8rem;
+    gap: 8px 16px;
   }
-
-  .study-card header p,
-  h2 {
-    margin: 0;
+  .card-title {
+    font-size: 1.1875rem;
   }
-
-  .study-card header p {
-    color: var(--latex-accent);
-  }
-
-  h2 {
-    margin-top: 0.22rem;
-    font-size: 1.2rem;
-    font-weight: 570;
-  }
-
-  .study-card header > span {
-    flex: 0 0 auto;
-    padding: 0.25rem 0.45rem;
-    border: 1px solid var(--latex-rule);
-  }
-
   .description {
-    color: var(--latex-muted);
-    font-size: 0.84rem;
-    line-height: 1.65;
+    margin: 0;
+    max-width: 44em;
+    font-size: var(--text-body);
+    line-height: 1.8;
+    color: var(--ink-2);
   }
-
-  dl {
-    display: grid;
-    grid-template-columns: 2fr 1fr 0.6fr;
-    gap: 0.7rem;
-    padding-top: 0.65rem;
-    border-top: 1px solid color-mix(in srgb, var(--latex-rule) 28%, transparent);
-  }
-
-  dd {
-    margin-top: 0.15rem;
-    font-size: 0.78rem;
-  }
-
   .card-actions {
     justify-content: flex-end;
   }
-
-  footer {
-    margin-top: 1rem;
-    text-align: right;
+  .study-list .p-empty {
+    border-bottom: 1px solid var(--rule);
   }
-
-  @media (max-width: 620px) {
-    .index-toolbar {
-      align-items: start;
-      flex-direction: column;
-    }
-
-    .index-toolbar > div,
-    .transfer-inbox article {
-      align-items: stretch;
-      flex-direction: column;
-      width: 100%;
-    }
-
-    .index-toolbar a,
-    .offer-actions button {
-      width: 100%;
-    }
-
-    dl {
-      grid-template-columns: 1fr;
-    }
-
-    .card-actions {
-      flex-direction: column;
-    }
-
-    .card-actions a {
-      width: 100%;
-    }
+  .generated-at {
+    margin-top: 24px;
+    font-size: var(--text-xs);
+    text-align: right;
   }
 </style>
