@@ -10,19 +10,19 @@
   color-scheme: light;
 
   /* ---- colour ---- */
-  --paper: #f7f4ee; /* page ground */
-  --paper-raised: #fbf9f5; /* inputs, selects */
+  --paper: #ffffff; /* page ground (white, 2026-12-21) */
+  --paper-raised: #ffffff; /* inputs, selects */
   --ink: #1b1f24; /* text, strong rules */
   --ink-2: #3a3f46; /* secondary reading text */
   --ink-3: #5a5f66; /* notes, hints */
-  --meta: #6b6255; /* mono meta lines, footer */
-  /* §-numbers. The mockups use #8a7f6c (3.6:1 on paper); darkened to 4.8:1. */
-  --section-no: #776b58;
-  --rule: #d9d2c4; /* thin rule */
-  --rule-row: #e6e0d4; /* table row rule */
+  --meta: #5f6670; /* mono meta lines, footer (5.8:1) */
+  /* §-numbers, 4.6:1 on white. */
+  --section-no: #6e7681;
+  --rule: #dcdfe3; /* thin rule */
+  --rule-row: #eceef1; /* table row rule */
   --rule-strong: var(--ink); /* 2px rules */
-  --rule-button: #b9ae9b; /* secondary button border (text names it) */
-  --rule-control: #8c8270; /* input border, 3.4:1 (WCAG 1.4.11) */
+  --rule-button: #b8bec6; /* secondary button border (text names it) */
+  --rule-control: #868e98; /* input border, 3.3:1 (WCAG 1.4.11) */
   --accent: #1d3a55; /* logo navy: links, primary, current page */
   --accent-hover: #0f2236;
   --accent-wash: #e4e8ec; /* selection, inserted text */
