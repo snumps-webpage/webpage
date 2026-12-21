@@ -20,8 +20,8 @@ src/
     │   ├── date-format.ts   # 모듈 캐시된 KST Intl.DateTimeFormat 포맷터
     │   └── form-data.ts     # formText(필드 읽기), fieldIssues(zod 실패 → 필드별 메시지)
     ├── client/              # 브라우저 전용 — REST 호출, 관리자 큐 폴러
-    ├── components/          # UI (Svelte 5 runes)
-    ├── manuscript.css       # 전역 LaTeX/논문형 스타일
+    ├── components/          # UI (Svelte 5 runes) — paper/ 가 디자인 시스템 컴포넌트
+    ├── styles/paper.css     # 전역 종이 디자인 토큰·기본 요소·공용 p-* 클래스
     └── server/
         ├── core/            # 에러 코드, HTTP 헬퍼, 학기, 시간, id, capability, sign-in(로그인 허용 판정)
         ├── guards/          # zone.ts(순수 판정), resolve-member.ts(세션 → 회원)
@@ -170,5 +170,5 @@ throw한 오류는 Kit의 치명 오류 경로로 나가 cacheShield를 건너�
 
 ## 🎨 Visual Identity
 
-LaTeX·학술지 문법 — 규칙선, 번호 단락, 각진 박스, 세리프. 전역 스타일은 `manuscript.css`,
-규칙은 [DESIGN_BLUEPRINT](DESIGN_BLUEPRINT.md).
+학술지 한 쪽 같은 종이 디자인 — 규칙선, 번호 절, 직각, 세리프, 강조색 navy 하나. 전역 스타일은
+`src/lib/styles/paper.css`, 컴포넌트는 `src/lib/components/paper/`, 규칙은 [DESIGN_BLUEPRINT](DESIGN_BLUEPRINT.md).

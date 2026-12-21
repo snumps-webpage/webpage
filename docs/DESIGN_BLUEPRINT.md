@@ -6,14 +6,19 @@
 
 ## 1. 적용 범위와 단계
 
-| 단계 | 범위                                                                            | 상태                       |
-| ---- | ------------------------------------------------------------------------------- | -------------------------- |
-| 1    | 토대(토큰·컴포넌트), 사이트 머리말·꼬리말, 모든 공개 쪽(`(public)/**`), 오류 쪽 | 완료                       |
-| 2    | 회원 쪽(`(member)`, `(applicant)`, 로그인 후 `/` 대시보드)                      | 완료                       |
-| 3    | 관리 쪽(`(admin)`)                                                              | 옛 `manuscript.css`로 동작 |
+| 단계 | 범위                                                                            | 상태 |
+| ---- | ------------------------------------------------------------------------------- | ---- |
+| 1    | 토대(토큰·컴포넌트), 사이트 머리말·꼬리말, 모든 공개 쪽(`(public)/**`), 오류 쪽 | 완료 |
+| 2    | 회원 쪽(`(member)`, `(applicant)`, 로그인 후 `/` 대시보드)                      | 완료 |
+| 3    | 관리 쪽(`(admin)`)                                                              | 완료 |
 
-옛 `src/lib/manuscript.css`는 3단계(관리) 쪽만을 위해 남아 있다. 그 `--latex-*` 토큰은 종이 토큰의 별칭이라
-옛 쪽도 같은 바탕·먹·선·navy를 쓴다. 새 코드는 `--latex-*`·`paper-*` 클래스를 쓰지 않는다.
+**개편 완료 (2026-12-21).** 사이트 전체가 이 시스템 하나로 그려진다. 옛 `src/lib/manuscript.css`(`--latex-*` 토큰,
+`paper-*`·`.notice`·`.empty` 같은 전역 클래스)와 `ManuscriptHeader`는 삭제했다. 옛 파일에서 아직 화면에 쓰이던 것은 옮겼다:
+전역 기본 요소(`* { box-sizing }`, 꼬리말을 아래로 미는 `body` 세로 flex, 입력 칸·맨 `button`의 기본 모양)는 `paper.css`
+base 절로, 특정 쪽의 여백·정렬(관리 `data-freshness`, 회원 기록 꼬리, 세미나 포스터 꼬리 등)은 그 컴포넌트로.
+옛 전역 규칙이 새던 자리(빈 목록의 ∅ 점선 상자, 짙은 `.notice` 상자, `/archive/activities` 필터 가운데 정렬)는 종이
+디자인대로 두었다(`Notice`, 각 컴포넌트의 빈 목록 스타일). 세미나 포스터 이미지는 자기 이름(`--poster-*`, `poster-symbol`)만
+쓰고 전역 CSS에 기대지 않는다.
 
 서버 코드(load·action·라우트·가드)는 디자인 작업에서 바꾸지 않는다.
 
@@ -97,6 +102,12 @@
 
 ## 8. 바꿀 때 검증
 
-- `pnpm check`, `pnpm exec vitest run`, 바꾼 파일 prettier·eslint, `pnpm build`.
-- 실측 서버(`scripts/measure/README.md`)에서 1280px·390px로 공개 쪽 전부: 200, 콘솔 오류 0, 가로 스크롤 없음,
-  ≡ 메뉴 키보드 열기/닫기, 회칙 앵커(`#제N조`, `#제N장`, `#부칙`, `#n-<id>`) 위치.
+- `pnpm check`, `pnpm exec vitest run`, `pnpm lint`, `pnpm build`.
+- 실측 서버(`scripts/measure/README.md`)에서 1280px·390px로 모든 쪽(공개·신청자·회원·관리): 200, 콘솔 오류 0,
+  가로 스크롤 없음, h1 하나, 옛 클래스 없음, 주요 컨트롤 키보드 도달과 초점 고리, ≡ 메뉴·관리 메뉴 키보드 열기/닫기,
+  회칙 앵커(`#제N조`, `#제N장`, `#부칙`, `#n-<id>`) 위치.
+- 세미나 신청·수정 쪽의 포스터 미리보기 제목은 h1이 아니다(`role="heading" aria-level="3"`) — 쪽의 h1은 `PageHead` 하나.
+- `/admin/mail/broadcast`는 예전에 dev 서버(실측 서버 포함)에서만 500이었다: `ssr.noExternal`로 묶은 CommonJS
+  `sanitize-html`을 dev SSR 실행기가 ESM으로 평가해 `require is not defined`. `vite.config.ts`의
+  `ssr.optimizeDeps.include`로 dev에서 미리 변환한다. 운영 빌드는 원래 영향이 없었다(빌드가 CommonJS 경계를 묶고,
+  빌드된 모듈과 Vercel 함수가 require(esm) 없이 로드됨 — `sanitize-cjs.test.ts`).
