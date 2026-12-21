@@ -7,6 +7,9 @@
   } from "$lib/components/seminar/SpeakerFields.svelte";
   import Skeleton from "$lib/components/Skeleton.svelte";
   import SuccessScreen from "$lib/components/SuccessScreen.svelte";
+  import Field from "$lib/components/paper/Field.svelte";
+  import Notice from "$lib/components/paper/Notice.svelte";
+  import SectionHeading from "$lib/components/paper/SectionHeading.svelte";
   import type {
     SeminarFormIssues,
     SeminarKind,
@@ -146,23 +149,22 @@
   />
 {:else}
   {#if processing}
-    <div class="processing-container" aria-live="polite">
-      <div class="processing-card">
-        <Skeleton height="320px" borderRadius="0" />
-        <div class="processing-overlay">
-          <div class="spinner" aria-hidden="true"></div>
-          <p>
-            {isEdit
-              ? "수정 원고를 제출하고 있습니다."
-              : "신청 원고를 제출하고 있습니다."}
-          </p>
-          <span class="paper-hint">잠시만 기다려 주세요.</span>
-        </div>
+    <div class="processing" aria-live="polite">
+      <Skeleton height="240px" />
+      <div class="processing-overlay">
+        <span class="spinner" aria-hidden="true"></span>
+        <p>
+          {isEdit
+            ? "수정 원고를 제출하고 있습니다."
+            : "신청 원고를 제출하고 있습니다."}
+        </p>
+        <span class="p-hint">잠시만 기다려 주세요.</span>
       </div>
     </div>
   {/if}
   <form
     bind:this={formElement}
+    class="p-form"
     hidden={processing}
     method="POST"
     action={isEdit ? "?/update" : undefined}
@@ -186,270 +188,248 @@
     }}
   >
     {#if formError}
-      <p class="paper-status-note error" role="alert">{formError}</p>
+      <Notice tone="error" role="alert" class="form-error"
+        ><p>{formError}</p></Notice
+      >
     {/if}
 
-    <ol class="paper-sections">
-      <li class="paper-section">
-        <div class="section-heading">
-          <div>
-            <p class="section-index">01 · Classification</p>
-            <h2 class="paper-section-title">운영 방식</h2>
-          </div>
-          <p class="section-note">신청 한 건은 발표 한 건을 의미합니다.</p>
-        </div>
-
-        <fieldset
-          class="kind-fieldset"
-          aria-describedby={issues.kind ? "kind-error" : "kind-hint"}
-          class:invalid={!!issues.kind}
+    <section class="p-form-section" aria-labelledby="sr-kind">
+      <div class="section-head">
+        <SectionHeading number="§1" id="sr-kind" size="md"
+          >운영 방식</SectionHeading
         >
-          <legend class="paper-label"
-            >세미나 구분 <span class="req">*</span></legend
-          >
-          <div class="kind-grid">
-            <label class="kind-option" class:selected={kind === "regular"}>
-              <input
-                type="radio"
-                name="kind"
-                value="regular"
-                bind:group={kind}
-                onchange={() => clearIssue("kind")}
-              />
-              <span class="kind-symbol" aria-hidden="true">R</span>
-              <span class="kind-copy">
-                <strong>정기 세미나</strong>
-                <small>학기 초 모집 후 운영진이 정기 슬롯에 배치합니다.</small>
-              </span>
-            </label>
-            <label class="kind-option" class:selected={kind === "irregular"}>
-              <input
-                type="radio"
-                name="kind"
-                value="irregular"
-                bind:group={kind}
-                onchange={() => clearIssue("kind")}
-              />
-              <span class="kind-symbol" aria-hidden="true">I</span>
-              <span class="kind-copy">
-                <strong>비정기 세미나</strong>
-                <small
-                  >주제를 먼저 승인하고 발표자와 일정을 따로 조율합니다.</small
-                >
-              </span>
-            </label>
-          </div>
-          {#if issues.kind}
-            <p class="field-error" id="kind-error">{issues.kind}</p>
-          {:else}
-            <p class="paper-hint" id="kind-hint">
-              신청 단계에서는 날짜를 입력하지 않습니다.
-            </p>
-          {/if}
-        </fieldset>
-      </li>
+        <p class="p-hint section-note">신청 한 건은 발표 한 건을 의미합니다.</p>
+      </div>
 
-      <li class="paper-section">
-        <div class="section-heading">
-          <div>
-            <p class="section-index">02 · Abstract</p>
-            <h2 class="paper-section-title">세미나 원고</h2>
-          </div>
+      <fieldset
+        class="p-fieldset kind-fieldset"
+        aria-describedby={issues.kind ? "kind-error" : "kind-hint"}
+        class:invalid={!!issues.kind}
+      >
+        <legend class="p-label"
+          >세미나 구분 <span class="req" aria-hidden="true">*</span></legend
+        >
+        <div class="p-choices">
+          <label class="p-choice">
+            <input
+              type="radio"
+              name="kind"
+              value="regular"
+              bind:group={kind}
+              onchange={() => clearIssue("kind")}
+            />
+            <span>
+              <strong>정기 세미나</strong>
+              <small>학기 초 모집 후 운영진이 정기 슬롯에 배치합니다.</small>
+            </span>
+          </label>
+          <label class="p-choice">
+            <input
+              type="radio"
+              name="kind"
+              value="irregular"
+              bind:group={kind}
+              onchange={() => clearIssue("kind")}
+            />
+            <span>
+              <strong>비정기 세미나</strong>
+              <small
+                >주제를 먼저 승인하고 발표자와 일정을 따로 조율합니다.</small
+              >
+            </span>
+          </label>
         </div>
+        {#if issues.kind}
+          <p class="p-error" id="kind-error">{issues.kind}</p>
+        {:else}
+          <p class="p-hint" id="kind-hint">
+            신청 단계에서는 날짜를 입력하지 않습니다.
+          </p>
+        {/if}
+      </fieldset>
+    </section>
 
-        <div class="paper-field">
-          <label for="title" class="paper-label"
-            >세미나 주제 <span class="req">*</span></label
-          >
+    <section class="p-form-section" aria-labelledby="sr-abstract">
+      <SectionHeading number="§2" id="sr-abstract" size="md"
+        >세미나 원고</SectionHeading
+      >
+
+      <Field label="세미나 주제" id="title" required error={issues.title}>
+        {#snippet control(a)}
           <input
+            class="p-input"
             type="text"
-            id="title"
+            id={a.id}
             name="title"
             bind:value={title}
             oninput={() => clearIssue("title")}
             maxlength="120"
-            aria-invalid={!!issues.title}
-            aria-describedby={issues.title ? "title-error" : undefined}
+            aria-invalid={a.invalid}
+            aria-describedby={a.describedBy}
             placeholder="예: 대수위상수학의 기본군과 피복공간"
           />
-          {#if issues.title}<p class="field-error" id="title-error">
-              {issues.title}
-            </p>{/if}
-        </div>
+        {/snippet}
+      </Field>
 
-        <div class="paper-field">
-          <label for="description" class="paper-label"
-            >세미나 설명 <span class="req">*</span></label
-          >
+      <Field
+        label="세미나 설명"
+        id="description"
+        required
+        error={issues.description}
+      >
+        {#snippet control(a)}
           <textarea
-            id="description"
+            class="p-textarea"
+            id={a.id}
             name="description"
             bind:value={description}
             oninput={() => clearIssue("description")}
             rows="5"
             maxlength="4000"
-            aria-invalid={!!issues.description}
-            aria-describedby={issues.description
-              ? "description-error"
-              : undefined}
+            aria-invalid={a.invalid}
+            aria-describedby={a.describedBy}
             placeholder="다룰 내용과 세미나의 목적을 적어 주세요."></textarea>
-          {#if issues.description}<p class="field-error" id="description-error">
-              {issues.description}
-            </p>{/if}
-        </div>
+        {/snippet}
+      </Field>
 
-        <div class="paper-field">
-          <label for="prerequisites" class="paper-label">선수 지식</label>
+      <Field label="선수 지식" id="prerequisites" error={issues.prerequisites}>
+        {#snippet control(a)}
           <textarea
-            id="prerequisites"
+            class="p-textarea"
+            id={a.id}
             name="prerequisites"
             bind:value={prerequisites}
             oninput={() => clearIssue("prerequisites")}
             rows="3"
             maxlength="2000"
-            aria-invalid={!!issues.prerequisites}
-            aria-describedby={issues.prerequisites
-              ? "prerequisites-error"
-              : undefined}
+            aria-invalid={a.invalid}
+            aria-describedby={a.describedBy}
             placeholder="필요한 배경 지식이 없다면 비워 두어도 됩니다."
           ></textarea>
-          {#if issues.prerequisites}<p
-              class="field-error"
-              id="prerequisites-error"
+        {/snippet}
+      </Field>
+    </section>
+
+    <section class="p-form-section" aria-labelledby="sr-logistics">
+      <SectionHeading number="§3" id="sr-logistics" size="md"
+        >진행 정보</SectionHeading
+      >
+
+      <div class="p-form-grid">
+        <Field
+          label="예상 소요 시간"
+          id="duration"
+          required
+          error={issues.duration}
+          hint={issues.duration
+            ? ""
+            : "날짜·시간·장소는 승인 후 운영진과 조율합니다."}
+        >
+          {#snippet control(a)}
+            <input
+              class="p-input"
+              type="text"
+              id={a.id}
+              name="duration"
+              bind:value={duration}
+              oninput={() => clearIssue("duration")}
+              maxlength="80"
+              aria-invalid={a.invalid}
+              aria-describedby={a.describedBy}
+              placeholder="예: 90분"
+            />
+          {/snippet}
+        </Field>
+
+        <Field
+          label="선호 세미나 시점"
+          id="preferredTiming"
+          hint="대략적인 선호 시점입니다. 구체 일정은 승인 후 조율합니다."
+        >
+          {#snippet control(a)}
+            <select
+              class="p-select"
+              id={a.id}
+              name="preferredTiming"
+              aria-describedby={a.describedBy}
+              bind:value={preferredTiming}
             >
-              {issues.prerequisites}
-            </p>{/if}
-        </div>
-      </li>
+              <option value="">선택 안 함</option>
+              {#each timingOptions as opt (opt)}
+                <option value={opt}>{opt}</option>
+              {/each}
+            </select>
+          {/snippet}
+        </Field>
+      </div>
 
-      <li class="paper-section">
-        <div class="section-heading">
-          <div>
-            <p class="section-index">03 · Logistics</p>
-            <h2 class="paper-section-title">진행 정보</h2>
-          </div>
-        </div>
-
-        <div class="paper-field">
-          <label for="duration" class="paper-label"
-            >예상 소요 시간 <span class="req">*</span></label
-          >
+      <Field
+        label="외부 첨부 URL"
+        id="attachmentUrl"
+        error={issues.attachmentUrl}
+        hint={issues.attachmentUrl
+          ? ""
+          : "강의 자료나 계획서가 있다면 HTTPS 링크를 입력해 주세요."}
+      >
+        {#snippet control(a)}
           <input
-            type="text"
-            id="duration"
-            name="duration"
-            bind:value={duration}
-            oninput={() => clearIssue("duration")}
-            maxlength="80"
-            aria-invalid={!!issues.duration}
-            aria-describedby={issues.duration
-              ? "duration-error"
-              : "duration-hint"}
-            placeholder="예: 90분"
-          />
-          {#if issues.duration}
-            <p class="field-error" id="duration-error">{issues.duration}</p>
-          {:else}
-            <p class="paper-hint" id="duration-hint">
-              날짜·시간·장소는 승인 후 운영진과 조율합니다.
-            </p>
-          {/if}
-        </div>
-
-        <div class="paper-field">
-          <label for="preferredTiming" class="paper-label"
-            >선호 세미나 시점</label
-          >
-          <select
-            id="preferredTiming"
-            name="preferredTiming"
-            bind:value={preferredTiming}
-          >
-            <option value="">선택 안 함</option>
-            {#each timingOptions as opt (opt)}
-              <option value={opt}>{opt}</option>
-            {/each}
-          </select>
-          <p class="paper-hint">
-            대략적인 선호 시점입니다. 구체 일정은 승인 후 조율합니다.
-          </p>
-        </div>
-
-        <div class="paper-field">
-          <label for="attachmentUrl" class="paper-label">외부 첨부 URL</label>
-          <input
+            class="p-input"
             type="url"
-            id="attachmentUrl"
+            id={a.id}
             name="attachment"
             bind:value={attachmentUrl}
             oninput={() => clearIssue("attachmentUrl")}
             maxlength="2048"
             inputmode="url"
-            aria-invalid={!!issues.attachmentUrl}
-            aria-describedby={issues.attachmentUrl
-              ? "attachment-error"
-              : "attachment-hint"}
+            aria-invalid={a.invalid}
+            aria-describedby={a.describedBy}
             placeholder="https://drive.google.com/..."
           />
-          {#if issues.attachmentUrl}
-            <p class="field-error" id="attachment-error">
-              {issues.attachmentUrl}
-            </p>
-          {:else}
-            <p class="paper-hint" id="attachment-hint">
-              강의 자료나 계획서가 있다면 HTTPS 링크를 입력해 주세요.
-            </p>
-          {/if}
-        </div>
-      </li>
+        {/snippet}
+      </Field>
+    </section>
 
-      <li class="paper-section">
-        <div class="section-heading">
-          <div>
-            <p class="section-index">04 · Presenters</p>
-            <h2 class="paper-section-title">발표자</h2>
-          </div>
-        </div>
-        <SpeakerFields
-          presenters={startingPresenters}
-          externals={startingExternals}
-          issues={{
-            presenterIds: issues.presenterIds,
-            presenterEmails: issues.presenterEmails,
-            externalSpeakers: issues.externalSpeakers,
-          }}
-          onchange={({ presenters, externals }) => {
-            posterSpeakers = {
-              members: presenters.map((p) => p.name),
-              externals: externals.map((e) => ({ ...e })),
-            };
-            clearSpeakerIssues();
-          }}
-        />
-      </li>
-
-      <li class="paper-section">
-        <div class="section-heading">
-          <div>
-            <p class="section-index">05 · Figure</p>
-            <h2 class="paper-section-title">포스터 미리보기</h2>
-          </div>
-        </div>
-        <SeminarPosterSection
-          bind:uploading={posterUploading}
-          seminarTitle={title}
-          seminarDescription={description}
-          seminarPrerequisites={prerequisites}
-          speakerLabel={speakerShortLine(posterSpeakers)}
-        />
-      </li>
-    </ol>
-
-    <div class="paper-actions form-actions">
-      <button class="paper-btn primary" disabled={processing || posterUploading}
-        >{submitLabel}</button
+    <section class="p-form-section" aria-labelledby="sr-presenters">
+      <SectionHeading number="§4" id="sr-presenters" size="md"
+        >발표자</SectionHeading
       >
-      {#if isEdit}<a href="/" class="paper-btn secondary">수정 취소</a>{/if}
+      <SpeakerFields
+        presenters={startingPresenters}
+        externals={startingExternals}
+        issues={{
+          presenterIds: issues.presenterIds,
+          presenterEmails: issues.presenterEmails,
+          externalSpeakers: issues.externalSpeakers,
+        }}
+        onchange={({ presenters, externals }) => {
+          posterSpeakers = {
+            members: presenters.map((p) => p.name),
+            externals: externals.map((e) => ({ ...e })),
+          };
+          clearSpeakerIssues();
+        }}
+      />
+    </section>
+
+    <section class="p-form-section" aria-labelledby="sr-poster">
+      <SectionHeading number="§5" id="sr-poster" size="md"
+        >포스터 미리보기</SectionHeading
+      >
+      <SeminarPosterSection
+        bind:uploading={posterUploading}
+        seminarTitle={title}
+        seminarDescription={description}
+        seminarPrerequisites={prerequisites}
+        speakerLabel={speakerShortLine(posterSpeakers)}
+      />
+    </section>
+
+    <div class="p-form-actions">
+      <button
+        class="p-btn p-btn--primary p-btn--lg primary"
+        disabled={processing || posterUploading}>{submitLabel}</button
+      >
+      {#if isEdit}<a href="/" class="p-btn p-btn--lg">수정 취소</a>{/if}
     </div>
   </form>
 {/if}
@@ -458,212 +438,61 @@
   form[hidden] {
     display: none;
   }
+  :global(.form-error) {
+    margin-bottom: 24px !important;
+  }
   .req {
-    color: var(--latex-accent);
+    color: var(--danger-ink);
   }
-
-  .section-heading {
+  .section-head {
     display: flex;
-    align-items: end;
+    flex-wrap: wrap;
+    align-items: baseline;
     justify-content: space-between;
-    gap: 1rem;
-    margin-bottom: 1rem;
+    gap: 4px 16px;
   }
-
-  .section-heading .paper-section-title {
-    margin-bottom: 0;
-  }
-
-  .section-index {
-    margin: 0 0 0.2rem;
-    color: var(--latex-accent);
-    font-family: var(--font-mono);
-    font-size: 0.62rem;
-    font-weight: 700;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-  }
-
   .section-note {
-    max-width: 20rem;
     margin: 0;
-    color: var(--latex-muted);
-    font-size: 0.82rem;
-    text-align: right;
   }
-
-  .kind-fieldset {
-    min-width: 0;
-    margin: 0;
-    padding: 0;
-    border: 0;
+  .kind-fieldset.invalid .p-choice {
+    border-color: var(--danger-ink);
   }
-
-  .kind-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.7rem;
-  }
-
-  .kind-option {
-    position: relative;
-    min-height: 7.2rem;
-    padding: 0.9rem;
-    border: 1px solid var(--latex-rule);
-    display: grid;
-    grid-template-columns: auto 1fr;
-    align-items: start;
-    gap: 0.75rem;
-    cursor: pointer;
-    background: var(--latex-bg);
-    transition:
-      background-color 0.16s ease,
-      color 0.16s ease;
-  }
-
-  .kind-option:hover,
-  .kind-option.selected {
-    background: var(--latex-text);
-    color: var(--latex-bg);
-  }
-
-  .kind-option input {
-    position: absolute;
-    inset: 0;
-    z-index: 2;
-    opacity: 0;
-    cursor: pointer;
-  }
-
-  .kind-option:has(input:focus-visible) {
-    outline: 2px solid var(--latex-accent);
-    outline-offset: 2px;
-  }
-
-  .kind-symbol {
-    width: 2rem;
-    height: 2rem;
-    border: 1px solid currentColor;
-    display: grid;
-    place-items: center;
-    font-family: var(--font-math);
-    font-size: 1.05rem;
-  }
-
-  .kind-copy {
-    display: grid;
-    gap: 0.35rem;
-  }
-
-  .kind-copy strong {
-    font-family: var(--font-display);
-    font-size: 1rem;
+  .p-choice strong {
     font-weight: 600;
+    color: var(--ink);
   }
 
-  .kind-copy small {
-    color: inherit;
-    font-size: 0.8rem;
-    line-height: 1.55;
-    opacity: 0.82;
-  }
-
-  .field-error {
-    margin: 0.38rem 0 0;
-    color: var(--latex-accent);
-    font-size: 0.8rem;
-    font-weight: 600;
-  }
-
-  :global(.paper-field [aria-invalid="true"]) {
-    border-left: 4px solid var(--latex-accent);
-  }
-
-  .form-actions {
-    justify-content: flex-end;
-  }
-
-  .processing-container {
-    padding: 0.95rem 0;
-    border-top: 2px solid var(--latex-rule);
-    border-bottom: 1px solid var(--latex-rule);
-  }
-
-  .processing-card {
+  .processing {
     position: relative;
-    border: 1px solid var(--latex-rule);
+    padding: 20px 0;
+    border-top: 2px solid var(--rule-strong);
   }
-
   .processing-overlay {
     position: absolute;
-    inset: 0;
+    inset: 20px 0 0;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 0.55rem;
-    background: color-mix(in srgb, var(--latex-bg) 88%, transparent);
+    gap: 8px;
     text-align: center;
   }
-
   .processing-overlay p {
     margin: 0;
-    color: var(--latex-text);
-    font-family: var(--font-display);
-    font-size: 1.08rem;
-    font-weight: 540;
+    font-family: var(--font-serif);
+    font-size: 1.0625rem;
+    font-weight: 600;
   }
-
   .spinner {
-    width: 1.15rem;
-    height: 1.15rem;
-    border: 2px solid var(--latex-rule);
+    width: 18px;
+    height: 18px;
+    border: 2px solid var(--ink);
     border-right-color: transparent;
     animation: spin 0.8s linear infinite;
   }
-
   @keyframes spin {
-    from {
-      transform: rotate(0deg);
-    }
     to {
       transform: rotate(360deg);
-    }
-  }
-
-  @media (max-width: 620px) {
-    .section-heading {
-      align-items: start;
-      flex-direction: column;
-      gap: 0.35rem;
-    }
-
-    .section-note {
-      max-width: none;
-      text-align: left;
-    }
-
-    .kind-grid {
-      grid-template-columns: 1fr;
-    }
-
-    .kind-option {
-      min-height: 0;
-    }
-
-    .form-actions {
-      align-items: stretch;
-      flex-direction: column;
-    }
-
-    .form-actions :global(.paper-btn) {
-      width: 100%;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .spinner {
-      animation: none;
     }
   }
 </style>

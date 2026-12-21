@@ -105,9 +105,9 @@
   <input type="hidden" name="presenterIds" value={presenterIds.join(",")} />
 
   <fieldset class="group">
-    <legend class="paper-label">회원 발표자</legend>
+    <legend class="p-label">회원 발표자</legend>
     {#if presenters.length === 0}
-      <p class="paper-hint">
+      <p class="p-hint hint">
         외부 연사만 발표하면 비워 둘 수 있습니다. 이때 출석 관리는 신청자가
         맡습니다.
       </p>
@@ -125,6 +125,7 @@
             >{/if}</span
         >
         <input
+          class="p-input"
           type="email"
           name={`presenterEmail:${presenter.id}`}
           bind:value={presenter.email}
@@ -134,7 +135,7 @@
         />
         <button
           type="button"
-          class="remove-btn"
+          class="p-btn p-btn--quiet remove-btn"
           onclick={() => removePresenter(presenter.id)}
           aria-label={`${presenter.name} 발표자 제거`}>×</button
         >
@@ -152,7 +153,7 @@
   </fieldset>
 
   <fieldset class="group">
-    <legend class="paper-label">외부 연사 (초청)</legend>
+    <legend class="p-label">외부 연사 (초청)</legend>
     {#each externals as speaker, index (index)}
       <div class="external">
         <input
@@ -162,7 +163,8 @@
         />
         <div class="external-grid">
           <label
-            ><span>이름 *</span><input
+            ><span class="p-label">이름 *</span><input
+              class="p-input"
               name="externalSpeakerName"
               bind:value={speaker.name}
               oninput={notify}
@@ -171,7 +173,8 @@
             /></label
           >
           <label
-            ><span>소속·직함</span><input
+            ><span class="p-label">소속·직함</span><input
+              class="p-input"
               name="externalSpeakerAffiliation"
               bind:value={speaker.affiliation}
               maxlength={SPEAKER_LIMITS.affiliation}
@@ -179,7 +182,8 @@
             /></label
           >
           <label
-            ><span>연락 이메일</span><input
+            ><span class="p-label">연락 이메일</span><input
+              class="p-input"
               type="email"
               name="externalSpeakerEmail"
               bind:value={speaker.email}
@@ -191,7 +195,8 @@
           >
           {#if showBio}
             <label class="wide"
-              ><span>약력</span><textarea
+              ><span class="p-label">약력</span><textarea
+                class="p-textarea"
                 name="externalSpeakerBio"
                 rows="2"
                 bind:value={speaker.bio}
@@ -211,7 +216,7 @@
         </div>
         <button
           type="button"
-          class="paper-btn small"
+          class="p-btn p-btn--sm p-btn--danger remove-external"
           onclick={() => removeExternal(index)}>이 연사 제거</button
         >
       </div>
@@ -227,7 +232,7 @@
         />
         <button
           type="button"
-          class="paper-btn small"
+          class="p-btn p-btn--sm"
           onclick={() => addExternal()}>새 외부 연사 입력</button
         >
       </div>
@@ -235,107 +240,121 @@
   </fieldset>
 
   {#each [issues.presenterIds, issues.presenterEmails, issues.externalSpeakers].filter(Boolean) as message (message)}
-    <p class="field-error" role="alert">{message}</p>
+    <p class="p-error field-error" role="alert">{message}</p>
   {/each}
 </div>
 
 <style>
   .speaker-fields {
     display: grid;
-    gap: 1rem;
+    gap: 24px;
   }
 
   .speaker-fields.invalid {
-    border-left: 4px solid var(--latex-accent);
-    padding-left: 0.6rem;
+    padding-left: 12px;
+    border-left: 2px solid var(--danger-ink);
   }
 
   .group {
     display: grid;
-    gap: 0.5rem;
+    gap: 10px;
     min-width: 0;
     margin: 0;
     padding: 0;
     border: 0;
   }
 
+  .group > legend {
+    padding: 0;
+  }
+
+  .hint {
+    margin: 0;
+  }
+
   .row {
     display: grid;
-    grid-template-columns: minmax(8rem, 12rem) 1fr auto;
-    gap: 0.5rem;
+    grid-template-columns: minmax(8rem, 12rem) minmax(0, 1fr) auto;
+    gap: 8px 12px;
     align-items: center;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--rule-row);
   }
 
   .who {
     display: grid;
+    font-family: var(--font-sans);
+    font-size: var(--text-ui);
+  }
+
+  .who strong {
+    font-weight: 600;
   }
 
   .who small {
-    font-size: 0.7rem;
-    opacity: 0.8;
-  }
-
-  .row input,
-  .external input,
-  .external textarea {
-    width: 100%;
-    padding: 0.5rem 0.65rem;
-    border: 1px solid var(--latex-rule);
-    background: var(--latex-bg);
-    color: var(--latex-text);
-    font-family: var(--font-body);
+    font-size: var(--text-xs);
+    color: var(--ink-3);
   }
 
   .remove-btn {
-    border: 0;
-    background: transparent;
-    color: inherit;
+    width: var(--touch);
+    padding: 0;
+    color: var(--ink-3);
     font-size: 1.1rem;
-    cursor: pointer;
   }
 
   .external {
     display: grid;
-    gap: 0.5rem;
-    padding: 0.7rem;
-    border: 1px dashed var(--latex-rule);
+    gap: 12px;
+    padding: 0 0 16px 14px;
+    border-left: 2px solid var(--rule);
   }
 
   .external-grid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.5rem;
+    gap: 12px 16px;
   }
 
   .external-grid label {
-    display: grid;
-    gap: 0.2rem;
-    font-size: 0.78rem;
+    display: block;
+  }
+
+  .external-grid .p-label {
+    margin-bottom: 4px;
   }
 
   .external-grid .wide {
     grid-column: 1 / -1;
   }
 
+  .remove-external {
+    justify-self: start;
+  }
+
   .external-actions {
     display: grid;
-    grid-template-columns: 1fr auto;
-    gap: 0.5rem;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
     align-items: start;
   }
 
   .field-error {
     margin: 0;
-    color: var(--latex-accent);
-    font-size: 0.8rem;
-    font-weight: 600;
   }
 
   @media (max-width: 620px) {
     .row,
     .external-grid,
     .external-actions {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .row {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+    .row .p-input {
+      grid-column: 1 / -1;
+      grid-row: 2;
     }
   }
 </style>

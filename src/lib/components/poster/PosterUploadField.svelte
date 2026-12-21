@@ -60,30 +60,34 @@
 
 <div class="poster-upload">
   <input type="hidden" name="posterPendingKey" value={posterPendingKey} />
-  <label for="poster-file" class="paper-label">{label}</label>
+  <label for="poster-file" class="p-label">{label}</label>
   <input
+    class="p-input file-input"
     id="poster-file"
     type="file"
     accept={uploadAccept(PURPOSE)}
     onchange={handleFile}
     disabled={uploading}
   />
-  {#if uploading}<p class="paper-hint">업로드 중…</p>{/if}
-  {#if uploadedName}<p class="paper-hint">✓ 업로드됨: {uploadedName}</p>{/if}
-  {#if uploadError}<p class="upload-error">{uploadError}</p>{/if}
+  {#if uploading}<p class="p-hint" role="status">업로드 중…</p>{/if}
+  {#if uploadedName}<p class="p-hint">✓ 업로드됨: {uploadedName}</p>{/if}
+  {#if uploadError}<p class="p-error upload-error" role="alert">
+      {uploadError}
+    </p>{/if}
 </div>
 
 <style>
   .poster-upload {
     display: grid;
-    gap: 0.5rem;
   }
-  .poster-upload input[type="file"] {
-    font-size: 0.8rem;
+  .poster-upload .p-label {
+    margin-bottom: 6px;
   }
-  .upload-error {
-    margin: 0;
-    color: var(--color-danger-text);
-    font-size: 0.78rem;
+  .file-input {
+    padding-block: 9px;
+    font-size: var(--text-sm);
+  }
+  .poster-upload p {
+    margin-top: 6px;
   }
 </style>

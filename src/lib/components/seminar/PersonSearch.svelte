@@ -70,18 +70,18 @@
 <div class="person-search">
   <input
     type="search"
-    class="search-input"
+    class="p-input search-input"
     aria-label={label}
     {placeholder}
     bind:value={query}
     oninput={() => search(query)}
   />
   {#if status === "failed"}
-    <p class="search-note" role="status">
+    <p class="p-hint search-note" role="status">
       검색하지 못했습니다. 잠시 후 다시 시도해 주세요.
     </p>
   {:else if query.trim() && status === "idle" && shown.length === 0}
-    <p class="search-note" role="status">검색 결과가 없습니다.</p>
+    <p class="p-hint search-note" role="status">검색 결과가 없습니다.</p>
   {/if}
   {#if shown.length > 0}
     <ul class="search-results">
@@ -102,21 +102,6 @@
     position: relative;
   }
 
-  .search-input {
-    width: 100%;
-    padding: 0.6rem 0.75rem;
-    border: 1px solid var(--latex-rule);
-    background: var(--latex-bg);
-    color: var(--latex-text);
-    font-family: var(--font-body);
-  }
-
-  .search-note {
-    margin: 0.3rem 0 0;
-    color: var(--latex-muted);
-    font-size: 0.78rem;
-  }
-
   .search-results {
     position: absolute;
     top: 100%;
@@ -126,38 +111,43 @@
     margin: 0;
     padding: 0;
     list-style: none;
-    border: 1px solid var(--latex-rule);
-    background: var(--latex-bg);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    border: 1px solid var(--rule-control);
+    border-top: 0;
+    background: var(--paper);
   }
 
   .result-item {
-    width: 100%;
     display: flex;
-    gap: 0.45rem;
     align-items: baseline;
-    padding: 0.65rem 0.8rem;
+    gap: 8px;
+    width: 100%;
+    min-height: var(--touch);
+    padding: 8px 12px;
     border: 0;
-    border-bottom: 1px solid var(--latex-rule);
+    border-bottom: 1px solid var(--rule-row);
     background: transparent;
-    color: inherit;
+    color: var(--ink);
+    font-family: var(--font-sans);
     text-align: left;
     cursor: pointer;
   }
 
+  li:last-child .result-item {
+    border-bottom: 0;
+  }
+
   .result-item:hover,
   .result-item:focus-visible {
-    background: var(--latex-text);
-    color: var(--latex-bg);
+    background: var(--accent-wash);
+    color: var(--accent);
   }
 
   .r-name {
-    font-family: var(--font-display);
-    font-weight: 540;
+    font-weight: 600;
   }
 
   .r-detail {
-    font-size: 0.7rem;
-    opacity: 0.8;
+    font-size: var(--text-xs);
+    color: var(--ink-3);
   }
 </style>

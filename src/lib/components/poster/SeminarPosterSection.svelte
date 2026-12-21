@@ -34,7 +34,7 @@
   <div class="mode-toggle" role="radiogroup" aria-label="포스터 방식">
     <button
       type="button"
-      class="paper-btn small"
+      class="p-btn p-btn--sm"
       disabled={uploading}
       class:active={posterMode === "auto"}
       aria-pressed={posterMode === "auto"}
@@ -42,7 +42,7 @@
     >
     <button
       type="button"
-      class="paper-btn small"
+      class="p-btn p-btn--sm"
       disabled={uploading}
       class:active={posterMode === "upload"}
       aria-pressed={posterMode === "upload"}
@@ -53,17 +53,18 @@
   {#if posterMode === "upload"}
     <div class="poster-upload-wrap">
       <PosterUploadField bind:uploading />
-      <p class="paper-hint">
+      <p class="p-hint">
         직접 올린 포스터는 승인 후 세미나에 사용됩니다. 자동 생성 포스터 대신
         쓰입니다.
       </p>
     </div>
   {:else}
     <div class="label-row">
-      <span class="paper-label">포스터 미리보기 도움말 (Poster Helper)</span>
+      <span class="p-label">포스터 미리보기 도움말 (Poster Helper)</span>
       <button
         type="button"
-        class="paper-btn small"
+        class="p-btn p-btn--sm p-btn--quiet"
+        aria-expanded={posterHelperOpen}
         onclick={() => (posterHelperOpen = !posterHelperOpen)}
       >
         {posterHelperOpen ? "도움말 닫기" : "도움말 열기"}
@@ -72,29 +73,31 @@
 
     {#if posterHelperOpen}
       <div class="poster-inputs">
-        <div class="paper-field">
-          <label for="p-date" class="paper-label"
+        <div>
+          <label for="p-date" class="p-label"
             >포스터용 날짜 (예: 3월 15일 18:00)</label
           >
           <input
+            class="p-input"
             type="text"
             id="p-date"
             bind:value={posterDateInput}
             placeholder="추후 공지"
           />
         </div>
-        <div class="paper-field">
-          <label for="p-place" class="paper-label"
+        <div>
+          <label for="p-place" class="p-label"
             >포스터용 장소 (예: 27동 204호)</label
           >
           <input
+            class="p-input"
             type="text"
             id="p-place"
             bind:value={posterPlaceInput}
             placeholder="추후 공지"
           />
         </div>
-        <p class="paper-hint">
+        <p class="p-hint wide">
           이 정보는 포스터 생성에만 사용되며 신청서에는 포함되지 않습니다.
         </p>
       </div>
@@ -112,36 +115,45 @@
 </div>
 
 <style>
+  .poster-logic-container {
+    display: grid;
+    gap: 16px;
+  }
   .mode-toggle {
     display: flex;
-    gap: 0.4rem;
+    flex-wrap: wrap;
+    gap: 8px;
   }
   .mode-toggle .active {
-    background: var(--latex-text);
-    color: var(--latex-bg);
+    border-color: var(--accent);
+    color: var(--accent);
+    box-shadow: inset 0 -2px 0 var(--accent);
   }
   .poster-upload-wrap {
     display: grid;
-    gap: 0.5rem;
-    padding: 1rem;
-    border: 1px solid var(--latex-rule);
+    gap: 8px;
+    padding: 16px 0 0;
+    border-top: 1px solid var(--rule);
   }
-  .poster-logic-container {
-    display: grid;
-    gap: 0.85rem;
-  }
-
   .label-row {
     display: flex;
-    justify-content: space-between;
+    flex-wrap: wrap;
     align-items: center;
+    justify-content: space-between;
+    gap: 4px 12px;
   }
-
+  .label-row .p-label {
+    margin: 0;
+  }
   .poster-inputs {
-    padding: 1rem;
-    border: 1px solid var(--latex-rule);
-    background: color-mix(in srgb, var(--latex-bg) 96%, var(--latex-text));
     display: grid;
-    gap: 0.75rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+    gap: 16px 20px;
+    padding: 16px 0 16px 14px;
+    border-left: 2px solid var(--rule);
+  }
+  .poster-inputs .wide {
+    grid-column: 1 / -1;
+    margin: 0;
   }
 </style>
