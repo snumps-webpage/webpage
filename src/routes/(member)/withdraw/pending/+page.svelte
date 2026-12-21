@@ -1,8 +1,9 @@
 <script lang="ts">
   import { enhance } from "$app/forms";
   import { signOut } from "@auth/sveltekit/client";
-  import ManuscriptHeader from "$lib/components/ManuscriptHeader.svelte";
-  import { MANUSCRIPT } from "$lib/constants";
+  import MemberPage from "$lib/components/account/MemberPage.svelte";
+  import Notice from "$lib/components/paper/Notice.svelte";
+  import SectionHeading from "$lib/components/paper/SectionHeading.svelte";
   import { formatKstLongDateTime as dateTime } from "$lib/domain/date-format";
 
   let { data, form } = $props();
@@ -14,41 +15,33 @@
   <meta name="robots" content="noindex" />
 </svelte:head>
 
-<article class="paper-document pending-paper">
-  <ManuscriptHeader
-    title="탈퇴 처리 중"
-    subtitle="Withdrawal Grace Period"
-    figure={MANUSCRIPT.FIGURES.WITHDRAWAL_PENDING}
-  />
-
-  <section class="status-sheet">
-    <p class="status-code">STATUS · WITHDRAWN</p>
-    <h1>{data.memberName}님의 회원 기능이 중지되었습니다.</h1>
-    <p>
+<MemberPage title="탈퇴 처리 중" meta="회원 상태 · 탈퇴 유예 기간">
+  <section class="status-sheet" aria-labelledby="pending-status">
+    <p class="p-meta">STATUS · WITHDRAWN</p>
+    <SectionHeading id="pending-status"
+      >{data.memberName}님의 회원 기능이 중지되었습니다.</SectionHeading
+    >
+    <p class="status-lead">
       유예 기간 안에는 아래 버튼으로 탈퇴 신청을 철회하고 기존 지위로 돌아갈 수
       있습니다.
     </p>
 
-    <dl>
-      <div>
-        <dt>신청 시각</dt>
-        <dd>{dateTime(data.state.requestedAt)}</dd>
-      </div>
-      <div>
-        <dt>개인정보 처리</dt>
-        <dd>
-          {data.state.held
-            ? "관리자가 보존 필요 상태로 표시함"
-            : `${dateTime(data.state.deleteAfter)}에 유예 종료 · 이후 처리 정책은 확정 전`}
-        </dd>
-      </div>
+    <dl class="p-dl">
+      <dt>신청 시각</dt>
+      <dd>{dateTime(data.state.requestedAt)}</dd>
+      <dt>개인정보 처리</dt>
+      <dd>
+        {data.state.held
+          ? "관리자가 보존 필요 상태로 표시함"
+          : `${dateTime(data.state.deleteAfter)}에 유예 종료 · 이후 처리 정책은 확정 전`}
+      </dd>
     </dl>
   </section>
 
   {#if form?.error}
-    <p class="error-note" role="alert">
-      이미 처리되었거나 철회할 수 없는 신청입니다.
-    </p>
+    <Notice tone="error" role="alert" class="error-note">
+      <p>이미 처리되었거나 철회할 수 없는 신청입니다.</p>
+    </Notice>
   {/if}
 
   <div class="actions">
@@ -63,89 +56,53 @@
         };
       }}
     >
-      <button class="paper-btn primary" disabled={cancelling}>
+      <button class="p-btn p-btn--primary" disabled={cancelling}>
         {cancelling ? "복원 중…" : "탈퇴 신청 철회"}
       </button>
     </form>
-    <button class="paper-btn" onclick={() => signOut({ redirectTo: "/" })}
+    <button class="p-btn" onclick={() => signOut({ redirectTo: "/" })}
       >로그아웃</button
     >
   </div>
-  <p class="footnote">
+  <p class="p-hint footnote">
     * 철회하면 탈퇴 신청 직전의 준회원 또는 정회원 지위로 복원됩니다.
   </p>
-</article>
+</MemberPage>
 
 <style>
-  .pending-paper {
-    width: min(100%, 46rem);
-  }
   .status-sheet {
-    padding: clamp(1rem, 4vw, 1.5rem);
-    border: 1px solid var(--latex-rule);
-    border-top-width: 4px;
-  }
-  .status-code {
-    margin: 0;
-    color: var(--latex-accent);
-    font: 700 0.6rem/1 var(--font-mono);
-    letter-spacing: 0.1em;
-  }
-  h1 {
-    margin: 0.5rem 0 0;
-    font-size: clamp(1.2rem, 4vw, 1.6rem);
-    font-weight: 560;
-  }
-  .status-sheet > p:last-of-type {
-    margin: 0.65rem 0 1rem;
-    color: var(--latex-muted);
-    font-size: 0.8rem;
-    line-height: 1.7;
-  }
-  dl {
-    margin: 0;
-    border-top: 1px solid var(--latex-rule);
-  }
-  dl div {
     display: grid;
-    grid-template-columns: 8rem minmax(0, 1fr);
-    gap: 0.75rem;
-    padding: 0.65rem 0;
-    border-bottom: 1px solid var(--latex-rule);
+    gap: 12px;
+    max-width: 44rem;
   }
-  dt {
-    color: var(--latex-muted);
-    font: 700 0.58rem/1.4 var(--font-mono);
-    text-transform: uppercase;
-  }
-  dd {
+  .status-sheet .p-meta {
     margin: 0;
-    font-size: 0.76rem;
-    line-height: 1.45;
+  }
+  .status-lead {
+    margin: 0 0 8px;
+    font-family: var(--font-sans);
+    font-size: 0.9375rem;
+    line-height: 1.75;
+    color: var(--ink-2);
+  }
+  :global(.error-note) {
+    margin-top: 24px !important;
   }
   .actions {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.6rem;
-    margin-top: 0.9rem;
-  }
-  .error-note {
-    color: var(--color-danger-text);
-    font-size: 0.75rem;
+    gap: 10px;
+    margin-top: 28px;
+    padding-top: 20px;
+    border-top: 2px solid var(--rule-strong);
   }
   .footnote {
-    margin: 0.7rem 0 0;
-    color: var(--latex-muted);
-    font-size: 0.67rem;
+    margin-top: 14px;
   }
-  @media (max-width: 520px) {
-    dl div {
-      grid-template-columns: 1fr;
-      gap: 0.2rem;
-    }
-    .actions,
+  @media (max-width: 500px) {
     .actions form,
-    .actions :global(.paper-btn) {
+    .actions .p-btn {
+      flex: 1 1 100%;
       width: 100%;
     }
   }

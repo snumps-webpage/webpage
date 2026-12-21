@@ -132,10 +132,10 @@
 
   {#each fields as field (field)}
     {@const issue = failure?.issues[field]}
-    <fieldset class="profile-field" class:invalid={!!issue}>
-      <legend>{WITHDRAWN_FIELD_LABELS[field]}</legend>
+    <fieldset class="p-fieldset profile-field" class:invalid={!!issue}>
+      <legend class="p-label">{WITHDRAWN_FIELD_LABELS[field]}</legend>
       <div class="source-options">
-        <label>
+        <label class="p-check">
           <input
             type="radio"
             name={`${field}.source`}
@@ -145,7 +145,7 @@
           {field === "name" ? "숨김 (탈퇴 회원)" : "비공개"}
         </label>
         {#if linkable(field)}
-          <label>
+          <label class="p-check">
             <input
               type="radio"
               name={`${field}.source`}
@@ -158,7 +158,7 @@
             </span>
           </label>
         {/if}
-        <label>
+        <label class="p-check">
           <input
             type="radio"
             name={`${field}.source`}
@@ -172,6 +172,7 @@
       {#if draft[field].source === "custom"}
         {#if field === "bio"}
           <textarea
+            class="p-textarea"
             name="bio.value"
             rows="3"
             maxlength={MAX_LENGTH.bio}
@@ -181,6 +182,7 @@
           <span class="counter">{draft.bio.value.length}/{MAX_LENGTH.bio}</span>
         {:else}
           <input
+            class="p-input"
             name={`${field}.value`}
             type={field === "email" ? "email" : "text"}
             inputmode={field === "cohort" ? "numeric" : undefined}
@@ -191,7 +193,7 @@
           />
         {/if}
       {/if}
-      {#if issue}<p class="field-error" role="alert">{issue}</p>{/if}
+      {#if issue}<p class="p-error field-error" role="alert">{issue}</p>{/if}
     </fieldset>
   {/each}
 
@@ -211,8 +213,8 @@
     {/if}
   </section>
 
-  <div class="actions">
-    <button class="paper-btn" disabled={saving}>
+  <div class="p-form-actions">
+    <button class="p-btn p-btn--primary" disabled={saving}>
       {saving ? "저장 중…" : "저장"}
     </button>
   </div>
@@ -221,109 +223,91 @@
 <style>
   .profile-editor {
     display: grid;
-    gap: 0.7rem;
+    gap: 0;
   }
   .profile-field {
     display: grid;
-    gap: 0.55rem;
-    margin: 0;
-    padding: 0.8rem 0.9rem;
-    border: 1px solid var(--latex-rule);
+    gap: 6px;
+    padding: 18px 0;
+    border-top: 1px solid var(--rule);
+  }
+  .profile-field:first-of-type {
+    border-top: 0;
+    padding-top: 0;
   }
   .profile-field.invalid {
-    border-color: var(--color-danger-text);
-  }
-  legend {
-    padding: 0 0.3rem;
-    color: var(--latex-accent);
-    font: 700 0.62rem/1 var(--font-mono);
-    letter-spacing: 0.08em;
+    padding-left: 12px;
+    border-left: 2px solid var(--danger-ink);
   }
   .source-options {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.4rem 1.1rem;
-    font-size: 0.8rem;
+    gap: 0 24px;
   }
-  .source-options label {
-    display: inline-flex;
-    align-items: center;
+  .p-check {
     flex-wrap: wrap;
-    gap: 0.35rem;
+    align-items: center;
+  }
+  .p-check input {
+    margin-top: 0 !important;
   }
   .linked-value {
-    color: var(--latex-muted);
-    font: 0.7rem/1.2 var(--font-mono);
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    color: var(--meta);
     overflow-wrap: anywhere;
   }
   .linked-value.missing {
     font-style: italic;
   }
-  input:not([type="radio"]),
-  textarea {
-    width: 100%;
-    box-sizing: border-box;
-    padding: 0.5rem 0.6rem;
-    border: 1px solid var(--latex-rule);
-    background: transparent;
-    color: var(--latex-text);
-    font: inherit;
-    font-size: 0.82rem;
-  }
-  textarea {
-    resize: vertical;
-    line-height: 1.6;
-  }
   .counter {
     justify-self: end;
-    color: var(--latex-muted);
-    font: 0.62rem/1 var(--font-mono);
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    color: var(--meta);
   }
   .field-error {
     margin: 0;
-    color: var(--color-danger-text);
-    font-size: 0.74rem;
   }
   .preview {
-    padding: 0.75rem 0.9rem;
-    border: 1px dashed var(--latex-rule);
-    font-size: 0.8rem;
+    margin: 4px 0 24px;
+    padding: 14px 16px;
+    border: 1px dashed var(--rule-button);
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
+    color: var(--ink-2);
   }
   .preview p {
-    margin: 0.2rem 0 0;
+    margin: 4px 0 0;
   }
   .preview .preview-label {
-    margin: 0 0 0.35rem;
-    color: var(--latex-muted);
-    font: 700 0.58rem/1 var(--font-mono);
-    letter-spacing: 0.08em;
+    margin: 0 0 6px;
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    letter-spacing: 0.06em;
+    color: var(--meta);
   }
   .preview .name {
-    font-size: 0.95rem;
-    font-weight: 570;
+    font-family: var(--font-serif);
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--ink);
   }
   .preview .mono {
     font-family: var(--font-mono);
-    font-size: 0.72rem;
+    font-size: var(--text-sm);
     overflow-wrap: anywhere;
   }
   .preview .bio {
     white-space: pre-line;
-    color: var(--latex-muted);
+    color: var(--ink-3);
   }
   .preview .muted {
-    color: var(--latex-muted);
-  }
-  .actions {
-    display: flex;
-    justify-content: flex-end;
+    color: var(--meta);
   }
   @media (max-width: 500px) {
     .source-options {
       flex-direction: column;
-    }
-    .actions :global(.paper-btn) {
-      width: 100%;
     }
   }
 </style>

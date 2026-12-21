@@ -10,61 +10,62 @@
   );
 </script>
 
-<nav class="settings-nav" aria-label="회원 설정">
-  <a
-    href="/settings/notifications"
-    aria-current={current === "notifications" ? "page" : undefined}
-  >
-    공지 수신
-  </a>
-  {#if showExecutiveProfile}
-    <a
-      href="/settings/executive-profile"
-      aria-current={current === "executive-profile" ? "page" : undefined}
-    >
-      공개 프로필
-    </a>
-  {/if}
-  <a
-    href="/settings/withdraw"
-    aria-current={current === "withdraw" ? "page" : undefined}
-  >
-    회원 탈퇴
-  </a>
+<!-- Same look as paper/SectionNav; the current page comes from `current`. -->
+<nav class="p-section-nav settings-nav" aria-label="회원 설정">
+  <ul>
+    <li>
+      <a
+        href="/settings/notifications"
+        aria-current={current === "notifications" ? "page" : undefined}
+        >공지 수신</a
+      >
+    </li>
+    {#if showExecutiveProfile}
+      <li>
+        <a
+          href="/settings/executive-profile"
+          aria-current={current === "executive-profile" ? "page" : undefined}
+          >공개 프로필</a
+        >
+      </li>
+    {/if}
+    <li>
+      <a
+        href="/settings/withdraw"
+        aria-current={current === "withdraw" ? "page" : undefined}>회원 탈퇴</a
+      >
+    </li>
+  </ul>
 </nav>
 
 <style>
   .settings-nav {
+    margin: 0 0 8px;
+    border-bottom: 1px solid var(--rule);
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
+  }
+  ul {
     display: flex;
     flex-wrap: wrap;
-    gap: 0;
-    margin-bottom: 0.85rem;
-    border: 1px solid var(--latex-rule);
+    gap: 0 4px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
   }
   a {
-    flex: 1 1 10rem;
-    padding: 0.65rem 0.8rem;
-    color: var(--latex-muted);
-    font: 700 0.67rem/1.2 var(--font-mono);
-    letter-spacing: 0.06em;
-    text-align: center;
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--touch);
+    padding: 0 10px;
     text-decoration: none;
-    text-transform: uppercase;
   }
-  a + a {
-    border-left: 1px solid var(--latex-rule);
+  li:first-child a {
+    padding-left: 0;
   }
   a[aria-current="page"] {
-    background: var(--latex-text);
-    color: var(--latex-bg);
-  }
-  @media (max-width: 420px) {
-    a {
-      flex-basis: 100%;
-    }
-    a + a {
-      border-left: 0;
-      border-top: 1px solid var(--latex-rule);
-    }
+    color: var(--ink);
+    font-weight: 600;
+    box-shadow: inset 0 -2px 0 var(--accent);
   }
 </style>
