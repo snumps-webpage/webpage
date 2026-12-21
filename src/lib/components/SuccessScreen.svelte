@@ -7,42 +7,39 @@
   } = $props();
 </script>
 
-<div class="paper-status-note success success-screen">
-  <h3 class="success-title">{title}</h3>
+<div class="success-screen">
+  <p class="p-meta success-mark">접수 완료</p>
+  <h2 class="success-title">{title}</h2>
   {#if description}
     <p class="success-desc">{description}</p>
   {/if}
-  <div class="paper-actions">
-    <a href={buttonLink} class="paper-btn primary">{buttonLabel}</a>
-  </div>
+  <a href={buttonLink} class="p-btn p-btn--primary">{buttonLabel}</a>
 </div>
 
 <style>
   .success-screen {
-    text-align: center;
-    padding: 2.5rem 1.5rem;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 0.8rem;
+    display: grid;
+    justify-items: start;
+    gap: 10px;
+    padding: 24px 0 28px 20px;
+    border-left: 2px solid var(--success-ink);
   }
-
+  .success-mark {
+    color: var(--success-ink);
+  }
   .success-title {
     margin: 0;
-    font-family: var(--font-display);
-    font-size: clamp(1.2rem, 3vw, 1.6rem);
-    font-weight: 550;
+    font-family: var(--font-serif);
+    font-size: clamp(1.25rem, 1.1rem + 0.8vw, 1.5rem);
+    font-weight: 700;
+    line-height: 1.4;
   }
-
   .success-desc {
-    margin: 0;
-    color: var(--latex-muted);
-    line-height: 1.5;
-  }
-
-  .paper-actions {
-    margin-top: 1rem;
-    border-top: none;
-    padding-top: 0;
+    margin: 0 0 10px;
+    max-width: 40em;
+    font-family: var(--font-sans);
+    font-size: 0.9375rem;
+    line-height: 1.7;
+    color: var(--ink-2);
   }
 </style>

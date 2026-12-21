@@ -1,75 +1,46 @@
 <script lang="ts">
   let { status = "", type = "badge" } = $props();
 
-  const statusMap: Record<string, { label: string; class: string }> = {
-    active: { label: "Active", class: "active" },
-    approved: { label: "Approved", class: "active" },
-    pending: { label: "Pending", class: "pending" },
-    expired: { label: "Expired", class: "expired" },
-    rejected: { label: "Rejected", class: "expired" },
-    draft: { label: "Draft", class: "pending" },
-    attended: { label: "Attended", class: "active" },
-    absent: { label: "Absent", class: "expired" },
+  // Bordered text, never a pill (DESIGN_BLUEPRINT §6). `tone` picks the
+  // paper tag colour: accent = done/active, warn = waiting, danger = refused.
+  const statusMap: Record<
+    string,
+    { label: string; tone: "accent" | "warn" | "danger" | "neutral" }
+  > = {
+    active: { label: "Active", tone: "accent" },
+    approved: { label: "Approved", tone: "accent" },
+    pending: { label: "Pending", tone: "warn" },
+    expired: { label: "Expired", tone: "danger" },
+    rejected: { label: "Rejected", tone: "danger" },
+    draft: { label: "Draft", tone: "warn" },
+    attended: { label: "Attended", tone: "accent" },
+    absent: { label: "Absent", tone: "danger" },
     // Types
-    세미나: { label: "Seminar", class: "tag" },
-    스터디: { label: "Study", class: "tag" },
-    회의: { label: "Meeting", class: "tag" },
-    회식: { label: "Social", class: "tag" },
-    Seminar: { label: "Seminar", class: "tag" },
+    세미나: { label: "Seminar", tone: "neutral" },
+    스터디: { label: "Study", tone: "neutral" },
+    회의: { label: "Meeting", tone: "neutral" },
+    회식: { label: "Social", tone: "neutral" },
+    Seminar: { label: "Seminar", tone: "neutral" },
   };
 
   const current = $derived(
-    statusMap[status] || { label: status, class: "pending" },
+    statusMap[status] || { label: status, tone: "warn" as const },
   );
 </script>
 
 {#if type === "tag"}
-  <span class="tag">{current.label}</span>
+  <span class="p-tag tag">{current.label}</span>
 {:else}
-  <span class="status-badge {current.class}">{current.label}</span>
+  <span
+    class="p-tag status-badge {current.tone === 'neutral'
+      ? ''
+      : `p-tag--${current.tone}`}">{current.label}</span
+  >
 {/if}
 
 <style>
-  .status-badge {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 4.2rem;
-    padding: 0.2rem 0.6rem;
+  .p-tag {
     font-family: var(--font-mono);
-    font-size: 0.66rem;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    font-weight: 700;
-    border: 1px solid var(--latex-rule);
-    border-left-width: 3px;
-    line-height: 1.1;
-  }
-
-  .status-badge.active {
-    background: var(--latex-text);
-    color: var(--latex-bg);
-  }
-
-  .status-badge.pending {
-    color: var(--latex-muted);
-    border-style: dashed;
-  }
-
-  .status-badge.expired {
-    color: var(--latex-accent);
-    border-color: var(--latex-accent);
-  }
-
-  .tag {
-    display: inline-flex;
-    padding: 0.18rem 0.45rem;
-    font-family: var(--font-mono);
-    font-size: 0.64rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    border: 1px solid var(--latex-rule);
-    color: var(--latex-muted);
+    letter-spacing: 0.02em;
   }
 </style>

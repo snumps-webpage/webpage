@@ -27,62 +27,63 @@
 <style>
   .toast-container {
     position: fixed;
-    bottom: 1.25rem;
-    right: 1.25rem;
+    right: 20px;
+    bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+    z-index: 10000;
     display: flex;
     flex-direction: column;
-    gap: 0.45rem;
-    z-index: 10000;
+    gap: 8px;
+    max-width: calc(100vw - 40px);
     pointer-events: none;
   }
 
   .toast {
-    pointer-events: auto;
-    padding: 0.72rem 0.8rem;
-    background: var(--bg-secondary);
-    border: 1px solid var(--border-color);
-    border-left-width: 2px;
     display: flex;
     align-items: center;
-    gap: 0.6rem;
+    gap: 10px;
     min-width: 220px;
     max-width: 380px;
+    padding: 6px 6px 6px 14px;
+    border: 1px solid var(--rule);
+    border-left: 2px solid var(--meta);
+    background: var(--paper);
+    pointer-events: auto;
   }
 
   .message {
     flex: 1;
-    font-size: 0.86rem;
-    line-height: 1.45;
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
     font-weight: 500;
-    color: var(--text-primary);
-    font-family: var(--font-body);
+    line-height: 1.5;
+    color: var(--ink);
   }
 
   .close {
+    flex: none;
+    width: var(--touch);
+    min-height: var(--touch);
+    padding: 0;
+    border: 0;
     background: none;
-    border: 1px solid transparent;
-    color: var(--text-secondary);
+    color: var(--ink-3);
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
     cursor: pointer;
-    font-size: 0.82rem;
-    padding: 0.22rem 0.36rem;
-    line-height: 1;
-    font-family: var(--font-mono);
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
   }
 
   .close:hover {
-    border-color: var(--border-color);
-    color: var(--text-primary);
+    color: var(--accent);
   }
 
   .toast.success {
-    border-left-color: var(--color-success-text);
+    border-left-color: var(--success-ink);
   }
   .toast.error {
-    border-left-color: var(--color-danger-text);
+    border-color: var(--danger-rule);
+    border-left-color: var(--danger-ink);
   }
-  .toast.info {
-    border-left-color: var(--text-secondary);
+  .toast.error .message {
+    color: var(--danger-ink);
   }
 </style>

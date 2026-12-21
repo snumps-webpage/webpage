@@ -16,43 +16,25 @@
 
 <div
   class="skeleton {className}"
+  aria-hidden="true"
   style="width: {width}; height: {height}; border-radius: {borderRadius};"
 ></div>
 
 <style>
+  /* A dashed placeholder; a slow fade is the only motion (off when reduced). */
   .skeleton {
-    background-color: transparent;
-    border: 1px dashed var(--latex-rule, var(--border-color));
-    background-image: linear-gradient(
-      90deg,
-      rgba(255, 255, 255, 0) 0,
-      rgba(255, 255, 255, 0.03) 24%,
-      rgba(255, 255, 255, 0.08) 58%,
-      rgba(255, 255, 255, 0)
-    );
-    background-size: 200% 100%;
-    background-repeat: no-repeat;
-    animation: shimmer 3s infinite linear;
     display: inline-block;
-    opacity: 0.65;
+    border: 1px dashed var(--rule-button);
+    background: var(--rule-row);
+    animation: pulse 1.6s ease-in-out infinite alternate;
   }
 
-  :global(.dark) .skeleton {
-    background-image: linear-gradient(
-      90deg,
-      rgba(0, 0, 0, 0) 0,
-      rgba(255, 255, 255, 0.01) 20%,
-      rgba(255, 255, 255, 0.03) 60%,
-      rgba(0, 0, 0, 0)
-    );
-  }
-
-  @keyframes shimmer {
-    0% {
-      background-position: -200% 0;
+  @keyframes pulse {
+    from {
+      opacity: 0.45;
     }
-    100% {
-      background-position: 200% 0;
+    to {
+      opacity: 0.9;
     }
   }
 </style>

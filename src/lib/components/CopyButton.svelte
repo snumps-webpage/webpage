@@ -19,8 +19,10 @@
   class="copy-btn-component"
   onclick={copyToClipboard}
   {title}
+  aria-label={title}
 >
   <svg
+    aria-hidden="true"
     xmlns="http://www.w3.org/2000/svg"
     height="18px"
     viewBox="0 -960 960 960"
@@ -35,33 +37,27 @@
 
 <style>
   .copy-btn-component {
-    background: transparent;
-    border: 1px solid var(--border-color);
-    padding: 0.2rem 0.28rem;
-    cursor: pointer;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    transition:
-      background-color 0.16s,
-      color 0.16s,
-      border-color 0.16s;
-    color: var(--text-secondary);
+    min-width: var(--touch);
+    min-height: var(--touch);
+    padding: 0;
+    border: 1px solid var(--rule-button);
+    background: transparent;
+    color: var(--ink-3);
     vertical-align: middle;
-    /* MOBILE OPTIMIZATION: Ensure touch target is at least 44px */
-    min-width: 44px;
-    min-height: 44px;
+    cursor: pointer;
   }
 
   .copy-btn-component:hover {
-    background-color: var(--text-primary);
-    border-color: var(--text-primary);
-    color: var(--bg-primary);
+    border-color: var(--accent);
+    color: var(--accent);
   }
 
   .copy-btn-component :global(svg) {
     display: block;
-    width: 15px;
-    height: 15px;
+    width: 16px;
+    height: 16px;
   }
 </style>

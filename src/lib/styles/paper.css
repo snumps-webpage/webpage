@@ -387,3 +387,243 @@ a:hover {
 .p-table .is-mono {
   font-family: var(--font-mono);
 }
+
+/* stage 2: member
+ * Shared pieces for the signed-in pages (dashboard, member, applicant):
+ * form layout, choices, hints/errors, ruled item lists, definition lists.
+ */
+
+/* a numbered section of a page body: heading, then content */
+.p-section {
+  margin-top: 44px;
+}
+.p-section:first-child {
+  margin-top: 0;
+}
+.p-section > .p-sh,
+.p-section > .p-section__head {
+  margin-bottom: 14px;
+}
+.p-section__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+}
+@media (max-width: 599px) {
+  .p-section {
+    margin-top: 32px;
+  }
+}
+
+/* form: sections separated by thin rules, actions closed by the ink rule */
+.p-form {
+  display: grid;
+  gap: 0;
+}
+.p-form-section {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+  margin: 0;
+  padding: 28px 0;
+  border: 0;
+  border-top: 1px solid var(--rule);
+}
+.p-form-section:first-child,
+.p-form > .p-form-section:first-of-type {
+  padding-top: 0;
+  border-top: 0;
+}
+.p-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 20px;
+}
+.p-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 20px;
+  border-top: 2px solid var(--rule-strong);
+}
+@media (max-width: 599px) {
+  .p-form-actions > .p-btn {
+    flex: 1 1 100%;
+  }
+}
+.p-fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.p-fieldset > legend {
+  padding: 0;
+}
+.p-hint,
+.p-error {
+  margin: 6px 0 0;
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+  color: var(--ink-3);
+}
+.p-error {
+  color: var(--danger-ink);
+}
+
+/* radio / checkbox rows: a ruled box per choice, 44px tall at least */
+.p-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 10px;
+}
+.p-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-height: var(--touch);
+  padding: 12px 14px;
+  border: 1px solid var(--rule-button);
+  font-family: var(--font-sans);
+  font-size: var(--text-ui);
+  line-height: 1.5;
+  cursor: pointer;
+}
+.p-choice:hover {
+  border-color: var(--accent);
+}
+.p-choice:has(input:checked) {
+  border-color: var(--accent);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+.p-choice:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.p-choice input:focus-visible {
+  outline: none;
+}
+.p-choice small {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--text-sm);
+  color: var(--ink-3);
+}
+.p-check {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: var(--touch);
+  padding-block: 10px;
+  font-family: var(--font-sans);
+  font-size: var(--text-ui);
+  line-height: 1.5;
+  cursor: pointer;
+}
+.p-choice input[type="radio"],
+.p-choice input[type="checkbox"],
+.p-check input[type="radio"],
+.p-check input[type="checkbox"] {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  margin: 2px 0 0;
+  accent-color: var(--accent);
+}
+
+/* buttons: small (dense rows, still 44px tall) and destructive */
+.p-btn--sm {
+  padding-inline: 14px;
+  font-size: 0.875rem;
+}
+.p-btn--danger {
+  border-color: var(--danger-rule);
+  color: var(--danger-ink);
+}
+.p-btn--danger:hover {
+  border-color: var(--danger-ink);
+  color: var(--danger-ink);
+}
+
+/* ruled list of records: mono meta, serif title, action on the right */
+.p-items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--rule);
+}
+.p-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.p-item__body {
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+.p-item__meta {
+  margin: 0 0 4px;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  line-height: 1.6;
+  color: var(--meta);
+}
+.p-item__title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.p-item__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.p-empty {
+  margin: 0;
+  padding: 18px 0;
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  color: var(--meta);
+}
+
+/* key–value list (방주 metadata, profile lines) */
+.p-dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 8px 16px;
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+.p-dl dt {
+  color: var(--meta);
+}
+.p-dl dd {
+  margin: 0;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+/* mono label above a margin block ("정회원까지", "최근 기록") */
+.p-kicker {
+  margin: 0 0 8px;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  letter-spacing: 0.06em;
+  color: var(--meta);
+}
