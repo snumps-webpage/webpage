@@ -212,6 +212,13 @@ if (scenario === "confirmation") {
     return { status: 200, text: async () => '{"type":"success","status":200}' };
   };
   globalThis.confirm = () => false;
+  // The page renders inside the member frame; every other child stays stubbed.
+  for (const file of [
+    "src/lib/components/account/MemberPage.svelte",
+    "src/lib/components/paper/Sheet.svelte",
+    "src/lib/components/paper/PageHead.svelte",
+  ])
+    actual.add(path.resolve(file));
   await render("src/routes/(applicant)/signup/edit/+page.svelte", {
     data: { application: { id: "synthetic" }, parsedInfo: {}, user: {} },
     form: null,
@@ -453,6 +460,13 @@ if (scenario === "confirmation") {
     canCancel: false,
     attendancePath: `/events/${id}/code`,
   });
+  // The page renders inside the member frame; every other child stays stubbed.
+  for (const file of [
+    "src/lib/components/account/MemberPage.svelte",
+    "src/lib/components/paper/Sheet.svelte",
+    "src/lib/components/paper/PageHead.svelte",
+  ])
+    actual.add(path.resolve(file));
   await render("src/routes/(member)/events/manage/+page.svelte", {
     data: { managedSeminars: [event("A", "a"), event("B", "b")] },
   });
