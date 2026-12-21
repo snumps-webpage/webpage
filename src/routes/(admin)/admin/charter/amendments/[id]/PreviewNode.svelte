@@ -56,27 +56,43 @@
 {/if}
 
 <style>
+  /* public charter look: serif, 장 centred, 조 bold, 항·호 indented */
   h3 {
-    font-size: 1rem;
-    margin: 1rem 0 0.4rem;
+    margin: 28px 0 10px;
+    font-family: var(--font-serif);
+    font-size: 1.125rem;
+    font-weight: 700;
     text-align: center;
   }
+  .article {
+    margin-top: 14px;
+  }
   p {
-    margin: 0.25rem 0;
-    line-height: 1.65;
+    margin: 4px 0;
+    font-family: var(--font-serif);
+    line-height: var(--leading-read);
+  }
+  .article > p > strong {
+    font-weight: 600;
   }
   .sub {
-    padding-left: 1.1rem;
+    padding-left: 18px;
   }
   .sub[data-kind="paragraph"] {
-    padding-left: 0.4rem;
+    padding-left: 6px;
+  }
+  .num {
+    font-family: var(--font-serif);
+    color: var(--ink-2);
   }
   .ref {
     text-decoration: underline;
-    text-decoration-color: var(--latex-accent);
+    text-decoration-color: var(--accent);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.18em;
   }
   .ref.bad {
-    color: var(--color-danger-text, #b00);
+    color: var(--danger-ink);
     font-weight: 700;
   }
 </style>

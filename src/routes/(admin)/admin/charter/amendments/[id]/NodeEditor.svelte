@@ -72,17 +72,20 @@
     {#if titled && !open}
       <span class="title-preview">{node.title || "(제목 없음)"}</span>
     {/if}
-    {#if change === "added"}<span class="tag added">신설</span>
-    {:else if change === "changed"}<span class="tag changed">변경</span>{/if}
-    {#if problems.length > 0}<span class="tag bad">문제 {problems.length}</span
+    {#if change === "added"}<span class="p-tag p-tag--accent">신설</span>
+    {:else if change === "changed"}<span class="p-tag p-tag--accent">변경</span
+      >{/if}
+    {#if problems.length > 0}<span class="p-tag p-tag--danger"
+        >문제 {problems.length}</span
       >{/if}
   </div>
 
   {#if open}
     {#if titled}
       <label class="field"
-        >{KIND_LABEL[node.kind]} 제목
+        ><span class="p-label">{KIND_LABEL[node.kind]} 제목</span>
         <input
+          class="p-input p-input--sm"
           value={node.title ?? ""}
           maxlength={L.title}
           oninput={(e) => editor.setTitle(node.id, e.currentTarget.value)}
@@ -101,6 +104,7 @@
               <span>{part.text}</span>
               {#if editor.targets.find((t) => t.id === piece.ref)?.kind === "paragraph"}
                 <select
+                  class="chip-select"
                   aria-label="참조 표기"
                   value={piece.style ?? ""}
                   onchange={(e) =>
@@ -130,6 +134,7 @@
             </span>
           {:else}
             <textarea
+              class="p-textarea"
               rows={rows(piece.t)}
               value={piece.t}
               placeholder={pieces.length === 1 ? "본문" : ""}
@@ -230,144 +235,157 @@
 </div>
 
 <style>
+  /* one node: a row in the article tree, nested by a thin left rule */
   .node {
-    border-left: 2px solid var(--latex-rule);
-    padding: 0.35rem 0 0.35rem 0.55rem;
-    margin: 0.3rem 0;
     min-width: 0;
+    padding: 8px 0 8px 12px;
+    border-left: 1px solid var(--rule);
   }
-  .node[data-kind="chapter"] {
-    border-left-width: 4px;
+  :global(.tree) > .node {
+    padding-left: 0;
+    border-left: 0;
+    border-bottom: 1px solid var(--rule);
   }
   .node.problem {
-    border-left-color: var(--color-danger-text, #b00);
+    border-left: 2px solid var(--danger-ink);
+    padding-left: 11px;
   }
   .node-head {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.4rem;
-    align-items: baseline;
+    align-items: center;
+    gap: 6px 10px;
+    font-family: var(--font-sans);
   }
   .fold {
-    border: 0;
-    background: none;
-    color: var(--latex-text);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 36px;
+    min-height: 36px;
+    padding: 0;
+    border: 1px solid var(--rule);
+    background: transparent;
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
     cursor: pointer;
-    padding: 0 0.2rem;
-    font-size: 0.9rem;
-    min-width: 1.6rem;
-    min-height: 1.6rem;
   }
   .label {
-    font-weight: 700;
-    font-family: var(--font-mono);
-    font-size: 0.85rem;
+    font-family: var(--font-serif);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .node[data-kind="chapter"] > .node-head .label {
+    font-size: 1.0625rem;
   }
   .title-preview {
-    font-size: 0.85rem;
-  }
-  .tag {
-    font-family: var(--font-mono);
-    font-size: 0.62rem;
-    padding: 0.05rem 0.35rem;
-    border: 1px solid currentColor;
-  }
-  .tag.added,
-  .tag.changed {
-    color: var(--latex-accent);
-  }
-  .tag.bad {
-    color: var(--color-danger-text, #b00);
+    font-family: var(--font-serif);
+    font-size: 0.9375rem;
+    color: var(--ink-2);
   }
   .field {
-    display: grid;
-    gap: 0.2rem;
-    font-size: 0.75rem;
-    margin: 0.35rem 0;
+    display: block;
+    max-width: 28rem;
+    margin: 8px 0;
   }
   .text {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.3rem;
     align-items: flex-start;
-    margin: 0.35rem 0;
+    gap: 6px;
+    margin: 8px 0;
   }
-  textarea {
+  .text textarea {
     flex: 1 1 12rem;
     min-width: 0;
     width: 100%;
-  }
-  input,
-  textarea,
-  select {
-    padding: 0.4rem 0.55rem;
-    border: 1px solid var(--latex-rule);
-    background: var(--latex-bg);
-    color: var(--latex-text);
-    font-family: var(--font-body);
-    font-size: 0.9rem;
-    max-width: 100%;
+    font-family: var(--font-serif);
   }
   .ref-chip {
     display: inline-flex;
     align-items: center;
-    gap: 0.25rem;
-    padding: 0.2rem 0.4rem;
-    border: 1px solid var(--latex-accent);
-    color: var(--latex-accent);
-    font-size: 0.85rem;
+    gap: 4px;
+    min-height: 36px;
+    padding: 0 4px 0 8px;
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
     white-space: nowrap;
   }
   .ref-chip.bad {
-    border-color: var(--color-danger-text, #b00);
-    color: var(--color-danger-text, #b00);
+    border-color: var(--danger-ink);
+    color: var(--danger-ink);
   }
-  .ref-chip select {
-    padding: 0.1rem;
-    font-size: 0.75rem;
+  .chip-select {
+    min-height: 28px;
+    padding: 0 4px;
+    border: 1px solid var(--rule-control);
+    border-radius: 0;
+    background: var(--paper-raised);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: var(--text-xs);
   }
   .chip-x {
+    min-width: 28px;
+    min-height: 28px;
+    padding: 0;
     border: 0;
     background: none;
     color: inherit;
-    cursor: pointer;
     font-size: 1rem;
-    min-width: 1.5rem;
-    min-height: 1.5rem;
+    cursor: pointer;
   }
   .problems {
-    margin: 0.2rem 0;
-    padding-left: 1.1rem;
-    color: var(--color-danger-text, #b00);
-    font-size: 0.78rem;
+    margin: 4px 0;
+    padding-left: 18px;
+    font-family: var(--font-sans);
+    font-size: var(--text-sm);
+    color: var(--danger-ink);
   }
   .tools {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.25rem;
-    margin: 0.3rem 0;
+    gap: 4px;
+    margin: 6px 0;
   }
   .tools button {
-    border: 1px solid var(--latex-rule);
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    padding: 0 8px;
+    border: 1px solid var(--rule);
     background: transparent;
-    color: var(--latex-text);
-    font-size: 0.72rem;
-    padding: 0.3rem 0.5rem;
-    min-height: 2rem;
+    color: var(--ink-2);
+    font-family: var(--font-sans);
+    font-size: var(--text-xs);
     cursor: pointer;
   }
   .tools button:hover:not(:disabled) {
-    background: var(--latex-text);
-    color: var(--latex-bg);
+    border-color: var(--accent);
+    color: var(--accent);
   }
   .tools button:disabled {
-    opacity: 0.35;
+    opacity: 0.4;
     cursor: not-allowed;
   }
   .tools .danger {
-    color: var(--color-danger-text, #b00);
+    border-color: var(--danger-rule);
+    color: var(--danger-ink);
+  }
+  @media (pointer: coarse) {
+    .tools button {
+      min-height: var(--touch);
+    }
+    .fold {
+      min-width: var(--touch);
+      min-height: var(--touch);
+    }
   }
   .children {
-    margin-left: 0.2rem;
+    margin-left: 4px;
   }
 </style>

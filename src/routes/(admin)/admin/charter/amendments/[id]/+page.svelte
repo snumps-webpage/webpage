@@ -1,9 +1,8 @@
 <script lang="ts">
   import { enhance } from "$app/forms";
   import { invalidateAll } from "$app/navigation";
-  import ManuscriptHeader from "$lib/components/ManuscriptHeader.svelte";
-  import AdminSectionNav from "$lib/components/admin/AdminSectionNav.svelte";
-  import { MANUSCRIPT } from "$lib/constants";
+  import PageHead from "$lib/components/paper/PageHead.svelte";
+  import SectionHeading from "$lib/components/paper/SectionHeading.svelte";
   import {
     CHARTER_LIMITS as L,
     diffDocuments,
@@ -378,591 +377,688 @@
   ><title>{data.amendment.title} · 회칙 개정 · SNUMPS 관리자</title
   ></svelte:head
 >
-<article class="paper-document charter-editor">
-  <ManuscriptHeader
+<article class="charter-editor">
+  <PageHead
     title={data.amendment.title}
-    subtitle="Charter amendment"
-    figure={MANUSCRIPT.FIGURES.ADMIN_CHARTER}
+    meta="회칙 개정 · {AMENDMENT_STATUS_LABEL[data.amendment.status]}"
   />
-  <AdminSectionNav />
   <p class="crumbs">
     <a href="/admin/charter">← 개정안 목록</a>
-    <span class="status" data-status={data.amendment.status}
+    <span
+      class="status p-tag"
+      class:p-tag--accent={data.amendment.status === "draft"}
+      class:p-tag--muted={data.amendment.status === "withdrawn"}
+      data-status={data.amendment.status}
       >{AMENDMENT_STATUS_LABEL[data.amendment.status]}</span
     >
-    <span>{AMENDMENT_KIND_LABEL[data.amendment.kind]}</span>
+    <span class="p-tag">{AMENDMENT_KIND_LABEL[data.amendment.kind]}</span>
     {#if data.amendment.status === "promulgated"}
       <a href="/about/charter/amendments/{data.amendment.id}">공개 공포문</a>
     {/if}
   </p>
 
-  {#if !isDraft}
-    <!-- 공포·철회된 개정안: 기록만 -->
-    <dl class="record">
-      <dt>개정 이유</dt>
-      <dd>{data.amendment.reason ?? "—"}</dd>
-      <dt>발의</dt>
-      <dd>
-        {data.amendment.proposedBy
-          ? AMENDMENT_PROPOSER_LABEL[data.amendment.proposedBy]
-          : "—"} · {data.amendment.proposedAt ?? "—"}
-      </dd>
-      <dt>의결일</dt>
-      <dd>{data.amendment.resolvedAt ?? "—"}</dd>
-      {#if data.amendment.status === "promulgated"}
-        <dt>공포</dt>
-        <dd>
-          {data.amendment.promulgatedAt ?? "—"}
-          {#if data.amendment.promulgatedBy}({data.amendment
-              .promulgatedBy}){/if}
-        </dd>
-        <dt>시행일</dt>
-        <dd>{data.amendment.effectiveAt ?? "—"}</dd>
-      {:else}
-        <dt>철회</dt>
-        <dd>{data.amendment.withdrawnAt?.slice(0, 10) ?? "—"}</dd>
-      {/if}
-    </dl>
-    {#if promulgateMessage}
-      <p class="notice {promulgateMessage.kind}" role="status">
-        {promulgateMessage.text}
-      </p>
-    {/if}
-
-    {#if data.fillable.fields.length > 0 || data.fillable.editions.length > 0}
-      <section class="panel" aria-labelledby="fill-title">
-        <h2 id="fill-title">기록 채우기</h2>
-        <p class="help">
-          이관한 기록에서 비어 있는 칸만 채울 수 있습니다. 한 번 채운 값은 바꿀
-          수 없으니 확인한 값만 넣으세요. 비워 둔 칸은 그대로 남습니다.
-        </p>
-        {#if fillMessage}
+  <div class="p-sections body">
+    {#if !isDraft}
+      <!-- 공포·철회된 개정안: 기록만 -->
+      <div class="record-block">
+        <dl class="record p-dl">
+          <dt>개정 이유</dt>
+          <dd>{data.amendment.reason ?? "—"}</dd>
+          <dt>발의</dt>
+          <dd>
+            {data.amendment.proposedBy
+              ? AMENDMENT_PROPOSER_LABEL[data.amendment.proposedBy]
+              : "—"} ·
+            <span class="p-mono">{data.amendment.proposedAt ?? "—"}</span>
+          </dd>
+          <dt>의결일</dt>
+          <dd class="p-mono">{data.amendment.resolvedAt ?? "—"}</dd>
+          {#if data.amendment.status === "promulgated"}
+            <dt>공포</dt>
+            <dd>
+              <span class="p-mono">{data.amendment.promulgatedAt ?? "—"}</span>
+              {#if data.amendment.promulgatedBy}({data.amendment
+                  .promulgatedBy}){/if}
+            </dd>
+            <dt>시행일</dt>
+            <dd class="p-mono">{data.amendment.effectiveAt ?? "—"}</dd>
+          {:else}
+            <dt>철회</dt>
+            <dd class="p-mono">
+              {data.amendment.withdrawnAt?.slice(0, 10) ?? "—"}
+            </dd>
+          {/if}
+        </dl>
+        {#if promulgateMessage}
           <p
-            class="notice {fillMessage.kind}"
-            role={fillMessage.kind === "error" ? "alert" : "status"}
+            class="notice {promulgateMessage.kind} p-status"
+            class:p-status--success={promulgateMessage.kind === "ok"}
+            class:p-status--error={promulgateMessage.kind === "error"}
+            role="status"
           >
-            {fillMessage.text}
+            {promulgateMessage.text}
           </p>
         {/if}
-        <form
-          method="POST"
-          action="?/fill"
-          class="grid"
-          use:enhance={() =>
-            async ({ result, update }) => {
-              const d = (
-                result.type === "success" || result.type === "failure"
-                  ? result.data
-                  : {}
-              ) as Record<string, unknown>;
-              if (result.type === "success") {
-                fillIssues = {};
-                fillMessage = { kind: "ok", text: "기록을 채웠습니다." };
-                await update({ reset: true });
-              } else {
-                fillIssues = (d?.issues as Record<string, string>) ?? {};
-                fillMessage = {
-                  kind: "error",
-                  text: adminActionErrorMessage(
-                    d as { error?: string; message?: string },
-                    "채우지 못했습니다.",
-                  ),
-                };
-              }
-            }}
-        >
-          {#each data.fillable.fields as f (f)}
-            <label class:wide={f === "reason" || f === "title"}
-              >{FILL_LABEL[f]}
-              {#if f === "reason"}
-                <textarea name="reason" rows="3" maxlength={L.amendmentReason}
-                ></textarea>
-              {:else if f === "proposedBy"}
-                <select name="proposedBy">
-                  <option value="">모름(비워 둠)</option>
-                  {#each Object.entries(AMENDMENT_PROPOSER_LABEL) as [k, label] (k)}
-                    <option value={k}>{label}</option>
-                  {/each}
-                </select>
-              {:else if f === "title"}
-                <input
-                  name="title"
-                  maxlength={L.amendmentTitle}
-                  placeholder="지금: {data.amendment.title}"
-                />
-              {:else}
-                <input type="date" name={f} />
-              {/if}
-              {#if fillIssues[f]}<small class="issue">{fillIssues[f]}</small
-                >{/if}
-            </label>
-          {/each}
-          {#each data.fillable.editions as e (e.id)}
-            {#each e.fields as f (f)}
+      </div>
+
+      {#if data.fillable.fields.length > 0 || data.fillable.editions.length > 0}
+        <section class="panel" aria-labelledby="fill-title">
+          <div class="p-section-head">
+            <SectionHeading id="fill-title">기록 채우기</SectionHeading>
+          </div>
+          <p class="help">
+            이관한 기록에서 비어 있는 칸만 채울 수 있습니다. 한 번 채운 값은
+            바꿀 수 없으니 확인한 값만 넣으세요. 비워 둔 칸은 그대로 남습니다.
+          </p>
+          {#if fillMessage}
+            <p
+              class="notice {fillMessage.kind} p-status"
+              class:p-status--success={fillMessage.kind === "ok"}
+              class:p-status--error={fillMessage.kind === "error"}
+              role={fillMessage.kind === "error" ? "alert" : "status"}
+            >
+              {fillMessage.text}
+            </p>
+          {/if}
+          <form
+            method="POST"
+            action="?/fill"
+            class="p-form-grid"
+            use:enhance={() =>
+              async ({ result, update }) => {
+                const d = (
+                  result.type === "success" || result.type === "failure"
+                    ? result.data
+                    : {}
+                ) as Record<string, unknown>;
+                if (result.type === "success") {
+                  fillIssues = {};
+                  fillMessage = { kind: "ok", text: "기록을 채웠습니다." };
+                  await update({ reset: true });
+                } else {
+                  fillIssues = (d?.issues as Record<string, string>) ?? {};
+                  fillMessage = {
+                    kind: "error",
+                    text: adminActionErrorMessage(
+                      d as { error?: string; message?: string },
+                      "채우지 못했습니다.",
+                    ),
+                  };
+                }
+              }}
+          >
+            {#each data.fillable.fields as f (f)}
               <label
-                >이전 판({e.id}) {FILL_LABEL[f]}
-                <input type="date" name="edition.{e.id}.{f}" />
-                {#if fillIssues[`edition.${e.id}.${f}`]}<small class="issue"
-                    >{fillIssues[`edition.${e.id}.${f}`]}</small
+                class="p-control"
+                class:p-span-all={f === "reason" || f === "title"}
+                ><span class="p-label">{FILL_LABEL[f]}</span>
+                {#if f === "reason"}
+                  <textarea
+                    class="p-textarea"
+                    name="reason"
+                    rows="3"
+                    maxlength={L.amendmentReason}></textarea>
+                {:else if f === "proposedBy"}
+                  <select class="p-select" name="proposedBy">
+                    <option value="">모름(비워 둠)</option>
+                    {#each Object.entries(AMENDMENT_PROPOSER_LABEL) as [k, label] (k)}
+                      <option value={k}>{label}</option>
+                    {/each}
+                  </select>
+                {:else if f === "title"}
+                  <input
+                    class="p-input"
+                    name="title"
+                    maxlength={L.amendmentTitle}
+                    placeholder="지금: {data.amendment.title}"
+                  />
+                {:else}
+                  <input class="p-input" type="date" name={f} />
+                {/if}
+                {#if fillIssues[f]}<small class="p-error">{fillIssues[f]}</small
                   >{/if}
               </label>
             {/each}
-          {/each}
-          {#if fillIssues._form}<p class="issue wide">
-              {fillIssues._form}
-            </p>{/if}
-          <div class="wide">
-            <button class="paper-btn primary" type="submit">채우기</button>
-          </div>
-        </form>
-      </section>
+            {#each data.fillable.editions as e (e.id)}
+              {#each e.fields as f (f)}
+                <label class="p-control"
+                  ><span class="p-label">이전 판({e.id}) {FILL_LABEL[f]}</span>
+                  <input
+                    class="p-input"
+                    type="date"
+                    name="edition.{e.id}.{f}"
+                  />
+                  {#if fillIssues[`edition.${e.id}.${f}`]}<small class="p-error"
+                      >{fillIssues[`edition.${e.id}.${f}`]}</small
+                    >{/if}
+                </label>
+              {/each}
+            {/each}
+            {#if fillIssues._form}<p class="p-error p-span-all">
+                {fillIssues._form}
+              </p>{/if}
+            <div class="p-span-all p-actions p-actions--start">
+              <button class="p-btn p-btn--primary" type="submit">채우기</button>
+            </div>
+          </form>
+        </section>
+      {/if}
     {/if}
-  {/if}
 
-  {#if drafts.length > 0}
-    <section aria-labelledby="docs-title">
-      <h2 id="docs-title">{isDraft ? "초안 본문" : "개정 내용"}</h2>
-      {#if drafts.length > 1}
-        <div class="doc-tabs" role="tablist" aria-label="문서">
-          {#each drafts as d, i (d.documentId)}
+    {#if drafts.length > 0}
+      <section class="docs" aria-labelledby="docs-title">
+        <div class="p-section-head">
+          <SectionHeading id="docs-title" number={isDraft ? "§1" : ""}
+            >{isDraft ? "초안 본문" : "개정 내용"}</SectionHeading
+          >
+        </div>
+        {#if drafts.length > 1}
+          <div class="doc-tabs tabs" role="tablist" aria-label="문서">
+            {#each drafts as d, i (d.documentId)}
+              <button
+                type="button"
+                role="tab"
+                aria-selected={active === i}
+                onclick={() => {
+                  active = i;
+                  pickerOpenFor = null;
+                }}
+                >{d.title || "(새 세칙)"}{#if refProblems[i].length}
+                  ⚠{/if}</button
+              >
+            {/each}
+          </div>
+        {/if}
+        <div class="view-tabs tabs" role="tablist" aria-label="보기">
+          {#if isDraft}
             <button
               type="button"
               role="tab"
-              aria-selected={active === i}
-              onclick={() => {
-                active = i;
-                pickerOpenFor = null;
-              }}
-              >{d.title || "(새 세칙)"}{#if refProblems[i].length}
-                ⚠{/if}</button
+              aria-selected={view === "edit"}
+              onclick={() => (view = "edit")}>편집</button
             >
-          {/each}
-        </div>
-      {/if}
-      <div class="view-tabs" role="tablist" aria-label="보기">
-        {#if isDraft}
+          {/if}
           <button
             type="button"
             role="tab"
-            aria-selected={view === "edit"}
-            onclick={() => (view = "edit")}>편집</button
+            aria-selected={view === "preview" || (!isDraft && view === "edit")}
+            onclick={() => (view = "preview")}>미리보기</button
           >
-        {/if}
-        <button
-          type="button"
-          role="tab"
-          aria-selected={view === "preview" || (!isDraft && view === "edit")}
-          onclick={() => (view = "preview")}>미리보기</button
-        >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={view === "diff"}
-          onclick={() => (view = "diff")}
-          >신구조문대비표 ({diffRows.length})</button
-        >
-      </div>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={view === "diff"}
+            onclick={() => (view = "diff")}
+            >신구조문대비표 ({diffRows.length})</button
+          >
+        </div>
 
-      {#if isDraft && view === "edit"}
-        {#if draft.isNew}
-          <div class="grid doc-meta">
-            <label
-              >새 세칙 이름 <input
-                value={draft.title}
-                maxlength={L.documentTitle}
-                oninput={(e) => setDocMeta({ title: e.currentTarget.value })}
-              /></label
-            >
-            <label
-              >근거 조문 (회칙) <select
-                value={draft.basisNodeId ?? ""}
-                onchange={(e) =>
-                  setDocMeta({ basisNodeId: e.currentTarget.value || null })}
+        {#if isDraft && view === "edit"}
+          {#if draft.isNew}
+            <div class="p-form-grid doc-meta">
+              <label class="p-control"
+                ><span class="p-label">새 세칙 이름</span>
+                <input
+                  class="p-input"
+                  value={draft.title}
+                  maxlength={L.documentTitle}
+                  oninput={(e) => setDocMeta({ title: e.currentTarget.value })}
+                /></label
               >
-                <option value="">없음</option>
-                {#each charterArticles as a (a.id)}
-                  <option value={a.id}>{a.label}</option>
-                {/each}
-              </select></label
-            >
+              <label class="p-control"
+                ><span class="p-label">근거 조문 (회칙)</span>
+                <select
+                  class="p-select"
+                  value={draft.basisNodeId ?? ""}
+                  onchange={(e) =>
+                    setDocMeta({ basisNodeId: e.currentTarget.value || null })}
+                >
+                  <option value="">없음</option>
+                  {#each charterArticles as a (a.id)}
+                    <option value={a.id}>{a.label}</option>
+                  {/each}
+                </select></label
+              >
+            </div>
+          {/if}
+          {#if shape.general.length > 0}
+            <ul class="problems">
+              {#each shape.general as p, i (i)}<li>{p}</li>{/each}
+            </ul>
+          {/if}
+          <div class="tree">
+            {#each draft.body as node, i (node.id)}
+              <NodeEditor
+                {node}
+                siblings={draft.body}
+                index={i}
+                parent={null}
+                parentSiblings={null}
+                editor={bodyApi}
+              />
+            {/each}
+            <div class="add-top">
+              {#each topKinds(draft.body, "body") as k (k)}
+                <button
+                  type="button"
+                  class="p-btn p-btn--sm"
+                  onclick={() => addTopNode("body", k)}
+                  >+ 맨 끝에 {KIND_LABEL[k]}</button
+                >
+              {/each}
+            </div>
           </div>
-        {/if}
-        {#if shape.general.length > 0}
-          <ul class="problems">
-            {#each shape.general as p, i (i)}<li>{p}</li>{/each}
-          </ul>
-        {/if}
-        <div class="tree">
-          {#each draft.body as node, i (node.id)}
-            <NodeEditor
-              {node}
-              siblings={draft.body}
-              index={i}
-              parent={null}
-              parentSiblings={null}
-              editor={bodyApi}
-            />
-          {/each}
-          <div class="add-top">
-            {#each topKinds(draft.body, "body") as k (k)}
+          <SectionHeading level={3} size="sm">이 개정의 부칙</SectionHeading>
+          <p class="help">
+            부칙은 이 개정안의 묶음으로 판에 쌓입니다(묶음마다 제1조부터).
+          </p>
+          <div class="tree">
+            {#each draft.addendum as node, i (node.id)}
+              <NodeEditor
+                {node}
+                siblings={draft.addendum}
+                index={i}
+                parent={null}
+                parentSiblings={null}
+                editor={addendumApi}
+              />
+            {/each}
+            <div class="add-top">
               <button
                 type="button"
-                class="paper-btn small"
-                onclick={() => addTopNode("body", k)}
-                >+ 맨 끝에 {KIND_LABEL[k]}</button
+                class="p-btn p-btn--sm"
+                onclick={() => addTopNode("addendum", "article")}
+                >+ 부칙 조</button
               >
-            {/each}
-          </div>
-        </div>
-        <h3>이 개정의 부칙</h3>
-        <p class="help">
-          부칙은 이 개정안의 묶음으로 판에 쌓입니다(묶음마다 제1조부터).
-        </p>
-        <div class="tree">
-          {#each draft.addendum as node, i (node.id)}
-            <NodeEditor
-              {node}
-              siblings={draft.addendum}
-              index={i}
-              parent={null}
-              parentSiblings={null}
-              editor={addendumApi}
-            />
-          {/each}
-          <div class="add-top">
-            <button
-              type="button"
-              class="paper-btn small"
-              onclick={() => addTopNode("addendum", "article")}
-              >+ 부칙 조</button
-            >
-          </div>
-        </div>
-      {:else if view === "diff"}
-        {#if !draft.base}
-          <p class="help">새로 만드는 세칙이라 모든 조문이 신설입니다.</p>
-        {/if}
-        {#if diffRows.length === 0}
-          <p class="help">개정 전과 다른 조문이 없습니다.</p>
-        {:else}
-          <div class="diff" role="table" aria-label="신구조문대비표">
-            <div class="diff-row head" role="row">
-              <div role="columnheader">현행</div>
-              <div role="columnheader">개정</div>
             </div>
-            {#each diffRows as r (r.id)}
-              <div class="diff-row" role="row" data-status={r.status}>
-                <div role="cell" class="old">
-                  {#if r.old}
-                    <strong>{r.old.citation}</strong>{#if r.old.title}({r.old
-                        .title}){/if}
-                    {r.old.text}
-                  {:else}<em>(신설)</em>{/if}
-                </div>
-                <div role="cell" class="new">
-                  {#if r.new}
-                    <strong>{r.new.citation}</strong>{#if r.new.title}({r.new
-                        .title}){/if}
-                    {r.new.text}
-                    {#if r.moved}<span class="tag">이동</span>{/if}
-                    {#if r.renumbered}<span class="tag">번호 변경</span>{/if}
-                  {:else}<em>(삭제)</em>{/if}
-                </div>
-              </div>
-            {/each}
           </div>
-        {/if}
-        {#if draft.addendum.length > 0}
-          <h3>부칙</h3>
-          {#each draft.addendum as n (n.id)}
-            <p>
-              <strong>부칙 {index.get(n.id)?.label}({n.title})</strong>
-              {textOf(n.text)}
-            </p>
-          {/each}
-        {/if}
-      {:else}
-        <div class="preview">
-          {#each draft.body as node (node.id)}
-            <PreviewNode
-              {node}
-              labelOf={bodyApi.labelOf}
-              resolve={bodyApi.resolve}
-            />
-          {/each}
+        {:else if view === "diff"}
+          {#if !draft.base}
+            <p class="help">새로 만드는 세칙이라 모든 조문이 신설입니다.</p>
+          {/if}
+          {#if diffRows.length === 0}
+            <p class="p-empty">개정 전과 다른 조문이 없습니다.</p>
+          {:else}
+            <div class="diff-wrap">
+              <p class="diff-caption p-meta">
+                <span>표 1</span> · 신구조문대비표
+              </p>
+              <div class="diff" role="table" aria-label="신구조문대비표">
+                <div class="diff-row head" role="row">
+                  <div role="columnheader">현행</div>
+                  <div role="columnheader">개정</div>
+                </div>
+                {#each diffRows as r (r.id)}
+                  <div class="diff-row" role="row" data-status={r.status}>
+                    <div role="cell" class="old">
+                      {#if r.old}
+                        <strong>{r.old.citation}</strong>{#if r.old.title}({r
+                            .old.title}){/if}
+                        {r.old.text}
+                      {:else}<em>(신설)</em>{/if}
+                    </div>
+                    <div role="cell" class="new">
+                      {#if r.new}
+                        <strong>{r.new.citation}</strong>{#if r.new.title}({r
+                            .new.title}){/if}
+                        {r.new.text}
+                        {#if r.moved}<span class="p-tag p-tag--accent"
+                            >이동</span
+                          >{/if}
+                        {#if r.renumbered}<span class="p-tag p-tag--accent"
+                            >번호 변경</span
+                          >{/if}
+                      {:else}<em>(삭제)</em>{/if}
+                    </div>
+                  </div>
+                {/each}
+              </div>
+            </div>
+          {/if}
           {#if draft.addendum.length > 0}
-            <h3 class="addenda-title">부칙</h3>
-            {#each draft.addendum as node (node.id)}
+            <SectionHeading level={3} size="sm">부칙</SectionHeading>
+            {#each draft.addendum as n (n.id)}
+              <p class="addendum-line">
+                <strong>부칙 {index.get(n.id)?.label}({n.title})</strong>
+                {textOf(n.text)}
+              </p>
+            {/each}
+          {/if}
+        {:else}
+          <div class="preview">
+            {#each draft.body as node (node.id)}
               <PreviewNode
                 {node}
-                labelOf={(id) => index.get(id)?.label ?? "?"}
+                labelOf={bodyApi.labelOf}
                 resolve={bodyApi.resolve}
               />
             {/each}
-          {/if}
-        </div>
-      {/if}
-    </section>
-  {/if}
-
-  {#if isDraft}
-    <form
-      method="POST"
-      action="?/save"
-      class="save-form"
-      use:enhance={() => {
-        saving = true;
-        return async ({ result }) => handleSave(result as unknown as Result);
-      }}
-    >
-      <section class="panel" aria-labelledby="meta-title">
-        <h2 id="meta-title">개정안 정보</h2>
-        <div class="grid">
-          <label class="wide"
-            >개정명 <input
-              name="title"
-              bind:value={meta.title}
-              oninput={() => (dirty = true)}
-              maxlength={L.amendmentTitle}
-              required
-            />{#if saveIssues.title}<small class="issue"
-                >{saveIssues.title}</small
-              >{/if}</label
-          >
-          <label
-            >종류 <select
-              name="kind"
-              bind:value={meta.kind}
-              onchange={() => (dirty = true)}
-            >
-              {#each Object.entries(AMENDMENT_KIND_LABEL) as [k, label] (k)}
-                <option value={k}>{label}</option>
+            {#if draft.addendum.length > 0}
+              <h3 class="addenda-title">부칙</h3>
+              {#each draft.addendum as node (node.id)}
+                <PreviewNode
+                  {node}
+                  labelOf={(id) => index.get(id)?.label ?? "?"}
+                  resolve={bodyApi.resolve}
+                />
               {/each}
-            </select></label
-          >
-          <label
-            >발의 기구 <select
-              name="proposedBy"
-              bind:value={meta.proposedBy}
-              onchange={() => (dirty = true)}
-            >
-              <option value="">모름</option>
-              {#each Object.entries(AMENDMENT_PROPOSER_LABEL) as [k, label] (k)}
-                <option value={k}>{label}</option>
-              {/each}
-            </select></label
-          >
-          <label
-            >발의일 <input
-              type="date"
-              name="proposedAt"
-              bind:value={meta.proposedAt}
-              oninput={() => (dirty = true)}
-            />{#if saveIssues.proposedAt}<small class="issue"
-                >{saveIssues.proposedAt}</small
-              >{/if}</label
-          >
-          <label
-            >의결일 <input
-              type="date"
-              name="resolvedAt"
-              bind:value={meta.resolvedAt}
-              oninput={() => (dirty = true)}
-            />{#if saveIssues.resolvedAt}<small class="issue"
-                >{saveIssues.resolvedAt}</small
-              >{/if}</label
-          >
-          <label class="wide"
-            >개정 이유 (공포문에 실립니다) <textarea
-              name="reason"
-              rows="3"
-              maxlength={L.amendmentReason}
-              bind:value={meta.reason}
-              oninput={() => (dirty = true)}
-            ></textarea>{#if saveIssues.reason}<small class="issue"
-                >{saveIssues.reason}</small
-              >{/if}</label
-          >
-        </div>
-        {#if daysLeft !== null}
-          <p class="help">
-            제29조 ①: 의결 후 3일 이내 공표 — 기한 {data.announceBy}
-            ({daysLeft >= 0 ? `${daysLeft}일 남음` : `${-daysLeft}일 지남`})
-          </p>
+            {/if}
+          </div>
         {/if}
       </section>
-      <input type="hidden" name="drafts" value={payload} />
-      <input type="hidden" name="version" value={version} />
-      <div class="save-bar">
-        <span class="state" aria-live="polite"
-          >{dirty ? "저장하지 않은 변경 있음" : "저장됨"}{#if totalProblems > 0}
-            · 문제 {totalProblems}곳{/if}</span
-        >
-        <button
-          type="button"
-          class="paper-btn small"
-          disabled={history.length === 0}
-          onclick={undo}>되돌리기</button
-        >
-        <button
-          class="paper-btn small primary"
-          type="submit"
-          disabled={saving || !dirty}>{saving ? "저장 중…" : "저장"}</button
-        >
-      </div>
-      {#if saveMessage}
-        <p
-          class="notice {saveMessage.kind}"
-          role={saveMessage.kind === "error" ? "alert" : "status"}
-        >
-          {saveMessage.text}
-          {#if saveIssues.drafts}<br />{saveIssues.drafts}{/if}
-        </p>
-      {/if}
-      {#if conflictVersion}
-        <div class="notice error conflict" role="alert">
-          <p>
-            다른 관리자가 저장한 내용과 화면의 편집 중 하나를 골라야 합니다.
-            새로고침하면 화면의 편집은 사라집니다.
-          </p>
-          <button
-            type="submit"
-            class="paper-btn small danger"
-            onclick={() => (version = conflictVersion!)}
-            >내 편집으로 덮어쓰기</button
+    {/if}
+
+    {#if isDraft}
+      <form
+        method="POST"
+        action="?/save"
+        class="save-form"
+        use:enhance={() => {
+          saving = true;
+          return async ({ result }) => handleSave(result as unknown as Result);
+        }}
+      >
+        <section class="panel" aria-labelledby="meta-title">
+          <div class="p-section-head">
+            <SectionHeading id="meta-title" number="§2"
+              >개정안 정보</SectionHeading
+            >
+          </div>
+          <div class="p-form-grid">
+            <label class="p-control p-span-all"
+              ><span class="p-label">개정명</span>
+              <input
+                class="p-input"
+                name="title"
+                bind:value={meta.title}
+                oninput={() => (dirty = true)}
+                maxlength={L.amendmentTitle}
+                required
+              />{#if saveIssues.title}<small class="p-error"
+                  >{saveIssues.title}</small
+                >{/if}</label
+            >
+            <label class="p-control"
+              ><span class="p-label">종류</span>
+              <select
+                class="p-select"
+                name="kind"
+                bind:value={meta.kind}
+                onchange={() => (dirty = true)}
+              >
+                {#each Object.entries(AMENDMENT_KIND_LABEL) as [k, label] (k)}
+                  <option value={k}>{label}</option>
+                {/each}
+              </select></label
+            >
+            <label class="p-control"
+              ><span class="p-label">발의 기구</span>
+              <select
+                class="p-select"
+                name="proposedBy"
+                bind:value={meta.proposedBy}
+                onchange={() => (dirty = true)}
+              >
+                <option value="">모름</option>
+                {#each Object.entries(AMENDMENT_PROPOSER_LABEL) as [k, label] (k)}
+                  <option value={k}>{label}</option>
+                {/each}
+              </select></label
+            >
+            <label class="p-control"
+              ><span class="p-label">발의일</span>
+              <input
+                class="p-input"
+                type="date"
+                name="proposedAt"
+                bind:value={meta.proposedAt}
+                oninput={() => (dirty = true)}
+              />{#if saveIssues.proposedAt}<small class="p-error"
+                  >{saveIssues.proposedAt}</small
+                >{/if}</label
+            >
+            <label class="p-control"
+              ><span class="p-label">의결일</span>
+              <input
+                class="p-input"
+                type="date"
+                name="resolvedAt"
+                bind:value={meta.resolvedAt}
+                oninput={() => (dirty = true)}
+              />{#if saveIssues.resolvedAt}<small class="p-error"
+                  >{saveIssues.resolvedAt}</small
+                >{/if}</label
+            >
+            <label class="p-control p-span-all"
+              ><span class="p-label">개정 이유 (공포문에 실립니다)</span>
+              <textarea
+                class="p-textarea"
+                name="reason"
+                rows="3"
+                maxlength={L.amendmentReason}
+                bind:value={meta.reason}
+                oninput={() => (dirty = true)}
+              ></textarea>{#if saveIssues.reason}<small class="p-error"
+                  >{saveIssues.reason}</small
+                >{/if}</label
+            >
+          </div>
+          {#if daysLeft !== null}
+            <p class="help">
+              제29조 ①: 의결 후 3일 이내 공표 — 기한 <span class="p-mono"
+                >{data.announceBy}</span
+              >
+              ({daysLeft >= 0 ? `${daysLeft}일 남음` : `${-daysLeft}일 지남`})
+            </p>
+          {/if}
+        </section>
+        <input type="hidden" name="drafts" value={payload} />
+        <input type="hidden" name="version" value={version} />
+        <div class="save-bar">
+          <span class="state" aria-live="polite"
+            >{dirty
+              ? "저장하지 않은 변경 있음"
+              : "저장됨"}{#if totalProblems > 0}
+              · 문제 {totalProblems}곳{/if}</span
           >
-          <a
-            class="paper-btn small"
-            href="/admin/charter/amendments/{data.amendment.id}"
-            data-sveltekit-reload>저장된 초안 다시 불러오기</a
+          <button
+            type="button"
+            class="p-btn p-btn--sm"
+            disabled={history.length === 0}
+            onclick={undo}>되돌리기</button
+          >
+          <button
+            class="p-btn p-btn--sm p-btn--primary"
+            type="submit"
+            disabled={saving || !dirty}>{saving ? "저장 중…" : "저장"}</button
           >
         </div>
-      {/if}
-    </form>
-
-    <section class="panel promulgate" aria-labelledby="promulgate-title">
-      <h2 id="promulgate-title">공포</h2>
-      {#if promulgateMessage}
-        <p
-          class="notice {promulgateMessage.kind}"
-          role={promulgateMessage.kind === "error" ? "alert" : "status"}
-        >
-          {promulgateMessage.text}
-        </p>
-      {/if}
-      {#if !data.authority.allowed}
-        <p class="help">
-          공포는 이번 학기 "회장" 직책을 가진 관리자만 할 수 있습니다(제28조 ②,
-          제29조 ①). 회장에게 이 화면에서 공포해 달라고 요청하세요.
-        </p>
-      {:else if dirty}
-        <p class="help">저장하지 않은 변경이 있습니다. 저장한 뒤 공포하세요.</p>
-      {:else if totalProblems > 0}
-        <p class="help">
-          어긋난 참조나 본문 모양 문제 {totalProblems}곳을 고친 뒤 공포할 수
-          있습니다.
-        </p>
-      {:else}
-        <form
-          method="POST"
-          action="?/promulgate"
-          class="grid"
-          use:enhance={() => {
-            promulgating = true;
-            return async ({ result }) => {
-              promulgating = false;
-              confirming = false;
-              const d = (
-                result.type === "success" || result.type === "failure"
-                  ? result.data
-                  : {}
-              ) as Record<string, unknown>;
-              if (result.type === "success") {
-                promulgateMessage = {
-                  kind:
-                    d.mail === "failed" || d.mail === "partial"
-                      ? "error"
-                      : "ok",
-                  text: `공포했습니다(공포일 ${d.promulgatedAt}, 시행일 ${d.effectiveAt}). ${MAIL_TEXT[String(d.mail)] ?? ""}`,
-                };
-                await invalidateAll();
-              } else {
-                const issues = d?.issues as Record<string, string> | undefined;
-                promulgateMessage = {
-                  kind: "error",
-                  text:
-                    issues?.effectiveAt ??
-                    issues?._form ??
-                    adminActionErrorMessage(
-                      d as { error?: string; message?: string },
-                      "공포하지 못했습니다.",
-                    ),
-                };
-              }
-            };
-          }}
-        >
-          <label>공포일 <input type="date" value={data.today} disabled /></label
+        {#if saveMessage}
+          <p
+            class="notice {saveMessage.kind} p-status"
+            class:p-status--success={saveMessage.kind === "ok"}
+            class:p-status--error={saveMessage.kind === "error"}
+            role={saveMessage.kind === "error" ? "alert" : "status"}
           >
-          <label
-            >시행일 <input
-              type="date"
-              name="effectiveAt"
-              min={data.today}
-              bind:value={effectiveAt}
-            /></label
-          >
-          <label class="check wide"
-            ><input type="checkbox" name="sendMail" bind:checked={sendMail} />
-            전체 회원에게 메일 보내기 (수신 동의한 회원에게 공포문 링크를 보냅니다)</label
-          >
-          <input type="hidden" name="version" value={version} />
-          {#if !confirming}
-            <div class="wide">
-              <button
-                type="button"
-                class="paper-btn primary"
-                disabled={!effectiveAt || effectiveAt < data.today}
-                onclick={() => (confirming = true)}>공포하기…</button
-              >
-            </div>
-          {:else}
-            <div class="wide confirm" role="alertdialog" aria-label="공포 확인">
-              <p>
-                <strong>{meta.title}</strong>을(를) 공포일 {data.today}, 시행일
-                {effectiveAt}로 공포합니다. 공포한 판은 고칠 수 없고 공개 화면에
-                바로 게시됩니다. 메일: {sendMail
-                  ? "수신 동의한 전체 회원에게 보냄"
-                  : "보내지 않음"}.
-              </p>
-              <input type="hidden" name="confirmed" value="yes" />
+            {saveMessage.text}
+            {#if saveIssues.drafts}<br />{saveIssues.drafts}{/if}
+          </p>
+        {/if}
+        {#if conflictVersion}
+          <div class="notice error conflict p-confirm" role="alert">
+            <p>
+              다른 관리자가 저장한 내용과 화면의 편집 중 하나를 골라야 합니다.
+              새로고침하면 화면의 편집은 사라집니다.
+            </p>
+            <div class="p-actions p-actions--start">
               <button
                 type="submit"
-                class="paper-btn primary"
-                disabled={promulgating}
-                >{promulgating ? "공포 중…" : "공포 확정"}</button
+                class="p-btn p-btn--sm p-btn--danger"
+                onclick={() => (version = conflictVersion!)}
+                >내 편집으로 덮어쓰기</button
               >
-              <button
-                type="button"
-                class="paper-btn"
-                onclick={() => (confirming = false)}>취소</button
+              <a
+                class="p-btn p-btn--sm"
+                href="/admin/charter/amendments/{data.amendment.id}"
+                data-sveltekit-reload>저장된 초안 다시 불러오기</a
               >
             </div>
-          {/if}
-        </form>
-      {/if}
-    </section>
-
-    <section class="panel" aria-labelledby="withdraw-title">
-      <h2 id="withdraw-title">철회</h2>
-      <form method="POST" action="?/withdraw" use:enhance class="withdraw">
-        <p class="help">
-          철회한 초안은 다시 열 수 없습니다(새 개정안을 만드세요).
-        </p>
-        <button class="paper-btn small danger" type="submit">초안 철회</button>
+          </div>
+        {/if}
       </form>
-    </section>
-  {/if}
+
+      <section class="panel promulgate" aria-labelledby="promulgate-title">
+        <div class="p-section-head">
+          <SectionHeading id="promulgate-title" number="§3">공포</SectionHeading
+          >
+        </div>
+        {#if promulgateMessage}
+          <p
+            class="notice {promulgateMessage.kind} p-status"
+            class:p-status--success={promulgateMessage.kind === "ok"}
+            class:p-status--error={promulgateMessage.kind === "error"}
+            role={promulgateMessage.kind === "error" ? "alert" : "status"}
+          >
+            {promulgateMessage.text}
+          </p>
+        {/if}
+        {#if !data.authority.allowed}
+          <p class="help">
+            공포는 이번 학기 "회장" 직책을 가진 관리자만 할 수 있습니다(제28조
+            ②, 제29조 ①). 회장에게 이 화면에서 공포해 달라고 요청하세요.
+          </p>
+        {:else if dirty}
+          <p class="help">
+            저장하지 않은 변경이 있습니다. 저장한 뒤 공포하세요.
+          </p>
+        {:else if totalProblems > 0}
+          <p class="help">
+            어긋난 참조나 본문 모양 문제 {totalProblems}곳을 고친 뒤 공포할 수
+            있습니다.
+          </p>
+        {:else}
+          <form
+            method="POST"
+            action="?/promulgate"
+            class="p-form-grid"
+            use:enhance={() => {
+              promulgating = true;
+              return async ({ result }) => {
+                promulgating = false;
+                confirming = false;
+                const d = (
+                  result.type === "success" || result.type === "failure"
+                    ? result.data
+                    : {}
+                ) as Record<string, unknown>;
+                if (result.type === "success") {
+                  promulgateMessage = {
+                    kind:
+                      d.mail === "failed" || d.mail === "partial"
+                        ? "error"
+                        : "ok",
+                    text: `공포했습니다(공포일 ${d.promulgatedAt}, 시행일 ${d.effectiveAt}). ${MAIL_TEXT[String(d.mail)] ?? ""}`,
+                  };
+                  await invalidateAll();
+                } else {
+                  const issues = d?.issues as
+                    Record<string, string> | undefined;
+                  promulgateMessage = {
+                    kind: "error",
+                    text:
+                      issues?.effectiveAt ??
+                      issues?._form ??
+                      adminActionErrorMessage(
+                        d as { error?: string; message?: string },
+                        "공포하지 못했습니다.",
+                      ),
+                  };
+                }
+              };
+            }}
+          >
+            <label class="p-control"
+              ><span class="p-label">공포일</span>
+              <input
+                class="p-input"
+                type="date"
+                value={data.today}
+                disabled
+              /></label
+            >
+            <label class="p-control"
+              ><span class="p-label">시행일</span>
+              <input
+                class="p-input"
+                type="date"
+                name="effectiveAt"
+                min={data.today}
+                bind:value={effectiveAt}
+              /></label
+            >
+            <label class="p-check p-span-all"
+              ><input type="checkbox" name="sendMail" bind:checked={sendMail} />
+              전체 회원에게 메일 보내기 (수신 동의한 회원에게 공포문 링크를 보냅니다)</label
+            >
+            <input type="hidden" name="version" value={version} />
+            {#if !confirming}
+              <div class="p-span-all p-actions p-actions--start">
+                <button
+                  type="button"
+                  class="p-btn p-btn--primary"
+                  disabled={!effectiveAt || effectiveAt < data.today}
+                  onclick={() => (confirming = true)}>공포하기…</button
+                >
+              </div>
+            {:else}
+              <div
+                class="p-span-all confirm p-confirm"
+                role="alertdialog"
+                aria-label="공포 확인"
+              >
+                <p>
+                  <strong>{meta.title}</strong>을(를) 공포일 {data.today},
+                  시행일
+                  {effectiveAt}로 공포합니다. 공포한 판은 고칠 수 없고 공개
+                  화면에 바로 게시됩니다. 메일: {sendMail
+                    ? "수신 동의한 전체 회원에게 보냄"
+                    : "보내지 않음"}.
+                </p>
+                <input type="hidden" name="confirmed" value="yes" />
+                <div class="p-actions p-actions--start">
+                  <button
+                    type="submit"
+                    class="p-btn p-btn--primary"
+                    disabled={promulgating}
+                    >{promulgating ? "공포 중…" : "공포 확정"}</button
+                  >
+                  <button
+                    type="button"
+                    class="p-btn"
+                    onclick={() => (confirming = false)}>취소</button
+                  >
+                </div>
+              </div>
+            {/if}
+          </form>
+        {/if}
+      </section>
+
+      <section class="panel" aria-labelledby="withdraw-title">
+        <div class="p-section-head">
+          <SectionHeading id="withdraw-title" number="§4">철회</SectionHeading>
+        </div>
+        <form method="POST" action="?/withdraw" use:enhance class="withdraw">
+          <p class="help">
+            철회한 초안은 다시 열 수 없습니다(새 개정안을 만드세요).
+          </p>
+          <button class="p-btn p-btn--sm p-btn--danger" type="submit"
+            >초안 철회</button
+          >
+        </form>
+      </section>
+    {/if}
+  </div>
 </article>
 
 <style>
@@ -972,140 +1068,91 @@
   .crumbs {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.6rem;
-    align-items: baseline;
-    font-size: 0.85rem;
+    align-items: center;
+    gap: 6px 12px;
+    margin: 0;
+    padding-block: 12px;
+    border-bottom: 1px solid var(--rule);
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
   }
-  .status {
-    font-family: var(--font-mono);
-    font-size: 0.7rem;
-    padding: 0.1rem 0.4rem;
-    border: 1px solid var(--latex-accent);
-    color: var(--latex-accent);
-  }
-  h2 {
-    font-size: 1.05rem;
-    margin: 1.4rem 0 0.6rem;
-  }
-  h3 {
-    font-size: 0.95rem;
-    margin: 1.2rem 0 0.4rem;
+  .body {
+    padding-top: 28px;
   }
   .help {
-    color: var(--latex-muted);
-    font-size: 0.82rem;
+    margin: 0 0 12px;
+    max-width: 44em;
+    font-family: var(--font-sans);
+    font-size: var(--text-sm);
+    line-height: 1.7;
+    color: var(--ink-3);
   }
   .notice {
-    padding: 0.6rem 0.8rem;
-    border-left: 4px solid var(--latex-accent);
+    margin-top: 12px;
   }
-  .notice.error {
-    border-left-color: var(--color-danger-text, #b00);
-  }
-  .conflict {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    align-items: center;
-  }
-  .conflict p {
-    flex-basis: 100%;
-    margin: 0;
-  }
-  .record {
+  .record-block {
     display: grid;
-    grid-template-columns: auto 1fr;
-    gap: 0.25rem 0.8rem;
-    font-size: 0.88rem;
-  }
-  .record dt {
-    color: var(--latex-muted);
+    gap: 12px;
   }
   .record dd {
-    margin: 0;
     white-space: pre-wrap;
   }
   .panel {
-    border: 1px solid var(--latex-rule);
-    padding: 0.4rem 0.9rem 0.9rem;
-    margin: 1rem 0;
-  }
-  .grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.6rem;
-  }
-  .grid label {
-    display: grid;
-    gap: 0.25rem;
-    font-size: 0.8rem;
     min-width: 0;
   }
-  .grid .wide {
-    grid-column: 1 / -1;
+  .doc-meta {
+    margin-bottom: 16px;
   }
-  .grid label.check {
-    display: flex;
-    gap: 0.45rem;
-    align-items: center;
-  }
-  .issue {
-    color: var(--color-danger-text, #b00);
-    font-size: 0.78rem;
-  }
-  input,
-  select,
-  textarea {
-    padding: 0.45rem 0.6rem;
-    border: 1px solid var(--latex-rule);
-    background: var(--latex-bg);
-    color: var(--latex-text);
-    font-family: var(--font-body);
-    max-width: 100%;
-    min-width: 0;
-  }
-  .doc-tabs,
-  .view-tabs {
+  /* tabs: segmented, current one filled navy */
+  .tabs {
     display: flex;
     flex-wrap: wrap;
-    border: 1px solid var(--latex-rule);
-    margin-bottom: 0.6rem;
+    gap: 4px;
+    margin-bottom: 12px;
   }
-  .doc-tabs button,
-  .view-tabs button {
-    flex: 1 1 6rem;
-    border: 0;
-    border-right: 1px solid var(--latex-rule);
+  .tabs button {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+    padding: 0 12px;
+    border: 1px solid var(--rule);
     background: transparent;
-    color: var(--latex-text);
-    padding: 0.5rem;
-    min-height: 2.5rem;
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
     cursor: pointer;
-    font-size: 0.8rem;
   }
-  .doc-tabs button:last-child,
-  .view-tabs button:last-child {
-    border-right: 0;
+  .tabs button[aria-selected="true"] {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--paper);
   }
-  [aria-selected="true"] {
-    background: var(--latex-text) !important;
-    color: var(--latex-bg) !important;
+  .view-tabs {
+    margin-bottom: 20px;
   }
   .tree {
     min-width: 0;
+    border-top: 2px solid var(--rule-strong);
+  }
+  .tree + :global(h3) {
+    margin-top: 28px;
   }
   .add-top {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.4rem;
-    margin: 0.5rem 0;
+    gap: 8px;
+    padding: 12px 0;
+    border-top: 1px solid var(--rule);
   }
   .problems {
-    color: var(--color-danger-text, #b00);
-    font-size: 0.8rem;
+    margin: 0 0 12px;
+    font-family: var(--font-sans);
+    font-size: var(--text-sm);
+    color: var(--danger-ink);
   }
-  .doc-meta {
-    margin-bottom: 0.6rem;
+  .save-form {
+    display: grid;
+    gap: 12px;
   }
   .save-bar {
     position: sticky;
@@ -1113,101 +1160,125 @@
     z-index: 2;
     display: flex;
     flex-wrap: wrap;
-    gap: 0.5rem;
     align-items: center;
     justify-content: flex-end;
-    padding: 0.5rem 0.6rem;
-    border: 1px solid var(--latex-rule);
-    background: var(--latex-bg);
+    gap: 8px;
+    padding: 10px 0;
+    border-top: 2px solid var(--rule-strong);
+    background: var(--paper);
+    font-family: var(--font-sans);
   }
   .save-bar .state {
     margin-right: auto;
-    font-size: 0.8rem;
+    font-size: var(--text-sm);
+    color: var(--ink-2);
+  }
+  .conflict {
+    border-color: var(--danger-rule);
+  }
+  /* 신구조문대비표: booktabs, two columns, no vertical rule */
+  .diff-wrap {
+    container-type: inline-size;
+  }
+  .diff-caption {
+    margin-bottom: 10px;
   }
   .diff {
     display: grid;
-    border: 1px solid var(--latex-rule);
-    font-size: 0.85rem;
+    border-top: 2px solid var(--rule-strong);
+    border-bottom: 2px solid var(--rule-strong);
+    font-family: var(--font-serif);
+    font-size: 0.9375rem;
+    line-height: 1.8;
   }
   .diff-row {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    border-bottom: 1px solid var(--latex-rule);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 24px;
+    border-bottom: 1px solid var(--rule-row);
+  }
+  .diff-row:last-child {
+    border-bottom: 0;
   }
   .diff-row > div {
-    padding: 0.45rem 0.55rem;
     min-width: 0;
+    padding: 11px 0;
     overflow-wrap: anywhere;
   }
-  .diff-row > div + div {
-    border-left: 1px solid var(--latex-rule);
-  }
   .diff-row.head {
-    font-weight: 700;
-    background: color-mix(in srgb, var(--latex-rule) 25%, transparent);
+    border-bottom: 1px solid var(--rule-strong);
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+  .diff-row.head > div {
+    padding-block: 10px;
   }
   .diff-row[data-status="added"] .new,
   .diff-row[data-status="removed"] .old {
-    background: color-mix(in srgb, var(--latex-accent) 8%, transparent);
+    background: var(--accent-wash);
   }
-  .tag {
-    font-family: var(--font-mono);
-    font-size: 0.62rem;
-    border: 1px solid currentColor;
-    padding: 0 0.3rem;
-    margin-left: 0.3rem;
-    color: var(--latex-accent);
+  .diff em {
+    color: var(--meta);
+  }
+  .diff :global(.p-tag) {
+    margin-left: 6px;
+  }
+  .addendum-line {
+    margin: 8px 0 0;
+    font-size: 0.9375rem;
+    line-height: 1.8;
   }
   .preview {
-    border: 1px solid var(--latex-rule);
-    padding: 0.4rem 0.9rem;
-    font-size: 0.92rem;
+    padding: 8px 0 16px;
+    border-top: 2px solid var(--rule-strong);
+    border-bottom: 2px solid var(--rule-strong);
+    font-family: var(--font-serif);
+    font-size: var(--text-body);
+    line-height: var(--leading-read);
   }
   .addenda-title {
+    margin: 28px 0 8px;
+    font-family: var(--font-serif);
+    font-size: 1.125rem;
     text-align: center;
-  }
-  .confirm {
-    border: 2px solid var(--latex-accent);
-    padding: 0.6rem;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-  }
-  .confirm p {
-    flex-basis: 100%;
-    margin: 0;
   }
   .withdraw {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.6rem;
     align-items: center;
+    gap: 8px 16px;
   }
-  @media (max-width: 620px) {
-    .grid {
-      grid-template-columns: 1fr;
-    }
+  .withdraw .help {
+    margin: 0;
+  }
+  @container (max-width: 559px) {
     .diff-row {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
     }
     .diff-row > div + div {
-      border-left: 0;
-      border-top: 1px dashed var(--latex-rule);
+      padding-top: 0;
     }
     .diff-row.head {
       display: none;
     }
+    .old::before,
+    .new::before {
+      margin-right: 6px;
+      font-family: var(--font-sans);
+      font-size: var(--text-xs);
+      color: var(--meta);
+    }
     .old::before {
-      content: "현행 ";
-      font-family: var(--font-mono);
-      font-size: 0.65rem;
-      color: var(--latex-muted);
+      content: "현행";
     }
     .new::before {
-      content: "개정 ";
-      font-family: var(--font-mono);
-      font-size: 0.65rem;
-      color: var(--latex-muted);
+      content: "개정";
+    }
+  }
+  @media (max-width: 599px) {
+    .body {
+      padding-top: 20px;
     }
   }
 </style>
