@@ -150,12 +150,15 @@
           {:else if column.id === "status"}
             {statusLabel(member.status)}
           {:else if column.id === "roles"}
-            {#each member.roles as role, index (`${role.term}-${role.title}`)}
-              {#if index > 0}<br />{/if}<span class="p-mono">{role.term}</span>
-              {role.title}
-            {:else}
-              <span class="muted">직책 없음</span>
-            {/each}
+            <span class="roles">
+              {#each member.roles as role (`${role.term}-${role.title}`)}
+                <span class="role"
+                  ><span class="p-mono">{role.term}</span> {role.title}</span
+                >
+              {:else}
+                <span class="muted">직책 없음</span>
+              {/each}
+            </span>
           {:else if column.id === "joined"}
             {member.joinedAt
               ? new Date(member.joinedAt).toLocaleDateString("ko-KR")
@@ -219,6 +222,15 @@
   }
   .muted {
     color: var(--meta);
+  }
+  .roles {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 12px;
+    min-width: 0;
+  }
+  .role {
+    white-space: nowrap;
   }
   .open-cell {
     display: inline-flex;
