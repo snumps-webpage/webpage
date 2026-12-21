@@ -28,8 +28,18 @@ import {
   dashboardProfileIssues,
   type DashboardActivityItem,
   type DashboardProfile,
+  type DashboardStanding,
+  type DashboardTodayItem,
 } from "$lib/domain/dashboard";
 import { formText } from "$lib/domain/form-data";
+import { REGULAR_RECORD_THRESHOLD } from "$lib/domain/member-activity";
+import type { PublicRecentSeminar } from "$lib/domain/public-content";
+import {
+  archiveList,
+  recentPublicSeminars,
+} from "$lib/server/public/archive-lists";
+import { memberActivityIndex } from "$lib/server/public/member-activity";
+import { todayCheckIns } from "$lib/server/services/dashboard-today";
 import type {
   Activity,
   Event,
@@ -63,6 +73,10 @@ export type DashboardData = {
     requestedAt: string;
   }[];
   myAttendanceStats: { total: number; attended: number };
+  /** 오늘(KST) 체크인할 수 있는 출석 이벤트 — 없으면 빈 배열(카드 없음). */
+  today: DashboardTodayItem[];
+  /** 회칙 지위와 활동 기록 수 — 회원 행이 없으면 null. */
+  standing: DashboardStanding | null;
   profile: DashboardProfile;
   semesters: string[];
   generatedAt: string;
@@ -162,6 +176,17 @@ async function assertLedgerTarget(eventId: string): Promise<void> {
   }
 }
 
+/**
+ * 게스트 첫 화면의 최근 세미나 — 공개 아카이브와 같은 기준(archive-lists.ts).
+ * 읽기에 실패하면 섹션만 빠지고 첫 화면은 그대로 열린다.
+ */
+async function guestRecentSeminars(): Promise<PublicRecentSeminar[]> {
+  const { items } = await archiveList("recent-seminars", () =>
+    recentPublicSeminars(4),
+  );
+  return items;
+}
+
 function buildDevDashboardPreview(semesterKey: string): DashboardData {
   const today = new Date();
   const toDate = (offsetDays: number) =>
@@ -225,6 +250,24 @@ function buildDevDashboardPreview(semesterKey: string): DashboardData {
     ],
     myStudies: [],
     pendingTransfers: [],
+    today: [
+      {
+        eventId: "preview-event-today",
+        title: "Topological String Field Theory",
+        type: "세미나",
+        startsAt: new Date(today.getTime() + 60 * 60 * 1000).toISOString(),
+        kind: "regular",
+        location: "27동 220호",
+        sessionNo: null,
+        speakerLine: "미리보기 발표자",
+        checkInPath: "/events/preview/preview",
+      },
+    ],
+    standing: {
+      standing: "associate",
+      records: 2,
+      threshold: REGULAR_RECORD_THRESHOLD,
+    },
     myAttendanceStats: {
       total: activities.length,
       attended: activities.filter((activity) => activity.attended).length,
@@ -260,6 +303,7 @@ export const load: PageServerLoad = async (event) => {
       currentSemesterKey: semester.key,
       isMember: true,
       application: null,
+      recentSeminars: [] as PublicRecentSeminar[],
       streamed: { dashboard: buildDevDashboardPreview(semester.key) },
     };
   }
@@ -270,6 +314,7 @@ export const load: PageServerLoad = async (event) => {
       isAdmin: false,
       semester: semester.name,
       currentSemesterKey: semester.key,
+      recentSeminars: await guestRecentSeminars(),
       streamed: { dashboard: null },
     };
   }
@@ -293,6 +338,7 @@ export const load: PageServerLoad = async (event) => {
         rawEvents,
         allEvents,
         allStudies,
+        activityIndex,
       ] = await Promise.all([
         getTable("members"),
         getDirectoryIndex(),
@@ -304,6 +350,9 @@ export const load: PageServerLoad = async (event) => {
         // 취소된 세미나는 회원 화면에서 사라진다 (services/visibility.ts).
         getMemberVisibleEvents(),
         getTable("studies"),
+        // 회칙 지위·기록 수 — 공개 명단·관리자 화면·자동 승급과 같은 집계.
+        // 위와 같은 표를 읽는다(같은 틱의 읽기는 한 번으로 묶인다) + 등록.
+        memberActivityIndex({ publicOnly: false }),
       ]);
       // S9: 재가입 회원의 과거(legacy) 기록 연결 — 본인 행의 legacyMemberId
       const memberRow =
@@ -324,6 +373,11 @@ export const load: PageServerLoad = async (event) => {
         allEvents.map((e) => [e.activityId, e]),
       );
       const now = new Date();
+      const mayParticipate = hasCapability(
+        member.capabilities,
+        CAPABILITIES.PARTICIPATE,
+      );
+      const record = memberRow ? activityIndex.of(memberRow) : null;
 
       // 취소는 세미나 행만 뒤집는다 — 신청 행은 "승인됨"인 채로 남는다. 발표자
       // 화면에는 "취소됨"으로 보여 준다(결정 2026-09-27, 예전의 "숨김"을 뒤집음).
@@ -361,7 +415,7 @@ export const load: PageServerLoad = async (event) => {
             myIds,
             member.memberId,
             now,
-            hasCapability(member.capabilities, CAPABILITIES.PARTICIPATE),
+            mayParticipate,
           ),
         );
       });
@@ -418,6 +472,22 @@ export const load: PageServerLoad = async (event) => {
           total: currentActivities.length,
           attended: currentActivities.filter((a) => a.attended).length,
         },
+        today: todayCheckIns({
+          events: allEvents,
+          activities: rawActivities,
+          seminars: allSeminars,
+          nameOf: (id) => directory.get(id)?.name,
+          myIds,
+          mayParticipate,
+          now,
+        }),
+        standing: record
+          ? {
+              standing: record.standing,
+              records: record.activity.records,
+              threshold: REGULAR_RECORD_THRESHOLD,
+            }
+          : null,
         profile: {
           name: member.name,
           department: memberRow?.department ?? "",
@@ -441,6 +511,8 @@ export const load: PageServerLoad = async (event) => {
     currentSemesterKey: semester.key,
     isMember: !!member,
     application: null,
+    // 회원이 아닌 로그인 사용자도 게스트 첫 화면을 본다.
+    recentSeminars: member ? [] : await guestRecentSeminars(),
     // Awaited, not streamed (W-21): an unsettled promise here makes the whole
     // response streamed, and Kit's streaming branch drops the status — which
     // silently turned every action failure on this page into a 200.

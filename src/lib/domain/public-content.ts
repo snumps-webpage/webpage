@@ -1,6 +1,7 @@
 import { compareSemesters } from "./semester-order";
 import { externalHref } from "./links";
 import type { ActivityType } from "$lib/constants";
+import type { SeminarKind } from "./seminars";
 
 export interface PublicFileReference {
   id: string;
@@ -87,34 +88,53 @@ export function filterPublicIndex(items: PublicIndexItem[], query: string) {
   );
 }
 
+/**
+ * 세미나 최신순 — 아카이브 목록과 첫 화면의 최근 세미나가 같은 순서를 쓴다.
+ * **하나의 키로** 정렬한다: 학기가 먼저, 같은 학기 안에서 날짜가 그다음.
+ *
+ * 예전에는 "둘 다 날짜가 있으면 날짜로, 아니면 학기로" 비교했는데, 그렇게 키를
+ * 섞으면 순서가 전이적이지 않다 — 날짜 없는 항목 하나만 끼어도 같은 목록이 입력
+ * 순서에 따라 다르게 정렬된다(그때 `Array.sort`의 결과는 엔진이 정한다).
+ */
+export function compareSeminarsNewestFirst(
+  a: { term: string; scheduledAt: string | null },
+  b: { term: string; scheduledAt: string | null },
+): number {
+  const byTerm = compareSemesters(b.term, a.term);
+  if (byTerm !== 0) return byTerm;
+  return (b.scheduledAt ?? "").localeCompare(a.scheduledAt ?? "", "ko-KR");
+}
+
+/**
+ * 첫 화면(게스트)의 최근 세미나 한 줄 — 공개 아카이브 목록과 같은 세미나만,
+ * 표시에 필요한 필드만 싣는다. 상세는 `/archive/seminars/[id]`.
+ */
+export interface PublicRecentSeminar {
+  id: string;
+  title: string;
+  term: string;
+  /** 정기/비정기, 기록이 없으면 null(이주분) */
+  kind: SeminarKind | null;
+  scheduledAt: string | null;
+  /** domain/speakers.ts speakerLine — 회원 발표자와 초청 연사 */
+  speakerLine: string;
+}
+
 export function seminarIndexItems(
   seminars: PublicSeminarRecord[],
 ): PublicIndexItem[] {
-  /**
-   * **하나의 키로** 정렬한다: 학기가 먼저, 같은 학기 안에서 날짜가 그다음.
-   *
-   * 예전에는 "둘 다 날짜가 있으면 날짜로, 아니면 학기로" 비교했는데, 그렇게 키를
-   * 섞으면 순서가 전이적이지 않다 — 날짜 없는 항목 하나만 끼어도 같은 목록이 입력
-   * 순서에 따라 다르게 정렬된다(그때 `Array.sort`의 결과는 엔진이 정한다).
-   */
-  return [...seminars]
-    .sort((a, b) => {
-      const byTerm = compareSemesters(b.term, a.term);
-      if (byTerm !== 0) return byTerm;
-      return (b.scheduledAt ?? "").localeCompare(a.scheduledAt ?? "", "ko-KR");
-    })
-    .map((seminar) => ({
-      id: seminar.id,
-      title: seminar.title,
-      eyebrow: formatArchiveTerm(seminar.term),
-      description: seminar.description,
-      metadata: [
-        seminar.speakerLine,
-        seminar.prerequisites,
-        seminar.location ?? "장소 기록 없음",
-      ],
-      href: `/archive/seminars/${encodeURIComponent(seminar.id)}`,
-    }));
+  return [...seminars].sort(compareSeminarsNewestFirst).map((seminar) => ({
+    id: seminar.id,
+    title: seminar.title,
+    eyebrow: formatArchiveTerm(seminar.term),
+    description: seminar.description,
+    metadata: [
+      seminar.speakerLine,
+      seminar.prerequisites,
+      seminar.location ?? "장소 기록 없음",
+    ],
+    href: `/archive/seminars/${encodeURIComponent(seminar.id)}`,
+  }));
 }
 
 export function studyIndexItems(

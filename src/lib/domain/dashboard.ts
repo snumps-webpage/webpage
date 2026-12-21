@@ -2,6 +2,8 @@ import { z } from "zod/v4";
 import { fieldIssues } from "$lib/domain/form-data";
 import { backgroundInput, phoneInput } from "$lib/domain/members";
 import type { ActivityType } from "$lib/constants";
+import type { SeminarKind } from "$lib/domain/seminars";
+import type { MemberStanding } from "$lib/domain/member-activity";
 
 export type DashboardActivityState =
   "available" | "applied" | "pending" | "attended" | "absent" | "scheduled";
@@ -18,6 +20,33 @@ export interface DashboardActivityItem {
   canApply: boolean;
   pendingAttendance: boolean;
   attended: boolean;
+}
+
+/**
+ * 대시보드 "오늘" 카드의 한 줄 — 오늘(KST) 체크인할 수 있는 출석 이벤트
+ * (server/services/dashboard-today.ts). `checkInPath`는 기존 체크인 페이지 주소다.
+ */
+export interface DashboardTodayItem {
+  eventId: string;
+  title: string;
+  type: ActivityType;
+  startsAt: string;
+  kind: SeminarKind | null;
+  location: string | null;
+  sessionNo: number | null;
+  speakerLine: string;
+  checkInPath: string;
+}
+
+/**
+ * 대시보드 방주의 회칙 지위 — 공개 명단·관리자 화면과 같은 집계
+ * (server/public/member-activity.ts `memberActivityIndex`). `records`는 회칙 활동
+ * 기록 수, `threshold`는 정회원 요건(REGULAR_RECORD_THRESHOLD).
+ */
+export interface DashboardStanding {
+  standing: MemberStanding;
+  records: number;
+  threshold: number;
 }
 
 export interface DashboardProfile {

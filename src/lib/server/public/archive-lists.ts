@@ -3,13 +3,17 @@ import type {
   PublicFileReference,
   PublicGalleryRecord,
   PublicProjectRecord,
+  PublicRecentSeminar,
   PublicSeminarRecord,
   PublicStudyRecord,
 } from "$lib/domain/public-content";
 import { thumbUrl } from "$lib/image";
 import { assetUrl } from "$lib/server/public/archive";
 import { getTable } from "$lib/server/data/tables";
-import { hiddenActivityIdsOf } from "$lib/server/services/visibility";
+import {
+  hiddenActivityIds,
+  hiddenActivityIdsOf,
+} from "$lib/server/services/visibility";
 import {
   getDirectoryIndex,
   getMemberDirectory,
@@ -20,6 +24,7 @@ import {
 } from "$lib/server/core/semester";
 import type { Seminar, Study } from "$lib/server/data/schemas";
 import { speakerDisplay, speakerLine } from "$lib/domain/speakers";
+import { compareSeminarsNewestFirst } from "$lib/domain/public-content";
 
 /**
  * 공개 아카이브 목록(PUB-09~13). 페이지마다 자기 목록만 읽고 싣는다 —
@@ -94,13 +99,59 @@ export async function publicSeminars(): Promise<PublicSeminarRecord[]> {
       speakerLine: speakerLine(
         speakerDisplay(s, (id) => directory.get(id)?.name),
       ),
-      // 세미나가 확정한 일정이 먼저 — 활동 날짜는 그것이 없을 때만.
-      scheduledAt:
-        s.schedule?.startsAt ??
-        ((s.activityId && activityStart.get(s.activityId)) || null),
+      scheduledAt: seminarStart(s, activityStart),
       // 장소는 세미나의 확정 일정에만 있다(활동·이벤트에는 자리가 없다).
       location: s.schedule?.location ?? null,
       files: s.materials.map(fileReference),
+    }));
+}
+
+/** 세미나가 확정한 일정이 먼저 — 활동 날짜는 그것이 없을 때만. */
+function seminarStart(
+  s: Seminar,
+  activityStart: ReadonlyMap<string, string>,
+): string | null {
+  return (
+    s.schedule?.startsAt ??
+    ((s.activityId && activityStart.get(s.activityId)) || null)
+  );
+}
+
+/**
+ * 첫 화면(게스트)의 최근 세미나 `limit`개 — 아카이브 목록(`publicSeminars`)과
+ * 같은 기준(공개된 것만, `published`)에 회원 면의 숨김 규칙(`hiddenActivityIds`:
+ * 출석 이벤트가 모두 취소된 활동)을 더하고, 같은 순서(`compareSeminarsNewestFirst`)로
+ * 앞에서 자른다. 가장 많이 열리는 페이지라 소개글·자료는 싣지 않고, 발표자
+ * 이름은 자른 몇 개에만 푼다.
+ */
+export async function recentPublicSeminars(
+  limit = 4,
+): Promise<PublicRecentSeminar[]> {
+  const [seminars, activities, hidden, directory] = await Promise.all([
+    getTable("seminars"),
+    getTable("activities"),
+    hiddenActivityIds(),
+    getDirectoryIndex(),
+  ]);
+  const activityStart = new Map(activities.map((a) => [a.id, a.date.start]));
+  return published(seminars)
+    .filter((s) => !(s.activityId && hidden.has(s.activityId)))
+    .map((s) => ({
+      s,
+      term: s.semester,
+      scheduledAt: seminarStart(s, activityStart),
+    }))
+    .sort(compareSeminarsNewestFirst)
+    .slice(0, limit)
+    .map(({ s, scheduledAt }) => ({
+      id: s.id,
+      title: s.title,
+      term: s.semester,
+      kind: s.kind,
+      scheduledAt,
+      speakerLine: speakerLine(
+        speakerDisplay(s, (id) => directory.get(id)?.name),
+      ),
     }));
 }
 
