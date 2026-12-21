@@ -394,7 +394,6 @@ describe("member dashboard: today", () => {
       expect(today).toEqual([
         expect.objectContaining({
           eventId: "ev-t",
-          checkInPath: "/events/path-ev-t/code-ev-t",
         }),
       ]);
     }

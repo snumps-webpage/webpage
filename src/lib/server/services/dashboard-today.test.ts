@@ -123,7 +123,7 @@ describe("todayCheckIns", () => {
     expect(ids(result)).toEqual(["todo"]);
   });
 
-  it("links to the existing check-in page and resolves speakers as that page does", () => {
+  it("resolves speakers as the check-in page does and never carries its address", () => {
     const now = new Date("2026-12-21T10:00:00+09:00");
     const seminar = {
       id: "s1",
@@ -150,17 +150,19 @@ describe("todayCheckIns", () => {
       ],
     });
     expect(semItem).toMatchObject({
-      checkInPath: "/events/path-sem/code-sem",
       kind: "regular",
       location: "27동 220호",
       speakerLine: "이발표, 홍길동 (KAIST, 초청)",
     });
     expect(studyItem).toMatchObject({
-      checkInPath: "/events/path-study/code-study",
       kind: null,
       location: null,
       sessionNo: 3,
       speakerLine: "김수학",
     });
+    // PRES-04: the check-in address is the presenter's at-venue secret.
+    for (const item of [semItem, studyItem]) {
+      expect(JSON.stringify(item)).not.toMatch(/code-|attendCode|\/events\//);
+    }
   });
 });

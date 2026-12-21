@@ -24,7 +24,7 @@ export interface DashboardActivityItem {
 
 /**
  * 대시보드 "오늘" 카드의 한 줄 — 오늘(KST) 체크인할 수 있는 출석 이벤트
- * (server/services/dashboard-today.ts). `checkInPath`는 기존 체크인 페이지 주소다.
+ * (server/services/dashboard-today.ts). 체크인 주소(숨긴 링크)는 싣지 않는다.
  */
 export interface DashboardTodayItem {
   eventId: string;
@@ -35,7 +35,6 @@ export interface DashboardTodayItem {
   location: string | null;
   sessionNo: number | null;
   speakerLine: string;
-  checkInPath: string;
 }
 
 /**

@@ -260,7 +260,6 @@ function buildDevDashboardPreview(semesterKey: string): DashboardData {
         location: "27동 220호",
         sessionNo: null,
         speakerLine: "미리보기 발표자",
-        checkInPath: "/events/preview/preview",
       },
     ],
     standing: {

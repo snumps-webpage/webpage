@@ -85,7 +85,6 @@ const todayItem = (
   location: "27동 220호",
   sessionNo: null,
   speakerLine: "김수학",
-  checkInPath: "/events/p1/c1",
   ...over,
 });
 
@@ -102,20 +101,20 @@ describe("dashboard 오늘", () => {
             kind: null,
             location: null,
             sessionNo: 3,
-            checkInPath: "/events/p2/c2",
           }),
         ],
       },
     }).body;
     expect(body).toContain('aria-label="오늘"');
-    expect(article(body, "Topological")).toContain('href="/events/p1/c1"');
+    // The check-in address is the presenter's at-venue secret (PRES-04):
+    // the card says where to get it and links nowhere.
+    expect(body).not.toContain('href="/events/');
     expect(article(body, "Topological")).toContain(
       "오늘 · 오후 07:00 · 27동 220호",
     );
     expect(article(body, "Topological")).toContain("정기 세미나 · 김수학");
-    expect(article(body, "해석학 스터디")).toContain('href="/events/p2/c2"');
     expect(article(body, "해석학 스터디")).toContain("스터디 3회차");
-    expect(body.match(/출석 체크인/g)).toHaveLength(2);
+    expect(body.match(/현장에서 발표자가 알려 주는 링크/g)).toHaveLength(2);
   });
 });
 

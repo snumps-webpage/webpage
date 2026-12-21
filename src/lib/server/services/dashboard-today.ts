@@ -16,8 +16,9 @@ function kstDay(instant: string | Date): string {
  * `getMemberVisibleEvents()`의 결과여야 한다 — 취소·숨김 제외), 체크인 서비스와
  * 같은 열림 판정(`effectiveStatus === "active"`), PARTICIPATE 권한
  * (`/(member)/events/[id]/[type]`의 가드, `mayParticipate`). 이미 출석 명단에
- * 오른 활동은 뺀다. 버튼은 기존 체크인 페이지(`/events/<pathId>/<attendCode>`)로
- * 간다 — 발표자 화면(PRES-04)이 공유하는 바로 그 주소다.
+ * 오른 활동은 뺀다. 체크인 주소(`/events/<pathId>/<attendCode>`)는 싣지 않는다 —
+ * 발표자가 현장에서만 나눠 주는 숨긴 링크(PRES-04)라서, 대시보드에 띄우면 현장에
+ * 없는 회원도 체크인할 수 있게 된다(2026-12-21 사용자 결정: 안내만).
  *
  * 표를 새로 읽지 않는다 — 대시보드 로드가 이미 읽은 행을 받는다.
  */
@@ -63,7 +64,6 @@ export function todayCheckIns(input: {
             input.nameOf,
           ),
         ),
-        checkInPath: `/events/${e.pathId}/${e.attendCode}`,
       };
     });
 }

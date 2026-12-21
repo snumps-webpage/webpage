@@ -1,14 +1,12 @@
 <script lang="ts">
-  import Button from "$lib/components/paper/Button.svelte";
   import { formatKstTime } from "$lib/domain/date-format";
   import type { DashboardTodayItem } from "$lib/domain/dashboard";
 
   /**
    * "오늘" — today's (KST) events the member can check in to now
-   * (server/services/dashboard-today.ts). The button is a plain link to the
-   * existing check-in page (`/events/<pathId>/<attendCode>`), the same address
-   * the presenter screen shares; the check-in itself happens there. The parent
-   * renders nothing when the list is empty.
+   * (server/services/dashboard-today.ts). No check-in link: that address is
+   * the presenter's at-venue secret (PRES-04), so the card only says where to
+   * get it. The parent renders nothing when the list is empty.
    */
   let { items }: { items: DashboardTodayItem[] } = $props();
 
@@ -35,11 +33,9 @@
       </p>
       <h2 class="today-title">{item.title}</h2>
       <p class="today-detail">{detail(item)}</p>
-      <Button href={item.checkInPath} variant="primary" class="today-action"
-        >출석 체크인<span class="p-visually-hidden">
-          — {item.title}</span
-        ></Button
-      >
+      <p class="today-how">
+        출석 체크인은 현장에서 발표자가 알려 주는 링크로 합니다.
+      </p>
     </article>
   {/each}
 </section>
@@ -73,8 +69,13 @@
     font-size: 0.875rem;
     color: var(--ink-3);
   }
-  .today-item :global(.today-action) {
-    margin-top: 18px;
+  .today-how {
+    margin: 14px 0 0;
+    padding-left: 10px;
+    border-left: 2px solid var(--accent);
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
+    color: var(--ink-2);
   }
   @media (max-width: 599px) {
     .today-item {
@@ -82,9 +83,6 @@
     }
     .today-title {
       font-size: 1.25rem;
-    }
-    .today-item :global(.today-action) {
-      width: 100%;
     }
   }
 </style>
