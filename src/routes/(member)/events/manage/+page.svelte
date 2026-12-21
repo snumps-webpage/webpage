@@ -5,8 +5,10 @@
   import { untrack } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
   import CopyButton from "$lib/components/CopyButton.svelte";
-  import ManuscriptHeader from "$lib/components/ManuscriptHeader.svelte";
-  import { MANUSCRIPT } from "$lib/constants";
+  import MemberPage from "$lib/components/account/MemberPage.svelte";
+  import Notice from "$lib/components/paper/Notice.svelte";
+  import SectionHeading from "$lib/components/paper/SectionHeading.svelte";
+  import Tag from "$lib/components/paper/Tag.svelte";
   import { formatKstSchedule } from "$lib/domain/date-format";
   import type { PresenterAttendanceOperationResult } from "$lib/domain/attendance";
 
@@ -134,37 +136,40 @@
   <meta name="robots" content="noindex" />
 </svelte:head>
 
-<article class="paper-document presenter-register">
-  <ManuscriptHeader
-    title="세미나 출석 관리"
-    subtitle="Presenter Attendance Register"
-    figure={MANUSCRIPT.FIGURES.PRESENTER_ATTENDANCE}
-  />
-
+<MemberPage title="세미나 출석 관리" meta="발표자 · 신청자 출석부">
   {#if notice}
-    <div class="notice" data-tone={notice.tone} role="status">
+    <Notice
+      tone={notice.tone === "error" ? "error" : "success"}
+      role="status"
+      class="manage-notice"
+    >
       <p>{notice.message}</p>
-      <button aria-label="알림 닫기" onclick={() => (notice = null)}>×</button>
-    </div>
+      <button
+        type="button"
+        class="notice-close"
+        aria-label="알림 닫기"
+        onclick={() => (notice = null)}>×</button
+      >
+    </Notice>
   {/if}
 
   {#if !management}
-    <section class="empty-sheet">
-      <p class="section-index">No Assigned Events</p>
-      <h1>발표자로 배정된 공개 세미나가 없습니다.</h1>
+    <section class="empty-sheet" aria-labelledby="empty-heading">
+      <h2 id="empty-heading">발표자로 배정된 공개 세미나가 없습니다.</h2>
       <p>
         세미나가 승인·일정 공개된 뒤 본인이 발표자로 등록되면 이곳에서 신청자
         출석과 공유 링크를 관리할 수 있습니다.
       </p>
       <div class="empty-actions">
-        <a class="paper-btn primary" href="/seminar/apply">세미나 신청</a>
-        <a class="paper-btn" href="/">대시보드</a>
+        <a class="p-btn p-btn--primary" href="/seminar/apply">세미나 신청</a>
+        <a class="p-btn" href="/">대시보드</a>
       </div>
     </section>
   {:else}
     <div class="event-toolbar">
-      <label for="event-selector">관리할 세미나</label>
+      <label class="p-label" for="event-selector">관리할 세미나</label>
       <select
+        class="p-select"
         id="event-selector"
         value={management.selectedEvent.id}
         onchange={(event) => switchEvent(event.currentTarget.value)}
@@ -177,29 +182,33 @@
       </select>
     </div>
 
-    <section class="event-index">
-      <div class="title-cell">
-        <span>Seminar</span>
-        <strong>{management.selectedEvent.title}</strong>
-      </div>
-      <div>
-        <span>상태</span><strong
-          >{statusLabel(management.selectedEvent.status)}</strong
-        >
-      </div>
-      <div>
-        <span>선택</span><strong
-          >{selectedCount} / {management.applicants.length}</strong
-        >
-      </div>
-    </section>
-
-    <section class="schedule-line">
-      <div>
-        <span>일시</span><strong
-          >{formatDate(management.selectedEvent.date)}</strong
-        >
-      </div>
+    <section class="event-index" aria-label="선택한 세미나">
+      <p class="p-item__title event-title">{management.selectedEvent.title}</p>
+      <dl class="event-facts">
+        <div>
+          <dt>일시</dt>
+          <dd>{formatDate(management.selectedEvent.date)}</dd>
+        </div>
+        <div>
+          <dt>상태</dt>
+          <dd>
+            <Tag
+              tone={management.selectedEvent.status === "active"
+                ? "accent"
+                : management.selectedEvent.status === "cancelled"
+                  ? "muted"
+                  : "neutral"}
+              >{statusLabel(management.selectedEvent.status)}</Tag
+            >
+          </dd>
+        </div>
+        <div>
+          <dt>선택</dt>
+          <dd class="p-mono">
+            {selectedCount} / {management.applicants.length}
+          </dd>
+        </div>
+      </dl>
       {#if management.selectedEvent.canCancel && management.selectedEvent.seminarId}
         <form
           method="POST"
@@ -240,7 +249,7 @@
           />
           <button
             type="submit"
-            class="paper-btn small danger"
+            class="p-btn p-btn--sm p-btn--danger"
             disabled={processing}
             onclick={(event) => {
               if (
@@ -257,17 +266,16 @@
     </section>
 
     {#if management.selectedEvent.seminarId && !management.selectedEvent.canCancel}
-      <p class="cancel-note">
+      <p class="p-hint cancel-note">
         이미 시작된 세미나는 개설자가 취소할 수 없습니다. 취소가 필요하면
         운영진에게 요청해 주세요.
       </p>
     {/if}
 
-    <aside class="merge-note">
-      <strong>병합 저장</strong>
+    <Notice title="병합 저장" class="merge-note">
       신청자 명부만 수정합니다. 공유 링크 등 다른 경로로 출석한 {management.nonApplicantAttendanceCount}명의
       기록은 저장 후에도 보존됩니다.
-    </aside>
+    </Notice>
 
     <form
       method="POST"
@@ -306,46 +314,44 @@
       }}
     >
       <input type="hidden" name="eventId" value={management.selectedEvent.id} />
-      <div class="register-heading">
-        <div>
-          <p>Applicant Register</p>
-          <h2>신청자 명부</h2>
-        </div>
-        <button type="button" class="paper-btn small" onclick={toggleAll}>
+      <div class="p-section__head register-heading">
+        <SectionHeading number="§1" size="md">신청자 명부</SectionHeading>
+        <button type="button" class="p-btn p-btn--sm" onclick={toggleAll}>
           {allSelected ? "전체 해제" : "전체 선택"}
         </button>
       </div>
 
-      <div class="attendance-list">
+      <ul class="attendance-list">
         {#each management.applicants as member, index (member.id)}
-          <label
-            class="attendance-row"
-            class:checked={selectedIds.has(member.id)}
-          >
-            <span class="row-index">{String(index + 1).padStart(2, "0")}</span>
-            <input
-              type="checkbox"
-              name="attendeeIds"
-              value={member.id}
-              checked={selectedIds.has(member.id)}
-              onchange={(event) =>
-                setSelected(member.id, event.currentTarget.checked)}
-            />
-            <span class="check-mark" aria-hidden="true"
-              >{selectedIds.has(member.id) ? "✓" : ""}</span
+          <li>
+            <label
+              class="attendance-row"
+              class:checked={selectedIds.has(member.id)}
             >
-            <span class="member-name">{member.name}</span>
-            <span class="member-department">{member.department}</span>
-            <span class="checkin-source">{attendanceSourceLabel(member)}</span>
-          </label>
+              <span class="row-index">{String(index + 1).padStart(2, "0")}</span
+              >
+              <input
+                type="checkbox"
+                name="attendeeIds"
+                value={member.id}
+                checked={selectedIds.has(member.id)}
+                onchange={(event) =>
+                  setSelected(member.id, event.currentTarget.checked)}
+              />
+              <span class="member-name">{member.name}</span>
+              <span class="member-department">{member.department}</span>
+              <span class="checkin-source">{attendanceSourceLabel(member)}</span
+              >
+            </label>
+          </li>
         {:else}
-          <p class="empty-row">신청자가 없습니다.</p>
+          <li class="p-empty empty-row">신청자가 없습니다.</li>
         {/each}
-      </div>
+      </ul>
 
       <div class="register-actions">
         <div class="share-link">
-          <span>참여자용 출석 링크</span>
+          <span class="p-label">참여자용 출석 링크</span>
           <code>{management.selectedEvent.attendPath}</code>
           <div class="share-actions">
             <CopyButton
@@ -353,306 +359,245 @@
               title="출석 링크 복사"
             />
             <a
-              class="paper-btn small"
+              class="p-btn p-btn--sm"
               href={management.selectedEvent.attendPath}
               target="_blank">열기</a
             >
           </div>
         </div>
-        <button class="paper-btn primary" disabled={processing}>
+        <button class="p-btn p-btn--primary" disabled={processing}>
           {processing ? "저장 중…" : `${selectedCount}명 출석 저장`}
         </button>
       </div>
     </form>
   {/if}
-</article>
+</MemberPage>
 
 <style>
-  .presenter-register {
-    width: min(100%, 980px);
-  }
-  .event-toolbar {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: center;
-    gap: 0.65rem;
-    margin-bottom: 0.85rem;
-  }
-  .event-toolbar label,
-  .event-index span,
-  .schedule-line span,
-  .register-heading p,
-  .share-link > span,
-  .section-index {
-    color: var(--latex-muted);
-    font: 700 0.58rem/1.2 var(--font-mono);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
-  select {
-    width: 100%;
-    min-height: 2.65rem;
-    padding: 0.55rem 0.7rem;
-    border: 1px solid var(--latex-rule);
-    background: var(--latex-bg);
-    color: var(--latex-text);
-  }
-  .event-index {
-    display: grid;
-    grid-template-columns: 2fr 0.7fr 0.7fr;
-    border: 1px solid var(--latex-rule);
-  }
-  .event-index > div,
-  .schedule-line > div {
-    min-width: 0;
-    display: grid;
-    gap: 0.18rem;
-    padding: 0.65rem 0.75rem;
-    border-right: 1px solid var(--latex-rule);
-  }
-  .event-index > div:last-child,
-  .schedule-line > div:last-child {
-    border-right: 0;
-  }
-  .event-index strong,
-  .schedule-line strong {
-    overflow-wrap: anywhere;
-    font-size: 0.78rem;
-    font-weight: 560;
-  }
-  .schedule-line {
-    display: grid;
-    grid-template-columns: 1fr;
-    border: 1px solid var(--latex-rule);
-    border-top: 0;
-  }
-  .cancel-note {
-    margin: 0;
-    padding-left: 0.55rem;
-    border-left: 2px solid var(--latex-rule);
-    color: var(--latex-muted);
-    font-size: 0.75rem;
-    line-height: 1.55;
-  }
-
-  .schedule-line form {
-    display: flex;
-    justify-content: flex-end;
-    margin: 0;
-    padding: 0.5rem 0.75rem;
-    border-top: 1px solid var(--latex-rule);
-  }
-
-  .merge-note {
-    margin: 0.8rem 0;
-    padding: 0.7rem 0.8rem;
-    border-left: 3px solid var(--latex-accent);
-    background: color-mix(in srgb, var(--latex-accent) 4%, transparent);
-    color: var(--latex-muted);
-    font-size: 0.75rem;
-    line-height: 1.6;
-  }
-  .merge-note strong {
-    color: var(--latex-text);
-    margin-right: 0.4rem;
-  }
-  .notice {
-    margin-bottom: 0.75rem;
-    font-size: 0.76rem;
-  }
-  .notice[data-tone="error"] {
-    border-left-color: var(--color-danger-text);
-    color: var(--color-danger-text);
-  }
-  form {
-    border: 1px solid var(--latex-rule);
-  }
-  .register-heading {
-    display: flex;
+  :global(.manage-notice) {
+    display: flex !important;
     align-items: center;
     justify-content: space-between;
-    gap: 0.8rem;
-    padding: 0.7rem 0.8rem;
-    border-bottom: 2px solid var(--latex-rule);
+    gap: 8px;
+    margin-bottom: 20px !important;
+    padding-block: 4px !important;
   }
-  .register-heading p,
-  .register-heading h2 {
-    margin: 0;
-  }
-  .register-heading h2 {
-    margin-top: 0.15rem;
-    font-size: 1.05rem;
-    font-weight: 560;
-  }
-  .attendance-list {
-    padding: 0.45rem;
-  }
-  .attendance-row {
-    display: grid;
-    grid-template-columns:
-      2rem 1.2rem 1.2rem minmax(7rem, 1fr) minmax(8rem, 1fr)
-      auto;
-    align-items: center;
-    min-height: 3.1rem;
-    border-bottom: 1px solid var(--latex-rule);
+
+  .notice-close {
+    flex: none;
+    width: var(--touch);
+    min-height: var(--touch);
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font-family: var(--font-sans);
+    font-size: 1.1rem;
     cursor: pointer;
   }
-  .attendance-row:last-child {
-    border-bottom: 0;
-  }
-  .attendance-row.checked {
-    background: color-mix(in srgb, var(--latex-text) 4%, transparent);
-  }
-  .attendance-row input {
-    position: absolute;
-    opacity: 0;
-    pointer-events: none;
-  }
-  .row-index,
-  .checkin-source {
-    color: var(--latex-muted);
-    font: 0.58rem/1.2 var(--font-mono);
-  }
-  .check-mark {
-    width: 1rem;
-    height: 1rem;
-    display: grid;
-    place-items: center;
-    border: 1px solid var(--latex-rule);
-    font-size: 0.7rem;
-  }
-  .member-name {
-    font-size: 0.8rem;
-    font-weight: 650;
-  }
-  .member-department {
-    color: var(--latex-muted);
-    font-size: 0.72rem;
-  }
-  .checkin-source {
-    justify-self: end;
-    padding-right: 0.35rem;
-  }
-  .empty-row {
-    margin: 0;
-    padding: 1rem;
-    color: var(--latex-muted);
-    text-align: center;
-    font-size: 0.75rem;
-  }
-  .register-actions {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 0.8rem;
-    align-items: end;
-    padding: 0.8rem;
-    border-top: 2px solid var(--latex-rule);
-  }
-  .share-link {
-    min-width: 0;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 0.25rem 0.5rem;
-  }
-  .share-link > span,
-  .share-link code {
-    grid-column: 1;
-  }
-  .share-link code {
-    min-width: 0;
-    overflow-wrap: anywhere;
-    font-size: 0.67rem;
-  }
-  .share-actions {
-    grid-column: 2;
-    grid-row: 1 / span 2;
-    display: flex;
-    align-items: center;
-    gap: 0.35rem;
-  }
+
   .empty-sheet {
-    padding: clamp(1rem, 4vw, 1.5rem);
-    border: 1px solid var(--latex-rule);
+    max-width: 40rem;
   }
-  .empty-sheet h1 {
-    margin: 0.4rem 0;
+
+  .empty-sheet h2 {
+    margin: 0;
+    font-family: var(--font-serif);
     font-size: 1.25rem;
-    font-weight: 560;
+    font-weight: 600;
+    line-height: 1.5;
   }
-  .empty-sheet > p:last-of-type {
-    color: var(--latex-muted);
-    font-size: 0.78rem;
+
+  .empty-sheet p {
+    margin: 10px 0 0;
+    font-family: var(--font-sans);
+    font-size: 0.9375rem;
     line-height: 1.7;
+    color: var(--ink-2);
   }
+
   .empty-actions {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.5rem;
-    margin-top: 1rem;
+    gap: 10px;
+    margin-top: 20px;
   }
-  @media (max-width: 700px) {
-    .event-toolbar {
-      grid-template-columns: 1fr;
-    }
-    .event-index {
-      grid-template-columns: 1fr 1fr;
-    }
-    .event-index .title-cell {
-      grid-column: 1 / -1;
-      border-right: 0;
-      border-bottom: 1px solid var(--latex-rule);
-    }
-    .schedule-line {
-      grid-template-columns: 1fr;
-    }
-    .schedule-line > div {
-      border-right: 0;
-      border-bottom: 1px solid var(--latex-rule);
-    }
-    .schedule-line > div:last-child {
-      border-bottom: 0;
-    }
+
+  .event-toolbar {
+    max-width: 32rem;
+    margin-bottom: 20px;
+  }
+
+  .event-index {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px 24px;
+    padding: 16px 0;
+    border-top: 1px solid var(--rule);
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .event-title {
+    flex-basis: 100%;
+  }
+
+  .event-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 32px;
+    margin: 0;
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
+  }
+
+  .event-facts dt {
+    font-size: var(--text-xs);
+    color: var(--meta);
+  }
+
+  .event-facts dd {
+    margin: 2px 0 0;
+    color: var(--ink);
+  }
+
+  .event-index form {
+    margin: 0;
+  }
+
+  .cancel-note {
+    margin-top: 10px;
+  }
+
+  :global(.merge-note) {
+    margin: 20px 0 28px !important;
+  }
+
+  .register-heading {
+    margin-bottom: 10px;
+  }
+
+  .attendance-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-top: 2px solid var(--rule-strong);
+    border-bottom: 2px solid var(--rule-strong);
+  }
+
+  .attendance-list li + li {
+    border-top: 1px solid var(--rule-row);
+  }
+
+  .attendance-row {
+    display: grid;
+    grid-template-columns: 2rem 18px minmax(0, 1fr) minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    min-height: 52px;
+    padding: 6px 0;
+    font-family: var(--font-sans);
+    cursor: pointer;
+  }
+
+  .attendance-row.checked {
+    box-shadow: inset 2px 0 0 var(--accent);
+  }
+
+  .attendance-row input {
+    width: 18px;
+    height: 18px;
+    min-height: 0;
+    margin: 0;
+    accent-color: var(--accent);
+  }
+
+  .row-index {
+    padding-left: 8px;
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    color: var(--section-no);
+  }
+
+  .member-name {
+    font-family: var(--font-serif);
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  .member-department {
+    font-size: var(--text-sm);
+    color: var(--ink-3);
+  }
+
+  .checkin-source {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    color: var(--ink-3);
+  }
+
+  .empty-row {
+    text-align: center;
+  }
+
+  .register-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    justify-content: space-between;
+    gap: 16px;
+    margin-top: 20px;
+  }
+
+  .share-link {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .share-link .p-label {
+    flex-basis: 100%;
+    margin: 0;
+  }
+
+  code {
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+    color: var(--ink-2);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .share-actions {
+    display: flex;
+    gap: 8px;
+  }
+
+  @media (max-width: 599px) {
     .attendance-row {
-      grid-template-columns: 1.6rem 1.1rem minmax(5rem, 1fr) auto;
-      gap: 0.3rem;
-      padding: 0.45rem 0.2rem;
+      grid-template-columns: 1.75rem 18px minmax(0, 1fr) auto;
+      row-gap: 0;
     }
-    .attendance-row .check-mark {
-      grid-column: 2;
-    }
-    .attendance-row .member-name {
-      grid-column: 3;
-    }
+
     .member-department {
-      grid-column: 3;
+      grid-column: 3 / -1;
       grid-row: 2;
     }
+
     .checkin-source {
       grid-column: 4;
-      grid-row: 1 / span 2;
+      grid-row: 1;
     }
-    .attendance-row input {
-      display: none;
-    }
-    .register-actions {
-      grid-template-columns: 1fr;
-    }
-    .register-actions > :global(.paper-btn) {
-      width: 100%;
-    }
-  }
-  @media (max-width: 430px) {
-    .share-link {
-      grid-template-columns: 1fr;
-    }
-    .share-actions {
-      grid-column: 1;
-      grid-row: auto;
-      justify-content: stretch;
-    }
-    .share-actions :global(.paper-btn) {
-      flex: 1;
-      text-align: center;
+
+    .register-actions > button {
+      flex: 1 1 100%;
     }
   }
 </style>
