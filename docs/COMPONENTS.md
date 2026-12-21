@@ -48,7 +48,8 @@
 ## 3. 영역별
 
 - **dashboard/** — `GuestLanding`(비로그인 `/`, 종이 디자인), `DashboardWorkSummary`(인계 제안, `children` 자리, §2 내 스터디·§3 개설 신청),
-  `DashboardProfilePanel`(내 정보 수정), `DashboardActivityLedger`(학기·종류 필터, 참가 신청·취소).
+  `DashboardProfilePanel`(내 정보 수정), `DashboardActivityLedger`(학기·종류 필터, 참가 신청·취소),
+  `DashboardToday`(오늘 체크인할 이벤트 — 기존 체크인 페이지 링크), `DashboardStanding`(방주의 회칙 지위·정회원까지 진행).
 - **admin/** — 큐: `AdminApplicationQueue`, `AdminAttendanceQueue`, `AdminEventLedger`, `AdminReviewInbox`.
   기록 편집: `AdminSeminarRecordEditor`, `AdminStudyRecordEditor`, `MemberRecordSections`, `AdminDirectUploadForm`.
   세미나 수명주기: `SeminarReviewCard`, `SeminarScheduleDialog`, `SeminarPublicationCard`. 탐색: `AdminSectionNav`.
