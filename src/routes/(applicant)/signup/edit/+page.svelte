@@ -3,9 +3,9 @@
   import { actionErrorText } from "$lib/domain/api";
   import SignupMetadataFields from "$lib/components/signup/SignupMetadataFields.svelte";
   import SignupContactFields from "$lib/components/signup/SignupContactFields.svelte";
-  import ManuscriptHeader from "$lib/components/ManuscriptHeader.svelte";
   import SuccessScreen from "$lib/components/SuccessScreen.svelte";
-  import { MANUSCRIPT } from "$lib/constants";
+  import MemberPage from "$lib/components/account/MemberPage.svelte";
+  import Notice from "$lib/components/paper/Notice.svelte";
 
   let { data, form } = $props();
   let submitting = $state(false);
@@ -21,17 +21,11 @@
   let issues = $derived(getIssues(form));
 </script>
 
-<article class="paper-document">
-  <ManuscriptHeader
-    title="가입 신청 수정 원고"
-    subtitle="Revision Draft"
-    figure={MANUSCRIPT.FIGURES.REVISION}
-  />
-
+<MemberPage title="가입 신청 수정 원고" meta="회원 등록 · 승인 전 신청 수정">
   {#if form?.error}
-    <p class="paper-status-note error">
-      {actionErrorText(form, "저장하지 못했습니다.")}
-    </p>
+    <Notice tone="error" role="alert" class="page-note">
+      <p>{actionErrorText(form, "저장하지 못했습니다.")}</p>
+    </Notice>
   {/if}
 
   {#if form?.success}
@@ -45,17 +39,15 @@
       buttonLabel="메인으로 이동"
     />
   {:else if !data.application}
-    <ol class="paper-sections">
-      <li class="paper-section">
-        <h2 class="paper-section-title">Application Status</h2>
-        <p class="paper-hint">수정할 가입 신청이 없습니다.</p>
-        <div class="paper-actions">
-          <a href="/signup" class="paper-btn primary">새 신청서 열기</a>
-        </div>
-      </li>
-    </ol>
+    <Notice title="수정할 신청 없음">
+      <p>수정할 가입 신청이 없습니다.</p>
+    </Notice>
+    <p class="new-application">
+      <a href="/signup" class="p-btn p-btn--primary">새 신청서 열기</a>
+    </p>
   {:else}
     <form
+      class="p-form signup-form"
       method="POST"
       use:enhance={() => {
         submitting = true;
@@ -66,25 +58,27 @@
       }}
     >
       <input type="hidden" name="id" value={data.application?.id} />
-      <ol class="paper-sections">
-        <SignupMetadataFields
-          name={data.parsedInfo.name}
-          department={data.parsedInfo.department}
-          email={data.user?.email ?? ""}
-        />
-        <SignupContactFields
-          title="Revision Fields"
-          phone={data.application?.phone}
-          studentId={data.application?.studentId}
-          background={data.application?.background}
-          {issues}
-        />
-      </ol>
-      <div class="paper-actions">
-        <button type="submit" class="paper-btn primary" disabled={submitting}>
+      <SignupMetadataFields
+        name={data.parsedInfo.name}
+        department={data.parsedInfo.department}
+        email={data.user?.email ?? ""}
+      />
+      <SignupContactFields
+        title="수정할 항목"
+        phone={data.application?.phone}
+        studentId={data.application?.studentId}
+        background={data.application?.background}
+        {issues}
+      />
+      <div class="p-form-actions">
+        <button
+          type="submit"
+          class="p-btn p-btn--primary p-btn--lg"
+          disabled={submitting}
+        >
           {submitting ? "처리 중..." : "수정하기"}
         </button>
-        <a href="/" class="paper-btn secondary">취소</a>
+        <a href="/" class="p-btn p-btn--lg">취소</a>
       </div>
     </form>
     <form
@@ -104,33 +98,41 @@
       }}
     >
       <input type="hidden" name="id" value={data.application?.id} />
-      <button class="paper-btn danger" disabled={withdrawing}
+      <button class="p-btn p-btn--danger" disabled={withdrawing}
         >{withdrawing ? "처리 중..." : "가입 신청 철회"}</button
       >
-      <p>철회하면 대기 중인 신청과 입력한 연락처·배경지식이 즉시 삭제됩니다.</p>
+      <p class="p-hint">
+        철회하면 대기 중인 신청과 입력한 연락처·배경지식이 즉시 삭제됩니다.
+      </p>
     </form>
   {/if}
-</article>
+</MemberPage>
 
 <style>
+  :global(.page-note) {
+    margin-bottom: 24px !important;
+  }
+  .signup-form,
   .withdraw-form {
-    display: grid;
-    justify-items: end;
-    gap: 0.35rem;
-    margin-top: 0.9rem;
-    padding-top: 0.75rem;
-    border-top: 1px solid var(--latex-rule);
+    max-width: 48rem;
+  }
+  .new-application {
+    margin: 20px 0 0;
+  }
+  .withdraw-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+    margin-top: 40px;
+    padding-top: 20px;
+    border-top: 1px solid var(--rule);
   }
   .withdraw-form p {
+    flex: 1 1 18rem;
     margin: 0;
-    color: var(--latex-muted);
-    font-size: 0.72rem;
-    text-align: right;
   }
   @media (max-width: 480px) {
-    .withdraw-form {
-      justify-items: stretch;
-    }
     .withdraw-form button {
       width: 100%;
     }
