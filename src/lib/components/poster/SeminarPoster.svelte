@@ -131,15 +131,15 @@
   />
 </svelte:head>
 
-<main class="stage" data-poster-root="seminar">
+<div class="stage" data-poster-root="seminar">
   <article class="poster" data-mode={mode}>
-    <div class="paper-symbols" aria-hidden="true">
-      <span class="paper-symbol">∑</span>
-      <span class="paper-symbol">∫</span>
-      <span class="paper-symbol">∏</span>
-      <span class="paper-symbol">∂</span>
-      <span class="paper-symbol">∞</span>
-      <span class="paper-symbol">λ</span>
+    <div class="poster-symbols" aria-hidden="true">
+      <span class="poster-symbol">∑</span>
+      <span class="poster-symbol">∫</span>
+      <span class="poster-symbol">∏</span>
+      <span class="poster-symbol">∂</span>
+      <span class="poster-symbol">∞</span>
+      <span class="poster-symbol">λ</span>
     </div>
 
     <div class="logo-overlay" aria-hidden="true">
@@ -153,13 +153,15 @@
     <div class="rule-thick"></div>
 
     <section class="hero">
-      <h1 class="title">
+      <!-- Not an h1: the poster is a preview inside a page that has its own
+           h1 (seminar apply/edit). Rendered pixels are unchanged. -->
+      <p class="title" role="heading" aria-level="3">
         {#each titleLines as line, index (line + index)}
           <span class="title-line" class:accent={index === accentTitleIndex}
             >{line}</span
           >
         {/each}
-      </h1>
+      </p>
 
       <section class="abstract-panel">
         <p class="abstract-body">{abstract}</p>
@@ -184,7 +186,7 @@
       </div>
     </footer>
   </article>
-</main>
+</div>
 
 <style>
   * {
@@ -197,11 +199,11 @@
   }
 
   .poster {
-    --latex-bg: #f4f4f4;
-    --latex-text: #111111;
-    --latex-muted: #4a4a4a;
-    --latex-rule: #1a1a1a;
-    --latex-accent: #b22222;
+    --poster-bg: #f4f4f4;
+    --poster-text: #111111;
+    --poster-muted: #4a4a4a;
+    --poster-rule: #1a1a1a;
+    --poster-accent: #b22222;
     --poster-outline: rgba(26, 26, 26, 0.56);
     --poster-rule-soft: rgba(26, 26, 26, 0.62);
     --symbol-opacity: 0.11;
@@ -209,14 +211,14 @@
     position: relative;
     width: 100%;
     height: 100%;
-    background: var(--latex-bg);
-    border: 1px solid var(--latex-rule);
+    background: var(--poster-bg);
+    border: 1px solid var(--poster-rule);
     padding: 1.65375rem;
     display: grid;
     grid-template-rows: auto auto minmax(0, 1fr) auto;
     gap: 0.97875rem;
     overflow: hidden;
-    color: var(--latex-text);
+    color: var(--poster-text);
     font-family:
       "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
     font-synthesis: weight style;
@@ -225,11 +227,11 @@
   }
 
   .poster[data-mode="dark"] {
-    --latex-bg: #121212;
-    --latex-text: #ececec;
-    --latex-muted: #b5b5b5;
-    --latex-rule: #d0d0d0;
-    --latex-accent: #ff7b7b;
+    --poster-bg: #121212;
+    --poster-text: #ececec;
+    --poster-muted: #b5b5b5;
+    --poster-rule: #d0d0d0;
+    --poster-accent: #ff7b7b;
     --poster-outline: rgba(232, 232, 232, 0.5);
     --poster-rule-soft: rgba(232, 232, 232, 0.56);
     --symbol-opacity: 0.13;
@@ -287,31 +289,31 @@
     filter: grayscale(20%) contrast(105%) brightness(142%);
   }
 
-  .paper-symbols {
+  .poster-symbols {
     position: absolute;
     inset: 0;
     pointer-events: none;
     z-index: 0;
-    color: var(--latex-muted);
+    color: var(--poster-muted);
     font-family: "STIX Two Text", "Times New Roman", serif;
     font-style: italic;
   }
 
-  .paper-symbol {
+  .poster-symbol {
     position: absolute;
     opacity: var(--symbol-opacity);
     line-height: 1;
     transform-origin: center;
   }
 
-  .paper-symbol:nth-child(1) {
+  .poster-symbol:nth-child(1) {
     right: 13%;
     top: 18%;
     font-size: 6.8rem;
     transform: rotate(-12deg);
   }
 
-  .paper-symbol:nth-child(2) {
+  .poster-symbol:nth-child(2) {
     left: 11%;
     top: 22%;
     font-size: 5.8rem;
@@ -319,7 +321,7 @@
     opacity: 0.085;
   }
 
-  .paper-symbol:nth-child(3) {
+  .poster-symbol:nth-child(3) {
     right: 16%;
     top: 47%;
     font-size: 7.4rem;
@@ -327,7 +329,7 @@
     opacity: 0.12;
   }
 
-  .paper-symbol:nth-child(4) {
+  .poster-symbol:nth-child(4) {
     left: 14%;
     top: 56%;
     font-size: 6.2rem;
@@ -335,14 +337,14 @@
     opacity: 0.094;
   }
 
-  .paper-symbol:nth-child(5) {
+  .poster-symbol:nth-child(5) {
     right: 19%;
     bottom: 19%;
     font-size: 6.6rem;
     transform: rotate(-8deg);
   }
 
-  .paper-symbol:nth-child(6) {
+  .poster-symbol:nth-child(6) {
     left: 30%;
     bottom: 10%;
     font-size: 5.8rem;
@@ -354,7 +356,7 @@
     position: relative;
     z-index: 1;
     height: 0;
-    border-top: 2px solid var(--latex-rule);
+    border-top: 2px solid var(--poster-rule);
   }
 
   .hero {
@@ -405,13 +407,13 @@
   }
 
   .accent {
-    color: var(--latex-accent);
+    color: var(--poster-accent);
   }
 
   .abstract-panel {
     width: 840px;
-    border-top: 1px solid var(--latex-rule);
-    border-bottom: 1px solid var(--latex-rule);
+    border-top: 1px solid var(--poster-rule);
+    border-bottom: 1px solid var(--poster-rule);
     padding: 1.78rem 0;
     display: grid;
     gap: 0.24rem;
@@ -470,7 +472,7 @@
     font-family: "JetBrains Mono", monospace;
     font-size: 0.72em;
     letter-spacing: 0.06em;
-    color: var(--latex-muted);
+    color: var(--poster-muted);
     margin-right: 0.38rem;
   }
 
@@ -481,7 +483,7 @@
     font-size: 1.96rem;
     font-weight: 700;
     font-variation-settings: "wght" 700;
-    color: var(--latex-muted);
+    color: var(--poster-muted);
     line-height: 1.22;
     align-self: start;
     margin-top: 0.22rem;
@@ -490,8 +492,12 @@
   .foot {
     position: relative;
     z-index: 1;
-    border-top: 1px solid var(--latex-rule);
+    border-top: 1px solid var(--poster-rule);
     padding-top: 0.82rem;
+    /* Taken over from the retired global footer rule (manuscript.css) so
+       the generated image stays pixel-identical. */
+    padding-bottom: 1.7rem;
+    background: #ffffff;
     display: grid;
     gap: 0.34rem;
   }
@@ -518,7 +524,7 @@
     font-size: 1.88rem;
     letter-spacing: 0.1em;
     text-transform: uppercase;
-    color: var(--latex-muted);
+    color: var(--poster-muted);
     font-weight: 700;
   }
 </style>
