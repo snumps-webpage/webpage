@@ -1,12 +1,12 @@
 <script lang="ts">
   import { enhance } from "$app/forms";
-  import AdminSectionNav from "$lib/components/admin/AdminSectionNav.svelte";
   import MemberRecordSections, {
     type MemberSectionOperation,
   } from "$lib/components/admin/MemberRecordSections.svelte";
-  import ManuscriptHeader from "$lib/components/ManuscriptHeader.svelte";
+  import PageHead from "$lib/components/paper/PageHead.svelte";
+  import SectionHeading from "$lib/components/paper/SectionHeading.svelte";
   import type { MemberRoleAssignment } from "$lib/domain/members";
-  import { MANUSCRIPT, RECORD_ACTIVITY_TYPES } from "$lib/constants";
+  import { RECORD_ACTIVITY_TYPES } from "$lib/constants";
   import {
     MEMBER_STANDING_LABELS,
     REGULAR_RECORD_THRESHOLD,
@@ -151,528 +151,432 @@
 <svelte:head><title>{member.name} 권한 기록 · SNUMPS 관리자</title></svelte:head
 >
 
-<article class="paper-document member-authority-paper">
-  <ManuscriptHeader
-    title={member.name}
-    subtitle="Member Authority Record"
-    figure={MANUSCRIPT.FIGURES.ADMIN_MEMBER_DETAIL}
-  />
-  <AdminSectionNav />
+<article class="member-authority">
+  <PageHead title={member.name} meta={`회원 권한 기록 · ${member.department}`}>
+    {#snippet actions()}
+      <a href="/admin/members" class="p-btn">회원 목록</a>
+    {/snippet}
+  </PageHead>
 
-  <div class="member-index">
-    <div><span>Department</span><strong>{member.department}</strong></div>
-    <div>
-      <span>Status</span><strong
-        >{{ associate: "준회원", regular: "정회원", withdrawn: "탈퇴" }[
-          member.status
-        ]}</strong
-      >
-    </div>
-    <div>
-      <span>Joined</span><strong
-        >{member.joinedAt
-          ? new Date(member.joinedAt).toLocaleDateString("ko-KR")
-          : "기록 없음"}</strong
-      >
-    </div>
-    <div>
-      <span>Admin</span><strong>{member.isAdmin ? "Yes" : "No"}</strong>
-    </div>
-  </div>
-
-  {#if notice}
-    <div class="notice" data-tone={notice.tone} role="status">
-      <p>{notice.message}</p>
-      <button aria-label="알림 닫기" onclick={() => (notice = null)}>×</button>
-    </div>
-  {/if}
-
-  {#key member.id}
-    <MemberRecordSections {member} onresult={handleSection} />
-  {/key}
-
-  <div class="authority-grid">
-    <section class="authority-section roles-section">
-      <header>
-        <div>
-          <p>04 · Term Roles</p>
-          <h2>학기별 직책</h2>
-        </div>
-        <button class="paper-btn small" type="button" onclick={addRole}
-          >직책 추가</button
-        >
-      </header>
-      <form
-        method="POST"
-        action="?/setRoles"
-        use:enhance={() => actionEnhancer("roles")}
-      >
-        <input type="hidden" name="roles" value={rolesAsLines} />
-        <div class="role-editor">
-          {#each roles as role, index (index)}
-            <div class="role-row">
-              <label>
-                <span>학기</span>
-                <input
-                  aria-label={`${index + 1}번째 직책 학기`}
-                  bind:value={role.term}
-                  placeholder="26-2"
-                />
-              </label>
-              <label>
-                <span>직책</span>
-                <input
-                  aria-label={`${index + 1}번째 직책 이름`}
-                  bind:value={role.title}
-                  list="role-titles"
-                  placeholder="회장"
-                />
-              </label>
-              <button
-                class="remove-role"
-                type="button"
-                aria-label={`${index + 1}번째 직책 삭제`}
-                onclick={() => removeRole(index)}>×</button
-              >
-            </div>
-          {:else}
-            <p class="empty-line">등록된 직책이 없습니다.</p>
-          {/each}
-        </div>
-        <datalist id="role-titles">
-          {#each data.roleTitles as title (title)}
-            <option value={title}></option>
-          {/each}
-        </datalist>
-        {#if roleIssue}<p class="field-error" role="alert">{roleIssue}</p>{/if}
-        <footer>
-          <p>역할은 권한과 공개 회장단 표시의 단일 원천입니다.</p>
-          <button class="paper-btn primary" disabled={processing === "roles"}
-            >직책 저장</button
-          >
-        </footer>
-      </form>
-    </section>
-
-    <section class="authority-section admin-section">
-      <header>
-        <div>
-          <p>05 · Administrator</p>
-          <h2>관리자 권한</h2>
-        </div>
-      </header>
-      <p>
-        관리자 권한은 모든 관리자 라우트 접근을 허용합니다. 변경은 감사 기록
-        대상입니다.
-      </p>
-      <form
-        method="POST"
-        action="?/setAdmin"
-        use:enhance={() => actionEnhancer("admin")}
-      >
-        <input
-          type="hidden"
-          name="isAdmin"
-          value={member.isAdmin ? "false" : "true"}
-        />
-        <button
-          class="paper-btn"
-          class:danger={member.isAdmin}
-          disabled={processing === "admin" || member.id === data.viewerMemberId}
-          onclick={(event) => {
-            if (
-              member.isAdmin &&
-              !confirm("이 회원의 관리자 권한을 회수하시겠습니까?")
-            )
-              event.preventDefault();
-          }}>{member.isAdmin ? "관리자 권한 회수" : "관리자 권한 부여"}</button
-        >
-      </form>
-      {#if member.id === data.viewerMemberId}<p class="locked-note">
-          현재 로그인한 관리자의 자기 권한 회수는 차단됩니다.
-        </p>{/if}
-    </section>
-  </div>
-
-  <section class="authority-section activity-section">
-    <header>
+  <div class="p-body">
+    <dl class="p-figures member-index">
       <div>
-        <p>06 · Activity</p>
-        <h2>활동 기록·지위</h2>
+        <dt>학과</dt>
+        <dd>{member.department}</dd>
       </div>
-      <div class="standing-flags">
-        <span class="activity-flag" title="회칙 기준 계산 지위"
-          >{standingLabel}</span
+      <div>
+        <dt>저장 지위</dt>
+        <dd>
+          {{ associate: "준회원", regular: "정회원", withdrawn: "탈퇴" }[
+            member.status
+          ]}
+        </dd>
+      </div>
+      <div>
+        <dt>가입</dt>
+        <dd>
+          {member.joinedAt
+            ? new Date(member.joinedAt).toLocaleDateString("ko-KR")
+            : "기록 없음"}
+        </dd>
+      </div>
+      <div>
+        <dt>관리자</dt>
+        <dd>{member.isAdmin ? "예" : "아니요"}</dd>
+      </div>
+    </dl>
+
+    {#if notice}
+      <div class="flash" data-tone={notice.tone} role="status">
+        <p>{notice.message}</p>
+        <button
+          class="p-btn p-btn--quiet p-btn--sm"
+          aria-label="알림 닫기"
+          onclick={() => (notice = null)}>×</button
         >
-        {#if standingLabel !== storedLabel}
-          <span class="activity-flag muted">저장 지위 {storedLabel}</span>
+      </div>
+    {/if}
+
+    {#key member.id}
+      <MemberRecordSections {member} onresult={handleSection} />
+    {/key}
+
+    <div class="authority-grid">
+      <section class="authority-section roles-section">
+        <header class="section-head">
+          <SectionHeading number="§4" size="md">학기별 직책</SectionHeading>
+          <button class="p-btn p-btn--sm" type="button" onclick={addRole}
+            >직책 추가</button
+          >
+        </header>
+        <form
+          method="POST"
+          action="?/setRoles"
+          use:enhance={() => actionEnhancer("roles")}
+        >
+          <input type="hidden" name="roles" value={rolesAsLines} />
+          <div class="role-editor">
+            {#each roles as role, index (index)}
+              <div class="role-row">
+                <label class="p-control">
+                  <span class="p-label">학기</span>
+                  <input
+                    class="p-input p-input--sm"
+                    aria-label={`${index + 1}번째 직책 학기`}
+                    bind:value={role.term}
+                    placeholder="26-2"
+                  />
+                </label>
+                <label class="p-control">
+                  <span class="p-label">직책</span>
+                  <input
+                    class="p-input p-input--sm"
+                    aria-label={`${index + 1}번째 직책 이름`}
+                    bind:value={role.title}
+                    list="role-titles"
+                    placeholder="회장"
+                  />
+                </label>
+                <button
+                  class="p-btn p-btn--quiet remove-role"
+                  type="button"
+                  aria-label={`${index + 1}번째 직책 삭제`}
+                  onclick={() => removeRole(index)}>×</button
+                >
+              </div>
+            {:else}
+              <p class="empty-line">등록된 직책이 없습니다.</p>
+            {/each}
+          </div>
+          <datalist id="role-titles">
+            {#each data.roleTitles as title (title)}
+              <option value={title}></option>
+            {/each}
+          </datalist>
+          {#if roleIssue}<p class="p-error field-error" role="alert">
+              {roleIssue}
+            </p>{/if}
+          <footer>
+            <p>역할은 권한과 공개 회장단 표시의 단일 원천입니다.</p>
+            <button
+              class="p-btn p-btn--primary"
+              disabled={processing === "roles"}>직책 저장</button
+            >
+          </footer>
+        </form>
+      </section>
+
+      <section class="authority-section admin-section">
+        <header class="section-head">
+          <SectionHeading number="§5" size="md">관리자 권한</SectionHeading>
+        </header>
+        <p>
+          관리자 권한은 모든 관리자 라우트 접근을 허용합니다. 변경은 감사 기록
+          대상입니다.
+        </p>
+        <form
+          method="POST"
+          action="?/setAdmin"
+          use:enhance={() => actionEnhancer("admin")}
+        >
+          <input
+            type="hidden"
+            name="isAdmin"
+            value={member.isAdmin ? "false" : "true"}
+          />
+          <button
+            class="p-btn"
+            class:p-btn--danger={member.isAdmin}
+            disabled={processing === "admin" ||
+              member.id === data.viewerMemberId}
+            onclick={(event) => {
+              if (
+                member.isAdmin &&
+                !confirm("이 회원의 관리자 권한을 회수하시겠습니까?")
+              )
+                event.preventDefault();
+            }}
+            >{member.isAdmin ? "관리자 권한 회수" : "관리자 권한 부여"}</button
+          >
+        </form>
+        {#if member.id === data.viewerMemberId}<p class="locked-note">
+            현재 로그인한 관리자의 자기 권한 회수는 차단됩니다.
+          </p>{/if}
+      </section>
+    </div>
+
+    <section class="authority-section activity-section">
+      <header class="section-head">
+        <SectionHeading number="§6" size="md">활동 기록·지위</SectionHeading>
+        <div class="standing-flags">
+          <span
+            class="p-tag p-tag--accent activity-flag"
+            title="회칙 기준 계산 지위">{standingLabel}</span
+          >
+          {#if standingLabel !== storedLabel}
+            <span class="p-tag p-tag--muted activity-flag"
+              >저장 지위 {storedLabel}</span
+            >
+          {/if}
+        </div>
+      </header>
+      <p class="activity-note">
+        이번 학기 등록 {data.registeredThisTerm ? "있음" : "없음"}. 등록한
+        회원은 활동 기록 {REGULAR_RECORD_THRESHOLD}회 이상이거나, 저장 지위가
+        정회원이거나, 동문 자격이 기록돼 있으면 정회원, 아니면 준회원입니다.
+        등록하지 않은 회원과 탈퇴 회원은 기록 {REGULAR_RECORD_THRESHOLD}회
+        이상이거나 동문 자격이 기록돼 있으면 동문, 아니면 이전 회원입니다. 동문
+        지위가 박탈됐으면 동문 자격으로 보지 않고, 등록하지 않았으면 기록과
+        관계없이 이전 회원입니다. 활동 기록은 이미 시작한 활동만 셉니다. 스터디
+        세션은 {STUDY_MIN_SESSIONS}회 이상 진행된 스터디의 과반 참석이
+        1회입니다. '공개 면 숨김'은 공개 명단·회원 페이지에서 빠지는 항목이고,
+        숨김 활동은 기록에 세지 않습니다.
+      </p>
+      <div class="records">
+        <h3>활동 기록 {activity.records}</h3>
+        {#if activityCounts.length}
+          <div class="count-row" aria-label="종류별 활동 기록">
+            {#each activityCounts as [type, count] (type)}
+              <span>{type} {count}</span>
+            {/each}
+          </div>
+        {:else}
+          <p class="empty-line">인정된 활동 기록이 없습니다.</p>
         {/if}
       </div>
-    </header>
-    <p class="activity-note">
-      이번 학기 등록 {data.registeredThisTerm ? "있음" : "없음"}. 등록한 회원은
-      활동 기록 {REGULAR_RECORD_THRESHOLD}회 이상이거나, 저장 지위가
-      정회원이거나, 동문 자격이 기록돼 있으면 정회원, 아니면 준회원입니다.
-      등록하지 않은 회원과 탈퇴 회원은 기록 {REGULAR_RECORD_THRESHOLD}회
-      이상이거나 동문 자격이 기록돼 있으면 동문, 아니면 이전 회원입니다. 동문
-      지위가 박탈됐으면 동문 자격으로 보지 않고, 등록하지 않았으면 기록과
-      관계없이 이전 회원입니다. 활동 기록은 이미 시작한 활동만 셉니다. 스터디
-      세션은 {STUDY_MIN_SESSIONS}회 이상 진행된 스터디의 과반 참석이 1회입니다.
-      '공개 면 숨김'은 공개 명단·회원 페이지에서 빠지는 항목이고, 숨김 활동은
-      기록에 세지 않습니다.
-    </p>
-    <div class="records">
-      <h3>활동 기록 {activity.records}</h3>
-      {#if activityCounts.length}
-        <div class="count-row" aria-label="종류별 활동 기록">
-          {#each activityCounts as [type, count] (type)}
-            <span>{type} {count}</span>
-          {/each}
+      <div class="activity-grid">
+        <div>
+          <h3>주최 세미나 {activity.hostedSeminars.length}</h3>
+          <ul>
+            {#each activity.hostedSeminars as seminar (seminar.id)}
+              <li>
+                <span
+                  >{seminar.title}
+                  {#if seminar.hidden}<span
+                      class="p-tag p-tag--muted hidden-flag">공개 면 숨김</span
+                    >{/if}</span
+                >
+                <span class="meta">{formatArchiveTerm(seminar.semester)}</span>
+              </li>
+            {:else}
+              <li class="empty-line">없음</li>
+            {/each}
+          </ul>
         </div>
-      {:else}
-        <p class="empty-line">인정된 활동 기록이 없습니다.</p>
-      {/if}
-    </div>
-    <div class="activity-grid">
-      <div>
-        <h3>주최 세미나 {activity.hostedSeminars.length}</h3>
+        <div>
+          <h3>주최 스터디 {activity.hostedStudies.length}</h3>
+          <ul>
+            {#each activity.hostedStudies as study (study.id)}
+              <li>
+                <span
+                  >{study.title}
+                  {#if study.hidden}<span class="p-tag p-tag--muted hidden-flag"
+                      >공개 면 숨김</span
+                    >{/if}</span
+                >
+                <span class="meta">{formatArchiveTerm(study.semester)}</span>
+              </li>
+            {:else}
+              <li class="empty-line">없음</li>
+            {/each}
+          </ul>
+        </div>
+      </div>
+      <div class="attended">
+        <h3>참석 활동 {activity.attended.length}</h3>
         <ul>
-          {#each activity.hostedSeminars as seminar (seminar.id)}
+          {#each activity.attended as item (item.id)}
             <li>
               <span
-                >{seminar.title}
-                {#if seminar.hidden}<span class="hidden-flag">공개 면 숨김</span
+                >{item.title}
+                {#if item.hidden}<span class="p-tag p-tag--muted hidden-flag"
+                    >공개 면 숨김</span
+                  >{/if}{#if item.upcoming}<!-- 아직 열리지 않은 활동 — 기록 수에 들지 않는다(D-000113) --><span
+                    class="p-tag p-tag--warn upcoming-flag">예정</span
                   >{/if}</span
               >
-              <span class="meta">{formatArchiveTerm(seminar.semester)}</span>
+              <span class="meta"
+                >{item.type} ·
+                <time datetime={item.start}>{activityDate(item.start)}</time
+                ></span
+              >
             </li>
           {:else}
-            <li class="empty-line">없음</li>
+            <li class="empty-line">참석한 활동 기록이 없습니다.</li>
           {/each}
         </ul>
       </div>
-      <div>
-        <h3>주최 스터디 {activity.hostedStudies.length}</h3>
-        <ul>
-          {#each activity.hostedStudies as study (study.id)}
-            <li>
-              <span
-                >{study.title}
-                {#if study.hidden}<span class="hidden-flag">공개 면 숨김</span
-                  >{/if}</span
-              >
-              <span class="meta">{formatArchiveTerm(study.semester)}</span>
-            </li>
-          {:else}
-            <li class="empty-line">없음</li>
-          {/each}
-        </ul>
-      </div>
-    </div>
-    <div class="attended">
-      <h3>참석 활동 {activity.attended.length}</h3>
-      <ul>
-        {#each activity.attended as item (item.id)}
-          <li>
-            <span
-              >{item.title}
-              {#if item.hidden}<span class="hidden-flag">공개 면 숨김</span
-                >{/if}{#if item.upcoming}<!-- 아직 열리지 않은 활동 — 기록 수에 들지 않는다(D-000113) --><span
-                  class="upcoming-flag">예정</span
-                >{/if}</span
-            >
-            <span class="meta"
-              >{item.type} ·
-              <time datetime={item.start}>{activityDate(item.start)}</time
-              ></span
-            >
-          </li>
-        {:else}
-          <li class="empty-line">참석한 활동 기록이 없습니다.</li>
-        {/each}
-      </ul>
-    </div>
-  </section>
-
-  <footer class="page-footer">
-    <a href="/admin/members" class="paper-btn">회원 목록</a>
-  </footer>
+    </section>
+  </div>
 </article>
 
 <style>
-  .member-authority-paper {
-    width: min(100%, 1180px);
-  }
   .member-index {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    margin-bottom: 1rem;
-    border: 1px solid var(--latex-rule);
+    margin-bottom: 32px;
   }
-  .member-index div {
-    display: grid;
-    gap: 0.2rem;
-    padding: 0.65rem 0.75rem;
-    border-right: 1px solid var(--latex-rule);
+  .member-index dd {
+    font-family: var(--font-sans);
+    font-size: 1.0625rem;
   }
-  .member-index div:last-child {
-    border-right: 0;
-  }
-  .member-index span,
-  .authority-section header p,
-  .role-row label > span {
-    color: var(--latex-muted);
-    font-family: var(--font-mono);
-    font-size: 0.58rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
-  .member-index strong {
-    font-size: 0.8rem;
-    font-weight: 560;
-  }
-  .authority-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1.35fr) minmax(18rem, 0.65fr);
-    gap: 0.8rem;
-    align-items: start;
-  }
-  .authority-section {
-    border: 1px solid var(--latex-rule);
-  }
-  .authority-section > header {
-    display: flex;
-    align-items: start;
-    justify-content: space-between;
-    gap: 0.7rem;
-    padding: 0.7rem 0.8rem;
-    border-bottom: 2px solid var(--latex-rule);
-  }
-  .authority-section header p,
-  .authority-section h2,
-  .authority-section > p {
-    margin: 0;
-  }
-  .authority-section header p {
-    color: var(--latex-accent);
-  }
-  .authority-section h2 {
-    margin-top: 0.15rem;
-    font-size: 1.05rem;
-    font-weight: 570;
-  }
-  .roles-section {
-    grid-row: span 2;
-  }
-  .roles-section form {
-    padding: 0.8rem;
-  }
-  .role-editor {
-    display: grid;
-    gap: 0.45rem;
-  }
-  .role-row {
-    display: grid;
-    grid-template-columns: 0.65fr 1fr auto;
-    gap: 0.4rem;
-    align-items: end;
-  }
-  .role-row label {
-    display: grid;
-    gap: 0.25rem;
-  }
-  .remove-role {
-    width: 2.25rem;
-    height: 2.25rem;
-    border: 1px solid var(--latex-rule);
-    background: transparent;
-    color: var(--latex-accent);
-    cursor: pointer;
-    font-size: 1rem;
-  }
-  .empty-line {
-    margin: 0;
-    color: var(--latex-muted);
-    font-size: 0.76rem;
-  }
-  .roles-section footer {
+  .flash {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 0.75rem;
-    margin-top: 0.8rem;
-    padding-top: 0.7rem;
-    border-top: 1px solid var(--latex-rule);
+    gap: 12px;
+    margin-bottom: 24px;
+    padding: 6px 8px 6px 16px;
+    border: 1px solid var(--success-rule);
+    border-left: 2px solid var(--success-ink);
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
+    color: var(--success-ink);
   }
-  .roles-section footer p,
-  .admin-section > p,
-  .locked-note {
+  .flash[data-tone="error"] {
+    border-color: var(--danger-rule);
+    border-left-color: var(--danger-ink);
+    color: var(--danger-ink);
+  }
+  .flash p {
     margin: 0;
-    color: var(--latex-muted);
-    font-size: 0.72rem;
-    line-height: 1.55;
   }
-  .field-error {
-    display: block;
-    margin: 0.4rem 0 0;
-    color: var(--latex-accent);
-    font-size: 0.72rem;
-    font-weight: 650;
+  .flash button {
+    color: currentColor;
+    font-size: 1.25rem;
   }
-  .admin-section > p,
-  .admin-section form,
-  .locked-note {
-    margin: 0.8rem;
+  .authority-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+    gap: 40px;
+    align-items: start;
+    margin-bottom: 48px;
   }
-  .activity-section {
-    margin-top: 0.8rem;
+  .authority-section {
+    min-width: 0;
+    font-family: var(--font-sans);
   }
-  .activity-flag {
-    padding: 0.2rem 0.4rem;
-    border: 1px solid var(--latex-text);
-    font-size: 0.68rem;
-    font-weight: 650;
-    white-space: nowrap;
+  .section-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    padding-bottom: 10px;
+    border-bottom: 2px solid var(--rule-strong);
+  }
+  .authority-section > p,
+  .locked-note,
+  .activity-note {
+    margin: 14px 0 0;
+    font-size: var(--text-sm);
+    line-height: 1.7;
+    color: var(--ink-3);
+  }
+  .authority-section form {
+    display: grid;
+    gap: 14px;
+    padding-top: 14px;
+  }
+  .role-editor {
+    display: grid;
+    gap: 8px;
+  }
+  .role-row {
+    display: grid;
+    grid-template-columns: minmax(5rem, 0.6fr) minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 10px;
+  }
+  .remove-role {
+    font-size: 1.25rem;
+  }
+  .empty-line {
+    margin: 0;
+    font-size: 0.875rem;
+    color: var(--meta);
+  }
+  .authority-section footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-top: 14px;
+    border-top: 1px solid var(--rule);
+  }
+  .authority-section footer p {
+    flex: 1 1 14rem;
+    margin: 0;
+    font-size: var(--text-sm);
+    color: var(--ink-3);
   }
   .standing-flags {
     display: flex;
     flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: 0.3rem;
+    gap: 6px;
   }
   .records {
-    padding: 0.8rem 0.8rem 0;
+    margin-top: 20px;
   }
-  .activity-flag.muted {
-    border-color: var(--latex-rule);
-    color: var(--latex-muted);
+  .activity-section h3 {
+    margin: 0 0 8px;
+    font-family: var(--font-serif);
+    font-size: 1rem;
+    font-weight: 600;
   }
-  .activity-note {
-    margin: 0;
-    padding: 0.7rem 0.8rem 0;
-    color: var(--latex-muted);
-    font-size: 0.72rem;
-    line-height: 1.55;
+  .count-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    font-size: 0.875rem;
   }
   .activity-grid {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.8rem;
-    padding: 0.8rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+    gap: 24px 40px;
+    margin-top: 24px;
   }
   .attended {
-    padding: 0 0.8rem 0.8rem;
-  }
-  .activity-section h3 {
-    margin: 0 0 0.4rem;
-    font-size: 0.82rem;
-    font-weight: 600;
+    margin-top: 24px;
   }
   .activity-section ul {
     margin: 0;
     padding: 0;
     list-style: none;
-    border: 1px solid var(--latex-rule);
+    border-top: 1px solid var(--rule-strong);
   }
   .activity-section li {
     display: flex;
-    justify-content: space-between;
-    gap: 0.75rem;
-    padding: 0.45rem 0.6rem;
-    border-bottom: 1px solid var(--latex-rule);
-    font-size: 0.76rem;
-  }
-  .activity-section li:last-child {
-    border-bottom: 0;
-  }
-  .activity-section .meta {
-    flex-shrink: 0;
-    color: var(--latex-muted);
-    font-family: var(--font-mono);
-    font-size: 0.6rem;
-    text-align: right;
-  }
-  .activity-section .empty-line {
-    display: block;
-  }
-  .count-row {
-    display: flex;
     flex-wrap: wrap;
-    gap: 0.3rem;
-    margin-bottom: 0.45rem;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 12px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--rule-row);
+    font-size: 0.875rem;
   }
-  .count-row span {
-    padding: 0.2rem 0.35rem;
-    background: color-mix(in srgb, var(--latex-rule) 12%, transparent);
-    font-size: 0.66rem;
+  .activity-section li > span:first-child {
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
+  .meta {
+    font-size: var(--text-sm);
+    color: var(--meta);
+  }
+  .meta time {
+    font-family: var(--font-mono);
+  }
+  .hidden-flag,
   .upcoming-flag {
-    margin-left: 0.35rem;
-    padding: 0.08rem 0.3rem;
-    border: 1px solid var(--latex-rule);
-    color: var(--latex-muted);
-    font-size: 0.58rem;
-    white-space: nowrap;
+    margin-left: 6px;
   }
-  .hidden-flag {
-    margin-left: 0.35rem;
-    padding: 0.08rem 0.3rem;
-    border: 1px solid var(--latex-accent);
-    color: var(--latex-accent);
-    font-size: 0.58rem;
-    white-space: nowrap;
-  }
-  .page-footer {
-    display: flex;
-    margin-top: 1rem;
-    padding-top: 0.8rem;
-    border-top: 1px solid var(--latex-rule);
-  }
-  @media (max-width: 780px) {
-    .member-index {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-    .member-index div:nth-child(2) {
-      border-right: 0;
-    }
-    .member-index div:nth-child(-n + 2) {
-      border-bottom: 1px solid var(--latex-rule);
-    }
+  @container (max-width: 759px) {
     .authority-grid {
-      grid-template-columns: 1fr;
-    }
-    .roles-section {
-      grid-column: auto;
-      grid-row: auto;
-    }
-    .activity-grid {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
     }
   }
-  @media (max-width: 540px) {
+  @media (max-width: 599px) {
     .role-row {
-      grid-template-columns: 1fr auto;
-    }
-    .role-row label:nth-child(2) {
-      grid-column: 1;
-    }
-    .role-row .remove-role {
-      grid-column: 2;
-      grid-row: 1 / span 2;
-      align-self: stretch;
-      height: auto;
-    }
-    .roles-section footer {
-      align-items: stretch;
-      flex-direction: column;
-    }
-    .activity-section li {
-      flex-direction: column;
-      gap: 0.15rem;
-    }
-    .activity-section .meta {
-      text-align: left;
+      grid-template-columns: minmax(0, 0.7fr) minmax(0, 1fr) auto;
     }
   }
 </style>

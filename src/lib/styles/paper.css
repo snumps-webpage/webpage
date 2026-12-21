@@ -627,3 +627,416 @@ a:hover {
   letter-spacing: 0.06em;
   color: var(--meta);
 }
+
+/* ======================================================================
+ * stage 3: admin — classes that stage 2 also defines are scoped to .admin-sheet
+ * (the admin layout's sheet) so the member versions stay as they are elsewhere;
+ * stage 3: admin — dense working screens (src/routes/(admin)/**,
+ * src/lib/components/admin/**). Plain elements may use these classes so
+ * editors stay usable without wrapping components.
+ * ====================================================================== */
+
+/* buttons: destructive and compact variants */
+.admin-sheet .p-btn--danger {
+  border-color: var(--danger-rule);
+  color: var(--danger-ink);
+}
+.admin-sheet .p-btn--danger:hover {
+  border-color: var(--danger-ink);
+  color: var(--danger-ink);
+}
+.admin-sheet .p-btn--sm {
+  min-height: 36px;
+  padding-inline: 12px;
+  font-size: 0.875rem;
+}
+@media (pointer: coarse) {
+  .admin-sheet .p-btn--sm {
+    min-height: var(--touch);
+  }
+}
+
+/* page body under PageHead, and its sections */
+.p-body {
+  padding-top: 28px;
+}
+.p-sections {
+  display: grid;
+  gap: 56px;
+  min-width: 0;
+}
+.p-sections > * {
+  min-width: 0;
+}
+@media (max-width: 599px) {
+  .p-body {
+    padding-top: 20px;
+  }
+  .p-sections {
+    gap: 40px;
+  }
+}
+
+/* section heading row: heading + count / actions */
+.p-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 16px;
+}
+.p-section-head > p {
+  margin: 0;
+}
+.p-count {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  color: var(--meta);
+}
+
+/* summary figures: label (sans) over a mono number */
+.p-figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+  margin: 0;
+  border-bottom: 1px solid var(--rule);
+}
+.p-figures > div {
+  display: grid;
+  gap: 2px;
+  padding: 0 12px 14px 0;
+}
+.p-figures dt,
+.p-figures span {
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  color: var(--meta);
+}
+.p-figures dd,
+.p-figures strong {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 1.5rem;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--ink);
+}
+
+/* filter / action row with a thin rule above */
+.p-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 12px 16px;
+  padding-block: 12px;
+  border-top: 1px solid var(--rule);
+}
+/* segmented filter: buttons or links with aria-pressed / aria-current */
+.p-seg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.p-seg > button,
+.p-seg > a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--rule);
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  text-decoration: none;
+  cursor: pointer;
+}
+.p-seg > [aria-pressed="true"],
+.p-seg > [aria-current="page"],
+.p-seg > [aria-current="true"] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--paper);
+}
+
+/* a label wrapping its control: <label class="p-control"><span class="p-label">…</span><input class="p-input"></label> */
+.p-control {
+  display: block;
+  min-width: 0;
+}
+.p-control > .p-label {
+  margin-bottom: 6px;
+}
+.admin-sheet .p-hint {
+  margin: 6px 0 0;
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+  color: var(--ink-3);
+}
+.admin-sheet .p-error {
+  margin: 6px 0 0;
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+  color: var(--danger-ink);
+}
+.p-input--sm,
+.p-select--sm {
+  min-height: 36px;
+  font-size: 0.875rem;
+}
+@media (pointer: coarse) {
+  .p-input--sm,
+  .p-select--sm {
+    min-height: var(--touch);
+  }
+}
+
+/* checkbox / radio with its text */
+.admin-sheet .p-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  font-family: var(--font-sans);
+  font-size: var(--text-ui);
+  color: var(--ink);
+  cursor: pointer;
+}
+.admin-sheet .p-check input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+/* form layout: fields flow into columns, collapse on narrow containers */
+.admin-sheet .p-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 16px 20px;
+  min-width: 0;
+}
+.admin-sheet .p-form-grid > .p-span-all {
+  grid-column: 1 / -1;
+}
+.p-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.p-actions--start {
+  justify-content: flex-start;
+}
+
+/* inline result of an action (role=status / alert) */
+.p-status {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+  color: var(--ink-2);
+}
+.p-status--success {
+  color: var(--success-ink);
+}
+.p-status--error {
+  color: var(--danger-ink);
+}
+.p-status--warn {
+  color: var(--warn-ink);
+}
+
+/* empty list line */
+.admin-sheet .p-empty {
+  margin: 0;
+  padding: 20px 0;
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  color: var(--meta);
+}
+
+/* record block: one editable record, separated by thin rules */
+.p-record {
+  min-width: 0;
+  padding-block: 18px;
+  border-top: 1px solid var(--rule);
+}
+.p-record:last-child {
+  border-bottom: 1px solid var(--rule);
+}
+.p-record + .p-record:last-child,
+.p-record:only-child {
+  border-bottom: 1px solid var(--rule);
+}
+.p-record__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 16px;
+}
+.p-record__title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+/* key / value list */
+.admin-sheet .p-dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px 16px;
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+.admin-sheet .p-dl dt {
+  color: var(--meta);
+}
+.admin-sheet .p-dl dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+}
+
+/* disclosure */
+.p-details > summary {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--accent);
+  cursor: pointer;
+}
+.p-details[open] > summary {
+  margin-bottom: 10px;
+}
+
+/* in-page confirmation before an irreversible action */
+.p-confirm {
+  display: grid;
+  gap: 10px;
+  padding: 12px 16px;
+  border: 1px solid var(--danger-rule);
+  border-left: 2px solid var(--danger-ink);
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  line-height: 1.6;
+  color: var(--ink);
+}
+.p-confirm > p {
+  margin: 0;
+}
+
+/* modal <dialog> */
+.p-dialog {
+  box-sizing: border-box;
+  width: min(100% - 32px, 40rem);
+  max-height: calc(100dvh - 32px);
+  padding: 24px;
+  border: 1px solid var(--rule-strong);
+  border-top-width: 2px;
+  border-radius: 0;
+  background: var(--paper);
+  color: var(--ink);
+}
+.p-dialog::backdrop {
+  background: rgba(27, 31, 36, 0.35);
+}
+
+/* a plain <table class="p-table p-table--stack"> inside .p-table-wrap stacks
+   like DataTable under 560px (cells carry data-label; th[scope=row] leads) */
+@container (max-width: 559px) {
+  .p-table--stack thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .p-table--stack,
+  .p-table--stack tbody,
+  .p-table--stack tr,
+  .p-table--stack tbody > tr > * {
+    display: block;
+  }
+  .p-table--stack caption {
+    display: block;
+  }
+  .p-table--stack tbody > tr {
+    padding: 14px 0;
+    border-bottom: 1px solid var(--rule-row);
+  }
+  .p-table--stack tbody > tr:last-child {
+    border-bottom: 0;
+  }
+  .p-table--stack tbody > tr > * {
+    padding: 0 !important;
+    border: 0 !important;
+    text-align: left !important;
+  }
+  .p-table--stack tbody > tr > * + * {
+    margin-top: 6px;
+  }
+  .p-table--stack tbody > tr > [data-label] {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 10px;
+    font-size: var(--text-sm);
+    color: var(--ink-2);
+  }
+  .p-table--stack tbody > tr > [data-label]::before {
+    content: attr(data-label);
+    flex: 0 0 6.5em;
+    font-family: var(--font-sans);
+    color: var(--meta);
+  }
+}
+
+/* a role="dialog" box over a fixed backdrop (when <dialog> is not used) */
+.p-overlay {
+  position: fixed;
+  z-index: 60;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(27, 31, 36, 0.35);
+}
+.p-overlay > .p-dialog {
+  overflow-y: auto;
+}
+.p-dialog form {
+  display: grid;
+  gap: 14px;
+}
+.p-dialog__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.p-dialog__head h2,
+.p-dialog__head h3 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.25rem;
+  font-weight: 600;
+}

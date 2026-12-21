@@ -1,7 +1,6 @@
 <script lang="ts">
-  import AdminSectionNav from "$lib/components/admin/AdminSectionNav.svelte";
-  import ManuscriptHeader from "$lib/components/ManuscriptHeader.svelte";
-  import { MANUSCRIPT } from "$lib/constants";
+  import PageHead from "$lib/components/paper/PageHead.svelte";
+  import SectionHeading from "$lib/components/paper/SectionHeading.svelte";
   import AdminDirectUploadForm from "$lib/components/admin/AdminDirectUploadForm.svelte";
   import { uploadLimitMb } from "$lib/domain/uploads";
 
@@ -28,283 +27,251 @@
 
 <svelte:head><title>갤러리 관리 · SNUMPS 관리자</title></svelte:head>
 
-<article class="paper-document gallery-admin-paper">
-  <ManuscriptHeader
-    title="갤러리 관리"
-    subtitle="Gallery Record Editor"
-    figure={MANUSCRIPT.FIGURES.ADMIN_GALLERY}
-  />
-  <AdminSectionNav />
-  <p class="scope-note">
-    운영에서는 원본을 presigned PUT으로 스토리지에 직접 업로드하고, 등록 후
-    400px 썸네일과 1200px 표시본을 생성합니다. 현재 로컬 프리뷰는 파일 검증과
-    메타데이터 등록까지 재현합니다.
-  </p>
-  {#if form?.success && form.operation}<p
-      class="paper-status-note success"
-      role="status"
-    >
-      {messages[form.operation as string]}
-    </p>{/if}
-  {#if form?.error}<p class="paper-status-note error" role="alert">
-      {form.error === "VALIDATION_FAILED" && form.issues
-        ? `저장하지 않았습니다 — ${Object.values(form.issues).join(" · ")}`
-        : (form.message ?? "갤러리 기록을 처리하지 못했습니다.")}
-    </p>{/if}
+<article class="gallery-admin">
+  <PageHead title="갤러리 관리" meta="관리 · 갤러리 · {data.gallery.length}건">
+    {#snippet lead()}
+      <p>
+        운영에서는 원본을 presigned PUT으로 스토리지에 직접 업로드하고, 등록 후
+        400px 썸네일과 1200px 표시본을 생성합니다. 현재 로컬 프리뷰는 파일
+        검증과 메타데이터 등록까지 재현합니다.
+      </p>
+    {/snippet}
+  </PageHead>
 
-  <section class="create-panel">
-    <h2>1. 새 갤러리 기록</h2>
-    <form method="POST" action="?/create" class="record-form create-form">
-      <label
-        ><span class="paper-label">연도</span><input
-          name="year"
-          placeholder="2026"
-        /></label
-      >
-      <label class="alt-field"
-        ><span class="paper-label">연결 활동 (회식)</span><select
-          name="activityId"
-          ><option value="">연결 안 함</option
-          >{#each data.activities as activity (activity.id)}<option
-              value={activity.id}>{activity.date} · {activity.title}</option
-            >{/each}</select
-        ></label
-      >
-      <button class="paper-btn primary" type="submit">기록 생성</button>
-    </form>
-  </section>
-
-  <section class="record-index">
-    <div class="section-title">
-      <div>
-        <span>2.</span>
-        <h2>갤러리 레코드</h2>
-      </div>
-      <label
-        ><span class="paper-label">검색</span><input
-          type="search"
-          bind:value={query}
-          placeholder="제목, 연도 또는 날짜"
-        /></label
-      >
-    </div>
-    <div class="gallery-records">
-      {#each records as record (record.id)}
-        <article class="gallery-card">
-          <header>
-            <div>
-              <span>{record.date} · 회식</span>
-              <h3>{record.title}</h3>
-            </div>
-            <strong class:attached={record.photos.length > 0}
-              >{record.photos.length
-                ? `원본 ${record.photos.length}장`
-                : "원본 없음"}</strong
-            >
-          </header>
-          <form method="POST" action="?/update" class="record-form">
-            <input type="hidden" name="id" value={record.id} /><label
-              ><span class="paper-label">연도</span><input
-                name="year"
-                value={record.year}
-              /></label
-            ><label class="alt-field"
-              ><span class="paper-label">연결 활동 (회식)</span><select
-                name="activityId"
-                ><option value="">연결 안 함</option
-                >{#each data.activities as activity (activity.id)}<option
-                    value={activity.id}
-                    selected={record.activityId === activity.id}
-                    >{activity.date} · {activity.title}</option
-                  >{/each}</select
-              ></label
-            ><button class="paper-btn" type="submit">정보 수정</button>
-          </form>
-          <div class="asset-row">
-            {#each record.photos as photo (photo.s3Key)}
-              <div class="photo-line">
-                <div class="file-meta">
-                  <strong>{photo.name}</strong><small
-                    >프리뷰에서는 CDN 파생본을 생성하지 않습니다.</small
-                  >
-                </div>
-                <form
-                  method="POST"
-                  action="?/removePhoto"
-                  onsubmit={(event) => {
-                    if (
-                      !confirm(
-                        "이 사진을 삭제합니다. 기록에서 빠지고 저장소에서도 지워집니다. (백업 사본은 남습니다)",
-                      )
-                    )
-                      event.preventDefault();
-                  }}
-                >
-                  <input type="hidden" name="id" value={record.id} /><input
-                    type="hidden"
-                    name="s3Key"
-                    value={photo.s3Key}
-                  /><button class="paper-btn small" type="submit"
-                    >사진 제거</button
-                  >
-                </form>
-              </div>
-            {/each}
-            <AdminDirectUploadForm
-              recordId={record.id}
-              action="?/addPhoto"
-              inputName="photo"
-              label="사진 원본 · JPEG/PNG/WebP · 최대 {uploadLimitMb(
-                'gallery-photo',
-              )}MB"
-              imagePurpose="gallery-photo"
-              buttonLabel="사진 등록"
-            />
-          </div>
-          <form
-            method="POST"
-            action="?/delete"
-            class="delete-row"
-            onsubmit={(event) => {
-              if (!confirm(`'${record.title}' 갤러리 기록을 삭제할까요?`))
-                event.preventDefault();
-            }}
+  <div class="p-body p-sections">
+    {#if (form?.success && form.operation) || form?.error}
+      <div class="results">
+        {#if form?.success && form.operation}<p
+            class="p-status p-status--success"
+            role="status"
           >
-            <input type="hidden" name="id" value={record.id} /><span
-              >기록을 삭제하면 공개 갤러리에서도 즉시 사라집니다.</span
-            ><button class="paper-btn small" type="submit">기록 삭제</button>
-          </form>
-        </article>
-      {:else}<p class="empty">
-          검색 조건에 맞는 갤러리 기록이 없습니다.
-        </p>{/each}
-    </div>
-  </section>
-  <p class="freshness">
-    데이터 기준 {new Date(data.generatedAt).toLocaleString("ko-KR")}
-  </p>
+            {messages[form.operation as string]}
+          </p>{/if}
+        {#if form?.error}<p class="p-status p-status--error" role="alert">
+            {form.error === "VALIDATION_FAILED" && form.issues
+              ? `저장하지 않았습니다 — ${Object.values(form.issues).join(" · ")}`
+              : (form.message ?? "갤러리 기록을 처리하지 못했습니다.")}
+          </p>{/if}
+      </div>
+    {/if}
+
+    <section aria-labelledby="gallery-create-heading">
+      <div class="p-section-head">
+        <SectionHeading number="§1" id="gallery-create-heading"
+          >새 갤러리 기록</SectionHeading
+        >
+      </div>
+      <form method="POST" action="?/create" class="record-form">
+        <label class="p-control"
+          ><span class="p-label">연도</span><input
+            class="p-input"
+            name="year"
+            placeholder="2026"
+          /></label
+        >
+        <label class="p-control alt-field"
+          ><span class="p-label">연결 활동 (회식)</span><select
+            class="p-select"
+            name="activityId"
+            ><option value="">연결 안 함</option
+            >{#each data.activities as activity (activity.id)}<option
+                value={activity.id}>{activity.date} · {activity.title}</option
+              >{/each}</select
+          ></label
+        >
+        <button class="p-btn p-btn--primary" type="submit">기록 생성</button>
+      </form>
+    </section>
+
+    <section aria-labelledby="gallery-index-heading">
+      <div class="p-section-head section-title">
+        <SectionHeading number="§2" id="gallery-index-heading"
+          >갤러리 레코드</SectionHeading
+        >
+        <label class="p-control search"
+          ><span class="p-label">검색</span><input
+            class="p-input"
+            type="search"
+            bind:value={query}
+            placeholder="제목, 연도 또는 날짜"
+          /></label
+        >
+      </div>
+      <div class="gallery-records">
+        {#each records as record (record.id)}
+          <article class="p-record gallery-card">
+            <div class="p-record__head">
+              <div>
+                <p class="p-meta">{record.date} · 회식</p>
+                <h3 class="p-record__title">{record.title}</h3>
+              </div>
+              <span
+                class="p-tag"
+                class:p-tag--accent={record.photos.length > 0}
+                class:p-tag--muted={record.photos.length === 0}
+                >{record.photos.length
+                  ? `원본 ${record.photos.length}장`
+                  : "원본 없음"}</span
+              >
+            </div>
+            <form method="POST" action="?/update" class="record-form">
+              <input type="hidden" name="id" value={record.id} /><label
+                class="p-control"
+                ><span class="p-label">연도</span><input
+                  class="p-input"
+                  name="year"
+                  value={record.year}
+                /></label
+              ><label class="p-control alt-field"
+                ><span class="p-label">연결 활동 (회식)</span><select
+                  class="p-select"
+                  name="activityId"
+                  ><option value="">연결 안 함</option
+                  >{#each data.activities as activity (activity.id)}<option
+                      value={activity.id}
+                      selected={record.activityId === activity.id}
+                      >{activity.date} · {activity.title}</option
+                    >{/each}</select
+                ></label
+              ><button class="p-btn" type="submit">정보 수정</button>
+            </form>
+            <div class="asset-row">
+              {#each record.photos as photo (photo.s3Key)}
+                <div class="photo-line">
+                  <div class="file-meta">
+                    <strong>{photo.name}</strong><small
+                      >프리뷰에서는 CDN 파생본을 생성하지 않습니다.</small
+                    >
+                  </div>
+                  <form
+                    method="POST"
+                    action="?/removePhoto"
+                    onsubmit={(event) => {
+                      if (
+                        !confirm(
+                          "이 사진을 삭제합니다. 기록에서 빠지고 저장소에서도 지워집니다. (백업 사본은 남습니다)",
+                        )
+                      )
+                        event.preventDefault();
+                    }}
+                  >
+                    <input type="hidden" name="id" value={record.id} /><input
+                      type="hidden"
+                      name="s3Key"
+                      value={photo.s3Key}
+                    /><button
+                      class="p-btn p-btn--sm p-btn--danger"
+                      type="submit">사진 제거</button
+                    >
+                  </form>
+                </div>
+              {/each}
+              <AdminDirectUploadForm
+                recordId={record.id}
+                action="?/addPhoto"
+                inputName="photo"
+                label="사진 원본 · JPEG/PNG/WebP · 최대 {uploadLimitMb(
+                  'gallery-photo',
+                )}MB"
+                imagePurpose="gallery-photo"
+                buttonLabel="사진 등록"
+              />
+            </div>
+            <form
+              method="POST"
+              action="?/delete"
+              class="record-delete"
+              onsubmit={(event) => {
+                if (!confirm(`'${record.title}' 갤러리 기록을 삭제할까요?`))
+                  event.preventDefault();
+              }}
+            >
+              <input type="hidden" name="id" value={record.id} /><span
+                class="p-hint"
+                >기록을 삭제하면 공개 갤러리에서도 즉시 사라집니다.</span
+              ><button class="p-btn p-btn--sm p-btn--danger" type="submit"
+                >기록 삭제</button
+              >
+            </form>
+          </article>
+        {:else}<p class="p-empty">
+            검색 조건에 맞는 갤러리 기록이 없습니다.
+          </p>{/each}
+      </div>
+    </section>
+    <p class="p-meta data-freshness">
+      데이터 기준 {new Date(data.generatedAt).toLocaleString("ko-KR")}
+    </p>
+  </div>
 </article>
 
 <style>
-  .gallery-admin-paper {
-    width: min(100%, 1140px);
+  .results {
+    display: grid;
+    gap: 6px;
   }
-  .create-panel,
-  .record-index {
-    margin-top: 1.2rem;
-    padding-top: 0.8rem;
-    border-top: 1px solid var(--latex-rule);
+  .section-title {
+    align-items: end;
   }
-  h2,
-  h3 {
-    margin: 0;
-    font-weight: 570;
-  }
-  h2 {
-    font-size: 1.08rem;
-  }
-  h3 {
-    font-size: 0.98rem;
+  .section-title .search {
+    width: min(100%, 24rem);
   }
   .record-form {
     display: grid;
     grid-template-columns: 9rem minmax(0, 1.2fr) auto;
-    gap: 0.6rem;
+    gap: 12px;
     align-items: end;
-    margin-top: 0.7rem;
+    min-width: 0;
   }
-  .record-form input,
-  .record-form select,
-  .section-title input {
-    width: 100%;
-    min-height: 2.7rem;
-    padding: 0.55rem 0.65rem;
-  }
-  .section-title {
-    display: flex;
-    align-items: end;
-    justify-content: space-between;
-    gap: 1rem;
-    margin-bottom: 0.7rem;
-  }
-  .section-title > div {
-    display: flex;
-    align-items: baseline;
-    gap: 0.5rem;
-  }
-  .section-title > div > span {
-    color: var(--latex-accent);
-    font-family: var(--font-mono);
-    font-size: 0.7rem;
-    font-weight: 700;
-  }
-  .section-title label {
-    width: min(100%, 24rem);
+  .gallery-card .record-form {
+    margin-top: 14px;
   }
   .gallery-records {
-    display: grid;
-    gap: 0.7rem;
-  }
-  .gallery-card {
-    padding: 0.8rem;
-    border: 1px solid var(--latex-rule);
-  }
-  .gallery-card > header {
-    display: flex;
-    align-items: start;
-    justify-content: space-between;
-    gap: 1rem;
-  }
-  .gallery-card header span {
-    color: var(--latex-muted);
-    font-family: var(--font-mono);
-    font-size: 0.57rem;
-  }
-  .gallery-card header > strong {
-    padding: 0.18rem 0.35rem;
-    border: 1px dashed var(--latex-rule);
-    color: var(--latex-muted);
-    font-family: var(--font-mono);
-    font-size: 0.54rem;
-  }
-  .gallery-card header > strong.attached {
-    border-style: solid;
-    color: var(--latex-text);
+    min-width: 0;
   }
   .asset-row {
     display: grid;
-    gap: 0.7rem;
-    margin-top: 0.8rem;
-    padding: 0.7rem;
-    border: 1px solid var(--latex-rule);
+    gap: 12px;
+    margin-top: 16px;
+    padding-left: 16px;
+    border-left: 2px solid var(--rule);
   }
   .photo-line {
     display: flex;
-    align-items: end;
+    align-items: center;
     justify-content: space-between;
-    gap: 0.7rem;
-    padding-bottom: 0.6rem;
-    border-bottom: 1px solid
-      color-mix(in srgb, var(--latex-rule) 58%, transparent);
+    gap: 12px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--rule-row);
+  }
+  .photo-line form {
+    margin: 0;
   }
   .file-meta {
     display: grid;
+    min-width: 0;
+    font-family: var(--font-sans);
   }
   .file-meta strong {
-    font-size: 0.8rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    overflow-wrap: anywhere;
   }
-  .file-meta small,
-  .delete-row span {
-    color: var(--latex-muted);
-    font-family: var(--font-mono);
-    font-size: 0.57rem;
+  .file-meta small {
+    font-size: var(--text-xs);
+    color: var(--meta);
   }
-  .delete-row {
-    gap: 1rem;
-    margin-top: 0.8rem;
+  .record-delete {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid var(--rule);
   }
-  .freshness {
-    margin-top: 1rem;
+  .data-freshness {
+    text-align: right;
   }
   @media (max-width: 920px) {
     .record-form {
@@ -322,17 +289,19 @@
       grid-column: auto;
     }
     .section-title,
-    .gallery-card > header,
     .photo-line,
-    .delete-row {
+    .record-delete {
       align-items: stretch;
       flex-direction: column;
     }
-    .section-title label {
+    .section-title .search {
       width: 100%;
     }
-    .asset-row button,
-    .delete-row button {
+    .asset-row {
+      padding-left: 10px;
+    }
+    .asset-row .p-btn,
+    .record-delete .p-btn {
       width: 100%;
     }
   }

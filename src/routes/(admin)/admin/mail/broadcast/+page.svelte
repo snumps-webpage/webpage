@@ -4,9 +4,8 @@
   import { beforeNavigate, invalidateAll, replaceState } from "$app/navigation";
   import { page } from "$app/state";
   import { v7 as uuidv7 } from "uuid";
-  import AdminSectionNav from "$lib/components/admin/AdminSectionNav.svelte";
-  import ManuscriptHeader from "$lib/components/ManuscriptHeader.svelte";
-  import { MANUSCRIPT } from "$lib/constants";
+  import PageHead from "$lib/components/paper/PageHead.svelte";
+  import SectionHeading from "$lib/components/paper/SectionHeading.svelte";
   import { uploadAdminFile } from "$lib/client/api";
   import { mountEmlEditor, type EmlEditor } from "$lib/client/eml-editor";
   import { uploadFileProblem, uploadLimitMb } from "$lib/domain/uploads";
@@ -392,53 +391,55 @@
 
 <svelte:head><title>메일 업로드 · SNUMPS Admin</title></svelte:head>
 
-<article class="paper-document mail-paper">
-  <ManuscriptHeader
-    title="메일 업로드"
-    subtitle="Broadcast an uploaded .eml"
-    figure={MANUSCRIPT.FIGURES.ADMIN}
-  />
-  <AdminSectionNav />
-  <p class="scope-note">
-    Gmail에서 내려받은 <code>.eml</code> 파일을 올리면 수신 동의한 회원 전원에게 Bcc로
-    발송합니다. 미리보기와 내게 시험 발송으로 확인한 뒤 전체 발송하세요.
-  </p>
+<article>
+  <PageHead title="메일 업로드" meta="관리 · .eml 일괄 발송">
+    {#snippet lead()}<p>
+        Gmail에서 내려받은 <code>.eml</code> 파일을 올리면 수신 동의한 회원 전원에게
+        Bcc로 발송합니다. 미리보기와 내게 시험 발송으로 확인한 뒤 전체 발송하세요.
+      </p>{/snippet}
+  </PageHead>
 
-  {#if errorMessage}<p class="error" role="alert">{errorMessage}</p>{/if}
+  <div class="p-body">
+    {#if errorMessage}<p class="bc-flash p-status p-status--error" role="alert">
+        {errorMessage}
+      </p>{/if}
 
-  <h2 class="section-title">1. 파일 선택</h2>
-  <label>
-    <span class="paper-label">.eml 파일 (최대 {limitMb}MB)</span>
-    <input
-      bind:this={input}
-      type="file"
-      {accept}
-      disabled={uploading || busy !== null || locked}
-      onchange={onPick}
-    />
-  </label>
-  {#if uploading}<p class="scope-note" role="status">업로드 중…</p>{/if}
+    <div class="p-section-head bc-section">
+      <SectionHeading>1. 파일 선택</SectionHeading>
+    </div>
+    <label class="file-pick">
+      <span class="p-label">.eml 파일 (최대 {limitMb}MB)</span>
+      <input
+        bind:this={input}
+        type="file"
+        {accept}
+        disabled={uploading || busy !== null || locked}
+        onchange={onPick}
+      />
+    </label>
+    {#if uploading}<p class="p-hint" role="status">업로드 중…</p>{/if}
 
-  <form
-    bind:this={previewForm}
-    method="POST"
-    action="?/preview"
-    use:enhance={handle("preview")}
-  >
-    <input type="hidden" name="s3Key" value={s3Key} />
-  </form>
+    <form
+      bind:this={previewForm}
+      method="POST"
+      action="?/preview"
+      use:enhance={handle("preview")}
+    >
+      <input type="hidden" name="s3Key" value={s3Key} />
+    </form>
 
-  {#if preview}
-    <h2 class="section-title">2. 미리보기</h2>
-    <ul class="card-list">
-      <li>
+    {#if preview}
+      <div class="p-section-head bc-section">
+        <SectionHeading>2. 미리보기</SectionHeading>
+      </div>
+      <div class="preview-record">
         <h3>{preview.subject}</h3>
         <p class="description">수신자 {preview.recipientCount}명</p>
         {#if preview.attachments.length > 0}
           <p class="subject-preview">
-            <span class="paper-label">첨부</span>
+            <span class="p-label">첨부</span>
             {#each preview.attachments as a, i (i)}
-              <span class="badge"
+              <span class="p-tag"
                 >{a.filename ?? "(이름 없음)"}{a.inline
                   ? " · 본문 포함"
                   : ""}{preview.draft?.removedAttachments.includes(i)
@@ -452,308 +453,327 @@
           <iframe sandbox="" srcdoc={previewDoc} title="미리보기"></iframe>
         {:else}
           {#if preview.htmlOmitted}
-            <p class="notice" role="status">
+            <p class="bc-flash p-status" role="status">
               본문이 커서 미리보기 대신 텍스트로 보여 줍니다. 실제 모양은 [내게
               시험 발송]으로 확인하세요.
             </p>
           {/if}
           {#if preview.textTruncated}
-            <p class="notice" role="status">
+            <p class="bc-flash p-status" role="status">
               본문이 길어 앞부분만 보여 줍니다. 실제 모양은 [내게 시험 발송]으로
               확인하세요.
             </p>
           {/if}
           <pre class="text-preview">{preview.text}</pre>
         {/if}
-      </li>
-    </ul>
+      </div>
 
-    {#if preview.editable}
-      {#if !editing}
-        <div class="row-actions">
-          <button
-            class="paper-btn"
-            type="button"
-            disabled={busy !== null || blocked || !!sendResult}
-            onclick={openEditor}>편집</button
-          >
-          {#if preview.draft}
-            <span class="description"
-              >저장된 초안 있음 · 저장됨 {when(preview.draft.savedAt)}</span
+      {#if preview.editable}
+        {#if !editing}
+          <div class="row-actions">
+            <button
+              class="p-btn"
+              type="button"
+              disabled={busy !== null || blocked || !!sendResult}
+              onclick={openEditor}>편집</button
             >
-          {/if}
-        </div>
-      {/if}
-    {:else}
-      <p class="notice" role="status">
-        {preview.notEditableReason === "no-html"
-          ? "HTML 본문이 없는 메일이라 편집할 수 없습니다. 원본 그대로 보낼 수 있습니다."
-          : "본문이 커서 편집할 수 없습니다. 원본 그대로 보낼 수 있습니다."}
-      </p>
-    {/if}
-
-    {#if editing}
-      <section class="editor-area" aria-label="편집">
-        <label>
-          <span class="paper-label">제목</span>
-          <input
-            type="text"
-            bind:value={editSubject}
-            oninput={markChanged}
-            disabled={locked || !!sendResult}
-          />
-        </label>
-        {#if loadingEditor}<p class="scope-note" role="status">
-            편집기 불러오는 중…
-          </p>{/if}
-        <div class="editor-host" bind:this={editorHost}></div>
-        {#if preview.attachments.length > 0}
-          <ul class="attach-list">
-            {#each preview.attachments as a, i (i)}
-              <li>
-                {#if a.inBody}
-                  <span class="badge">본문 사진</span>
-                  {a.filename ?? "(이름 없음)"}
-                  <span class="description">본문에서 지우면 빠집니다</span>
-                {:else}
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={removed.includes(i)}
-                      disabled={locked || !!sendResult}
-                      onchange={(e) =>
-                        toggleRemoved(i, e.currentTarget.checked)}
-                    />
-                    빼기 · {a.filename ?? "(이름 없음)"}
-                  </label>
-                {/if}
-              </li>
-            {/each}
-          </ul>
+            {#if preview.draft}
+              <span class="description"
+                >저장된 초안 있음 · 저장됨 {when(preview.draft.savedAt)}</span
+              >
+            {/if}
+          </div>
         {/if}
-        <div class="row-actions">
-          <button
-            class="paper-btn primary"
-            type="button"
-            disabled={loadingEditor || saving || busy !== null || !!sendResult}
-            onclick={() => saveDraft(true)}
-            >{saving ? "저장 중…" : "저장"}</button
-          >
-          {#if savedAt}
-            <span class="description"
-              >저장됨 {when(savedAt)}{dirty
-                ? " · 저장하지 않은 변경 있음"
-                : ""}</span
-            >
-          {:else if dirty}
-            <span class="description">저장하지 않은 변경 있음</span>
+      {:else}
+        <p class="bc-flash p-status" role="status">
+          {preview.notEditableReason === "no-html"
+            ? "HTML 본문이 없는 메일이라 편집할 수 없습니다. 원본 그대로 보낼 수 있습니다."
+            : "본문이 커서 편집할 수 없습니다. 원본 그대로 보낼 수 있습니다."}
+        </p>
+      {/if}
+
+      {#if editing}
+        <section class="editor-area" aria-label="편집">
+          <label>
+            <span class="p-label">제목</span>
+            <input
+              class="p-input"
+              type="text"
+              bind:value={editSubject}
+              oninput={markChanged}
+              disabled={locked || !!sendResult}
+            />
+          </label>
+          {#if loadingEditor}<p class="p-hint" role="status">
+              편집기 불러오는 중…
+            </p>{/if}
+          <div class="editor-host" bind:this={editorHost}></div>
+          {#if preview.attachments.length > 0}
+            <ul class="attach-list">
+              {#each preview.attachments as a, i (i)}
+                <li>
+                  {#if a.inBody}
+                    <span class="p-tag">본문 사진</span>
+                    {a.filename ?? "(이름 없음)"}
+                    <span class="description">본문에서 지우면 빠집니다</span>
+                  {:else}
+                    <label class="p-check">
+                      <input
+                        type="checkbox"
+                        checked={removed.includes(i)}
+                        disabled={locked || !!sendResult}
+                        onchange={(e) =>
+                          toggleRemoved(i, e.currentTarget.checked)}
+                      />
+                      빼기 · {a.filename ?? "(이름 없음)"}
+                    </label>
+                  {/if}
+                </li>
+              {/each}
+            </ul>
           {/if}
-        </div>
-      </section>
+          <div class="row-actions">
+            <button
+              class="p-btn p-btn--primary"
+              type="button"
+              disabled={loadingEditor ||
+                saving ||
+                busy !== null ||
+                !!sendResult}
+              onclick={() => saveDraft(true)}
+              >{saving ? "저장 중…" : "저장"}</button
+            >
+            {#if savedAt}
+              <span class="description"
+                >저장됨 {when(savedAt)}{dirty
+                  ? " · 저장하지 않은 변경 있음"
+                  : ""}</span
+              >
+            {:else if dirty}
+              <span class="description">저장하지 않은 변경 있음</span>
+            {/if}
+          </div>
+        </section>
+      {/if}
+
+      {#if sendUnknown}
+        <p class="bc-flash p-status p-status--error" role="alert">
+          결과를 확인하지 못했습니다. 최근 발송 기록이 '진행 중'이면 Gmail
+          보낸편지함을 확인하세요.
+        </p>
+      {/if}
+      {#if existing && alreadySent}
+        <p class="bc-flash p-status p-status--error" role="alert">
+          이미 발송됨 ({when(existing.startedAt)} · {existing.sentBy} · {STATUS[
+            existing.status
+          ]})
+        </p>
+      {:else if existing?.status === "sending"}
+        <p class="bc-flash p-status p-status--error" role="alert">
+          결과 불명 — Gmail 보낸편지함을 확인하세요
+        </p>
+      {:else if existing?.status === "failed"}
+        <p class="bc-flash p-status" role="status">
+          이전 발송이 실패해 다시 보낼 수 있습니다
+        </p>
+      {/if}
+
+      {#if testNotice}<p class="bc-flash p-status" role="status">
+          {testNotice}
+        </p>{/if}
+      {#if sendResult?.row.status === "failed"}
+        <p class="bc-flash p-status p-status--error" role="alert">
+          발송에 실패했습니다. 다시 보내려면 파일을 다시 올려 주세요.
+        </p>
+      {/if}
+      {#if sendResult}
+        <p class="bc-flash p-status" role="status">
+          {STATUS[sendResult.row.status]} · 성공 {sendResult.row
+            .batchesSent}묶음 / 실패 {sendResult.row.batchesFailed}묶음
+          {#if sendResult.skipped >= 1}
+            · 주소 형식 문제로 {sendResult.skipped}명 제외{/if}
+        </p>
+      {/if}
+
+      <div class="row-actions">
+        <form method="POST" action="?/test" use:enhance={handle("test")}>
+          <input type="hidden" name="s3Key" value={s3Key} />
+          <button
+            class="p-btn"
+            type="button"
+            disabled={busy !== null || saving || loadingEditor}
+            onclick={submitAfterSave}
+            >{busy === "test" ? "발송 중…" : "내게 시험 발송"}</button
+          >
+        </form>
+        <form method="POST" action="?/send" use:enhance={handle("send")}>
+          <input type="hidden" name="s3Key" value={s3Key} />
+          <button
+            class="p-btn p-btn--primary"
+            type="button"
+            onclick={submitAfterSave}
+            disabled={busy !== null ||
+              saving ||
+              loadingEditor ||
+              blocked ||
+              sendUnknown ||
+              !!sendResult}>{busy === "send" ? "발송 중…" : "전체 발송"}</button
+          >
+        </form>
+      </div>
     {/if}
 
-    {#if sendUnknown}
-      <p class="error" role="alert">
-        결과를 확인하지 못했습니다. 최근 발송 기록이 '진행 중'이면 Gmail
-        보낸편지함을 확인하세요.
-      </p>
-    {/if}
-    {#if existing && alreadySent}
-      <p class="error" role="alert">
-        이미 발송됨 ({when(existing.startedAt)} · {existing.sentBy} · {STATUS[
-          existing.status
-        ]})
-      </p>
-    {:else if existing?.status === "sending"}
-      <p class="error" role="alert">
-        결과 불명 — Gmail 보낸편지함을 확인하세요
-      </p>
-    {:else if existing?.status === "failed"}
-      <p class="notice" role="status">
-        이전 발송이 실패해 다시 보낼 수 있습니다
-      </p>
-    {/if}
-
-    {#if testNotice}<p class="notice" role="status">{testNotice}</p>{/if}
-    {#if sendResult?.row.status === "failed"}
-      <p class="error" role="alert">
-        발송에 실패했습니다. 다시 보내려면 파일을 다시 올려 주세요.
-      </p>
-    {/if}
-    {#if sendResult}
-      <p class="notice" role="status">
-        {STATUS[sendResult.row.status]} · 성공 {sendResult.row.batchesSent}묶음
-        / 실패 {sendResult.row.batchesFailed}묶음
-        {#if sendResult.skipped >= 1}
-          · 주소 형식 문제로 {sendResult.skipped}명 제외{/if}
-      </p>
-    {/if}
-
-    <div class="row-actions">
-      <form method="POST" action="?/test" use:enhance={handle("test")}>
-        <input type="hidden" name="s3Key" value={s3Key} />
-        <button
-          class="paper-btn"
-          type="button"
-          disabled={busy !== null || saving || loadingEditor}
-          onclick={submitAfterSave}
-          >{busy === "test" ? "발송 중…" : "내게 시험 발송"}</button
-        >
-      </form>
-      <form method="POST" action="?/send" use:enhance={handle("send")}>
-        <input type="hidden" name="s3Key" value={s3Key} />
-        <button
-          class="paper-btn primary"
-          type="button"
-          onclick={submitAfterSave}
-          disabled={busy !== null ||
-            saving ||
-            loadingEditor ||
-            blocked ||
-            sendUnknown ||
-            !!sendResult}>{busy === "send" ? "발송 중…" : "전체 발송"}</button
-        >
-      </form>
+    <div class="p-section-head bc-section">
+      <SectionHeading>최근 발송 (20건)</SectionHeading>
     </div>
-  {/if}
-
-  <h2 class="section-title">최근 발송 (20건)</h2>
-  {#if recent.length === 0}
-    <p class="scope-note">발송 기록이 없습니다.</p>
-  {:else}
-    <table class="recent">
-      <thead>
-        <tr
-          ><th>제목</th><th>보낸 사람</th><th>시각</th><th>수신자</th><th
-            >상태</th
-          ></tr
-        >
-      </thead>
-      <tbody>
-        {#each recent as r (r.id)}
-          <tr>
-            <td>{r.subject}</td>
-            <td>{r.sentBy}</td>
-            <td>{when(r.startedAt)}</td>
-            <td>{r.recipientCount}명</td>
-            <td><span class="badge">{STATUS[r.status] ?? r.status}</span></td>
-          </tr>
-        {/each}
-      </tbody>
-    </table>
-  {/if}
+    {#if recent.length === 0}
+      <p class="p-empty">발송 기록이 없습니다.</p>
+    {:else}
+      <div class="p-table-wrap">
+        <div class="p-table-scroll">
+          <table class="p-table p-table--stack recent">
+            <thead>
+              <tr
+                ><th scope="col">제목</th><th scope="col">보낸 사람</th><th
+                  scope="col">시각</th
+                ><th scope="col" class="is-end">수신자</th><th scope="col"
+                  >상태</th
+                ></tr
+              >
+            </thead>
+            <tbody>
+              {#each recent as r (r.id)}
+                <tr>
+                  <th scope="row">{r.subject}</th>
+                  <td data-label="보낸 사람">{r.sentBy}</td>
+                  <td class="is-mono" data-label="시각">{when(r.startedAt)}</td>
+                  <td class="is-end is-mono" data-label="수신자"
+                    >{r.recipientCount}명</td
+                  >
+                  <td data-label="상태"
+                    ><span class="p-tag">{STATUS[r.status] ?? r.status}</span
+                    ></td
+                  >
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    {/if}
+  </div>
 </article>
 
 <style>
-  .mail-paper {
-    width: min(100%, 920px);
+  .bc-section {
+    margin: 48px 0 12px;
   }
-  .scope-note {
-    margin: 0 0 1rem;
-    color: var(--latex-muted);
-    font-size: 0.78rem;
-    line-height: 1.7;
+  .bc-section:first-of-type {
+    margin-top: 0;
   }
-  .section-title {
-    margin: 1.4rem 0 0.7rem;
-    font-size: 1.05rem;
-    font-weight: 600;
+  .bc-flash {
+    margin: 12px 0;
   }
-  .notice {
-    padding: 0.5rem 0.7rem;
-    border: 1px solid var(--latex-rule);
-    font-size: 0.78rem;
+  code {
+    font-family: var(--font-mono);
+    font-size: 0.85em;
   }
-  .error {
-    padding: 0.5rem 0.7rem;
-    border: 1px solid var(--color-danger-text);
-    color: var(--color-danger-text);
-    font-size: 0.78rem;
+  .file-pick {
+    display: block;
+    max-width: 32rem;
   }
-  .card-list {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    display: grid;
-    gap: 0.8rem;
+  .file-pick input {
+    display: block;
+    max-width: 100%;
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
   }
-  .card-list > li {
-    padding: 0.9rem;
-    border: 1px solid var(--latex-rule);
+  .preview-record {
+    min-width: 0;
+    padding-block: 16px;
+    border-top: 2px solid var(--rule-strong);
+    border-bottom: 1px solid var(--rule);
   }
   h3 {
     margin: 0;
-    font-size: 0.95rem;
+    font-family: var(--font-serif);
+    font-size: 1.125rem;
     font-weight: 600;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
   }
   .description {
-    margin: 0.2rem 0 0;
-    color: var(--latex-muted);
-    font-size: 0.72rem;
+    margin: 4px 0 0;
+    font-family: var(--font-sans);
+    font-size: var(--text-sm);
+    color: var(--ink-3);
   }
   .subject-preview {
-    margin: 0.6rem 0 0;
-    font-size: 0.8rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px;
+    margin: 10px 0 0;
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
   }
-  .subject-preview .paper-label {
-    margin-right: 0.4rem;
+  .subject-preview .p-label {
+    display: inline;
+    margin: 0 4px 0 0;
   }
-  .subject-preview .badge {
-    margin-right: 0.3rem;
-  }
-  .badge {
-    padding: 0.15rem 0.45rem;
-    border: 1px solid var(--latex-rule);
-    color: var(--latex-muted);
-    font-family: var(--font-mono);
-    font-size: 0.55rem;
+  .subject-preview :global(.p-tag) {
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
   iframe {
+    box-sizing: border-box;
     width: 100%;
     height: 24rem;
-    margin-top: 0.7rem;
-    border: 1px solid var(--latex-rule);
+    margin-top: 12px;
+    border: 1px solid var(--rule);
     background: #fff;
   }
   .text-preview {
-    margin: 0.7rem 0 0;
+    margin: 12px 0 0;
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
     white-space: pre-wrap;
-    font-size: 0.78rem;
+    overflow-wrap: anywhere;
   }
   .editor-area {
     display: grid;
-    gap: 0.7rem;
-    margin-top: 0.8rem;
-    padding: 0.9rem;
-    border: 1px solid var(--latex-rule);
+    gap: 12px;
+    min-width: 0;
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid var(--rule);
   }
-  .editor-area input[type="text"] {
-    width: 100%;
+  .editor-host {
+    min-width: 0;
   }
   .attach-list {
     margin: 0;
     padding: 0;
     list-style: none;
-    font-size: 0.8rem;
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
+  }
+  .attach-list li {
+    padding-block: 4px;
+    overflow-wrap: anywhere;
   }
   .row-actions {
-    align-items: center;
     display: flex;
-    gap: 0.5rem;
-    margin-top: 0.8rem;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 16px;
   }
   .row-actions form {
     margin: 0;
   }
-  .recent {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 0.74rem;
-  }
-  .recent th,
-  .recent td {
-    padding: 0.4rem 0.5rem;
-    border-bottom: 1px solid var(--latex-rule);
-    text-align: left;
+  .recent th[scope="row"] {
+    font-weight: 500;
+    overflow-wrap: anywhere;
   }
 </style>

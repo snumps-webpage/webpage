@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import ManuscriptHeader from "$lib/components/ManuscriptHeader.svelte";
-  import AdminSectionNav from "$lib/components/admin/AdminSectionNav.svelte";
+  import PageHead from "$lib/components/paper/PageHead.svelte";
+  import SectionHeading from "$lib/components/paper/SectionHeading.svelte";
   import AdminSeminarRecordEditor, {
     type SeminarRecordFormState,
   } from "$lib/components/admin/AdminSeminarRecordEditor.svelte";
@@ -13,7 +13,6 @@
     AdminSeminarOperationResult,
     AdminSeminarRequestItem,
   } from "$lib/domain/admin-seminars";
-  import { MANUSCRIPT } from "$lib/constants";
   import { fetchAdminQueue } from "$lib/client/api";
   import { createAdminQueuePoller } from "$lib/client/admin-queue-poller";
 
@@ -140,85 +139,126 @@
   <title>세미나 운영 · SNUMPS 관리자</title>
 </svelte:head>
 
-<article class="paper-document admin-seminar-paper">
-  <ManuscriptHeader
-    title="세미나 운영"
-    subtitle="Review · Schedule · Publish"
-    figure={MANUSCRIPT.FIGURES.ADMIN_SEMINARS}
-  />
-  <AdminSectionNav />
+<article class="admin-seminars">
+  <PageHead title="세미나 운영" meta="관리 · 심사 → 일정 → 공개">
+    {#snippet lead()}
+      <p>승인과 일정 공개를 분리해, 지금 처리해야 할 다음 작업만 보여줍니다.</p>
+    {/snippet}
+    {#snippet actions()}
+      <a href="/admin/seminar-series" class="p-btn">세미나 회차·출석 관리</a>
+    {/snippet}
+  </PageHead>
 
-  <div class="page-toolbar">
-    <p>승인과 일정 공개를 분리해, 지금 처리해야 할 다음 작업만 보여줍니다.</p>
-    <a href="/admin/seminar-series" class="paper-btn secondary"
-      >세미나 회차·출석 관리</a
-    >
-  </div>
-
-  <section class="workflow-summary" aria-label="세미나 운영 현황">
-    <div>
-      <strong>{requests.length}</strong>
-      <span>심사 대기</span>
-    </div>
-    <div>
-      <strong>{seminarsByStatus.unscheduled.length}</strong>
-      <span>일정 미정</span>
-    </div>
-    <div>
-      <strong>{seminarsByStatus.scheduled.length}</strong>
-      <span>공개 준비</span>
-    </div>
-    <div>
-      <strong>{seminarsByStatus.published.length}</strong>
-      <span>공개됨</span>
-    </div>
-  </section>
-
-  {#if notice}
-    <div class="notice" data-tone={notice.tone} role="status">
-      <p>{notice.message}</p>
-      <button aria-label="알림 닫기" onclick={() => (notice = null)}>×</button>
-    </div>
-  {/if}
-
-  <section class="workflow-board" aria-label="세미나 작업함">
-    <div class="workflow-column triage-column">
-      <header class="column-heading">
+  <div class="p-body p-sections">
+    <div class="summary-block">
+      <dl class="p-figures" aria-label="세미나 운영 현황">
         <div>
-          <p>01 · Triage</p>
-          <h2>심사 대기</h2>
+          <dt>심사 대기</dt>
+          <dd>{requests.length}</dd>
         </div>
-        <span>{requests.length}</span>
-      </header>
-      <p class="column-description">
-        주제와 발표자를 검토하고 정기·비정기 구분을 확정합니다.
-      </p>
-      <div class="column-items">
-        {#each requests as request (request.id)}
-          <SeminarReviewCard
-            {request}
-            onTransition={handleTransition}
-            onError={showError}
-          />
-        {:else}
-          <p class="empty-state">심사할 신청이 없습니다.</p>
-        {/each}
+        <div>
+          <dt>일정 미정</dt>
+          <dd>{seminarsByStatus.unscheduled.length}</dd>
+        </div>
+        <div>
+          <dt>공개 준비</dt>
+          <dd>{seminarsByStatus.scheduled.length}</dd>
+        </div>
+        <div>
+          <dt>공개됨</dt>
+          <dd>{seminarsByStatus.published.length}</dd>
+        </div>
+      </dl>
+
+      {#if notice}
+        <div class="flash" data-tone={notice.tone} role="status">
+          <p>{notice.message}</p>
+          <button
+            type="button"
+            class="p-btn p-btn--quiet p-btn--sm"
+            aria-label="알림 닫기"
+            onclick={() => (notice = null)}>×</button
+          >
+        </div>
+      {/if}
+    </div>
+
+    <section class="workflow-board" aria-label="세미나 작업함">
+      <div class="workflow-column">
+        <div class="p-section-head">
+          <SectionHeading number="§1" size="md">심사 대기</SectionHeading>
+          <span class="p-count">{requests.length}건</span>
+        </div>
+        <p class="column-description">
+          주제와 발표자를 검토하고 정기·비정기 구분을 확정합니다.
+        </p>
+        <div class="column-items">
+          {#each requests as request (request.id)}
+            <SeminarReviewCard
+              {request}
+              onTransition={handleTransition}
+              onError={showError}
+            />
+          {:else}
+            <p class="p-empty">심사할 신청이 없습니다.</p>
+          {/each}
+        </div>
       </div>
-    </div>
 
-    <div class="workflow-column unscheduled-column">
-      <header class="column-heading">
-        <div>
-          <p>02 · Coordinate</p>
-          <h2>일정 미정</h2>
+      <div class="workflow-column">
+        <div class="p-section-head">
+          <SectionHeading number="§2" size="md">일정 미정</SectionHeading>
+          <span class="p-count">{seminarsByStatus.unscheduled.length}건</span>
         </div>
-        <span>{seminarsByStatus.unscheduled.length}</span>
-      </header>
-      <p class="column-description">
-        승인된 발표자와 조율한 일시·장소를 입력합니다.
-      </p>
-      <div class="column-items">
-        {#each seminarsByStatus.unscheduled as seminar (seminar.id)}
+        <p class="column-description">
+          승인된 발표자와 조율한 일시·장소를 입력합니다.
+        </p>
+        <div class="column-items">
+          {#each seminarsByStatus.unscheduled as seminar (seminar.id)}
+            <SeminarPublicationCard
+              {seminar}
+              onSchedule={(item) => (selectedSeminar = item)}
+              onTransition={handleSeminarTransition}
+              onError={showError}
+            />
+          {:else}
+            <p class="p-empty">일정을 입력할 세미나가 없습니다.</p>
+          {/each}
+        </div>
+      </div>
+
+      <div class="workflow-column">
+        <div class="p-section-head">
+          <SectionHeading number="§3" size="md">공개 준비</SectionHeading>
+          <span class="p-count">{seminarsByStatus.scheduled.length}건</span>
+        </div>
+        <p class="column-description">
+          일정을 최종 확인하고 활동·출석 이벤트를 엽니다.
+        </p>
+        <div class="column-items">
+          {#each seminarsByStatus.scheduled as seminar (seminar.id)}
+            <SeminarPublicationCard
+              {seminar}
+              onSchedule={(item) => (selectedSeminar = item)}
+              onTransition={handleSeminarTransition}
+              onError={showError}
+            />
+          {:else}
+            <p class="p-empty">공개를 기다리는 세미나가 없습니다.</p>
+          {/each}
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="p-section-head">
+        <SectionHeading number="§4">공개된 세미나</SectionHeading>
+        <p class="p-count">
+          공개 시 확정 일정 안내 · 공개 후 변경 시 변경 안내
+        </p>
+      </div>
+      <div class="card-grid">
+        {#each seminarsByStatus.published as seminar (seminar.id)}
           <SeminarPublicationCard
             {seminar}
             onSchedule={(item) => (selectedSeminar = item)}
@@ -226,96 +266,50 @@
             onError={showError}
           />
         {:else}
-          <p class="empty-state">일정을 입력할 세미나가 없습니다.</p>
-        {/each}
-      </div>
-    </div>
-
-    <div class="workflow-column scheduled-column">
-      <header class="column-heading">
-        <div>
-          <p>03 · Publish</p>
-          <h2>공개 준비</h2>
-        </div>
-        <span>{seminarsByStatus.scheduled.length}</span>
-      </header>
-      <p class="column-description">
-        일정을 최종 확인하고 활동·출석 이벤트를 엽니다.
-      </p>
-      <div class="column-items">
-        {#each seminarsByStatus.scheduled as seminar (seminar.id)}
-          <SeminarPublicationCard
-            {seminar}
-            onSchedule={(item) => (selectedSeminar = item)}
-            onTransition={handleSeminarTransition}
-            onError={showError}
-          />
-        {:else}
-          <p class="empty-state">공개를 기다리는 세미나가 없습니다.</p>
-        {/each}
-      </div>
-    </div>
-  </section>
-
-  <section class="published-section">
-    <header>
-      <div>
-        <p>04 · Live Index</p>
-        <h2>공개된 세미나</h2>
-      </div>
-      <span>공개 시 확정 일정 안내 · 공개 후 변경 시 변경 안내</span>
-    </header>
-    <div class="published-grid">
-      {#each seminarsByStatus.published as seminar (seminar.id)}
-        <SeminarPublicationCard
-          {seminar}
-          onSchedule={(item) => (selectedSeminar = item)}
-          onTransition={handleSeminarTransition}
-          onError={showError}
-        />
-      {:else}
-        <p class="empty-state">공개된 세미나가 없습니다.</p>
-      {/each}
-    </div>
-  </section>
-
-  {#if seminarsByStatus.cancelled.length > 0}
-    <section class="published-section cancelled-section">
-      <header>
-        <div>
-          <p>05 · Cancelled</p>
-          <h2>취소된 세미나</h2>
-        </div>
-        <span>회원·공개 아카이브에서는 보이지 않습니다 · 출석 기록은 보존</span>
-      </header>
-      <div class="published-grid">
-        {#each seminarsByStatus.cancelled as seminar (seminar.id)}
-          <SeminarPublicationCard
-            {seminar}
-            onSchedule={(item) => (selectedSeminar = item)}
-            onTransition={handleSeminarTransition}
-            onError={showError}
-          />
+          <p class="p-empty">공개된 세미나가 없습니다.</p>
         {/each}
       </div>
     </section>
-  {/if}
 
-  <AdminSeminarRecordEditor
-    {records}
-    currentTerm={data.currentTerm}
-    form={form as SeminarRecordFormState | null}
-  />
+    {#if seminarsByStatus.cancelled.length > 0}
+      <section class="cancelled-section">
+        <div class="p-section-head">
+          <SectionHeading number="§5">취소된 세미나</SectionHeading>
+          <p class="p-count">
+            회원·공개 아카이브에서는 보이지 않습니다 · 출석 기록은 보존
+          </p>
+        </div>
+        <div class="card-grid">
+          {#each seminarsByStatus.cancelled as seminar (seminar.id)}
+            <SeminarPublicationCard
+              {seminar}
+              onSchedule={(item) => (selectedSeminar = item)}
+              onTransition={handleSeminarTransition}
+              onError={showError}
+            />
+          {/each}
+        </div>
+      </section>
+    {/if}
 
-  {#if pollingError}
-    <p class="polling-error" role="status">{pollingError}</p>
-  {/if}
+    <AdminSeminarRecordEditor
+      {records}
+      currentTerm={data.currentTerm}
+      form={form as SeminarRecordFormState | null}
+      number={seminarsByStatus.cancelled.length > 0 ? "§6" : "§5"}
+    />
 
-  <footer class="data-freshness">
-    데이터 기준 시각 {new Date(data.dashboard.generatedAt).toLocaleString(
-      "ko-KR",
-    )}
-  </footer>
+    <footer class="data-freshness">
+      {#if pollingError}
+        <p class="p-status p-status--error" role="status">{pollingError}</p>
+      {/if}
+      <p class="p-meta">
+        데이터 기준 시각 {new Date(data.dashboard.generatedAt).toLocaleString(
+          "ko-KR",
+        )}
+      </p>
+    </footer>
+  </div>
 </article>
 
 {#if selectedSeminar}
@@ -332,248 +326,78 @@
 {/if}
 
 <style>
-  .admin-seminar-paper {
-    width: min(100%, 1500px);
+  .summary-block {
+    display: grid;
+    gap: 16px;
   }
-
-  .page-toolbar {
+  .flash {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 1rem;
-    margin: -0.5rem 0 1.2rem;
-    padding: 0.85rem 0;
-    border-bottom: 1px solid var(--latex-rule);
-  }
-
-  .page-toolbar p {
-    max-width: 52rem;
-    margin: 0;
-    color: var(--latex-muted);
-    font-size: 0.87rem;
+    gap: 12px;
+    padding: 8px 8px 8px 16px;
+    border: 1px solid var(--success-rule);
+    border-left: 2px solid var(--success-ink);
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
     line-height: 1.6;
+    color: var(--ink);
   }
-
-  .workflow-summary {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    margin-bottom: 1rem;
-    border: 1px solid var(--latex-rule);
+  .flash[data-tone="error"] {
+    border-color: var(--danger-rule);
+    border-left-color: var(--danger-ink);
+    color: var(--danger-ink);
   }
-
-  .workflow-summary div {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    align-items: baseline;
-    gap: 0.55rem;
-    padding: 0.7rem 0.85rem;
-    border-right: 1px solid var(--latex-rule);
+  .flash p {
+    margin: 0;
   }
-
-  .workflow-summary div:last-child {
-    border-right: 0;
-  }
-
-  .workflow-summary strong {
-    font-family: var(--font-math);
-    font-size: 1.45rem;
-    font-weight: 500;
-  }
-
-  .workflow-summary span {
-    color: var(--latex-muted);
-    font-family: var(--font-mono);
-    font-size: 0.62rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
-
-  .notice p {
-    font-size: 0.82rem;
-  }
-
-  .notice button {
-    font-size: 1.1rem;
+  .flash button {
+    flex: 0 0 auto;
+    font-size: 1.2rem;
   }
 
   .workflow-board {
+    container-type: inline-size;
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.8rem;
+    gap: 40px 32px;
     align-items: start;
   }
-
   .workflow-column {
     min-width: 0;
-    padding: 0.75rem;
-    border: 1px solid var(--latex-rule);
-    background: color-mix(in srgb, var(--latex-bg) 97%, var(--latex-text));
   }
-
-  .column-heading,
-  .published-section > header {
-    display: flex;
-    align-items: end;
-    justify-content: space-between;
-    gap: 0.7rem;
-    padding-bottom: 0.6rem;
-    border-bottom: 1px solid var(--latex-rule);
+  .workflow-column .p-section-head {
+    margin-bottom: 4px;
   }
-
-  .column-heading p,
-  .published-section header p {
-    margin: 0 0 0.2rem;
-    color: var(--latex-accent);
-    font-family: var(--font-mono);
-    font-size: 0.58rem;
-    font-weight: 700;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-  }
-
-  .column-heading h2,
-  .published-section h2 {
-    margin: 0;
-    font-family: var(--font-display);
-    font-size: 1.12rem;
-    font-weight: 560;
-  }
-
-  .column-heading > span {
-    width: 1.8rem;
-    height: 1.8rem;
-    border: 1px solid var(--latex-rule);
-    display: grid;
-    place-items: center;
-    font-family: var(--font-math);
-  }
-
   .column-description {
-    min-height: 3.2rem;
-    margin: 0.6rem 0;
-    color: var(--latex-muted);
-    font-size: 0.75rem;
-    line-height: 1.5;
+    margin: 0 0 12px;
+    font-family: var(--font-sans);
+    font-size: var(--text-sm);
+    line-height: 1.6;
+    color: var(--ink-3);
   }
-
   .column-items {
     display: grid;
-    gap: 0.65rem;
+    min-width: 0;
   }
-
-  .empty-state {
-    margin: 0;
-    padding: 1rem;
-    border: 1px dashed var(--latex-rule);
-    color: var(--latex-muted);
-    font-size: 0.78rem;
-    text-align: center;
-  }
-
-  .published-section {
-    margin-top: 1.2rem;
-    padding-top: 1rem;
-    border-top: 2px solid var(--latex-rule);
-  }
-
-  .published-section header > span {
-    max-width: 26rem;
-    color: var(--latex-muted);
-    font-size: 0.72rem;
-    text-align: right;
-  }
-
-  .cancelled-section {
-    margin-top: 1.6rem;
-    opacity: 0.75;
-  }
-
-  .published-grid {
+  .card-grid {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.7rem;
-    margin-top: 0.75rem;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+    gap: 0 32px;
   }
-
+  .cancelled-section {
+    opacity: 0.8;
+  }
   .data-freshness {
-    margin-top: 1.2rem;
-    padding-top: 0.65rem;
-    border-top: 1px solid var(--latex-rule);
-    color: var(--latex-muted);
-    font-family: var(--font-mono);
-    font-size: 0.58rem;
-    letter-spacing: 0.06em;
+    display: grid;
+    gap: 6px;
+    justify-items: end;
     text-align: right;
-    text-transform: uppercase;
   }
 
-  .polling-error {
-    margin: 1rem 0 0;
-    color: var(--color-danger-text);
-    font-size: 0.72rem;
-  }
-
-  @media (max-width: 1120px) {
+  @media (max-width: 1023px) {
     .workflow-board {
-      grid-template-columns: 1fr;
-    }
-
-    .column-description {
-      min-height: 0;
-    }
-
-    .column-items {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-
-  @media (max-width: 720px) {
-    .page-toolbar {
-      align-items: stretch;
-      flex-direction: column;
-    }
-
-    .workflow-summary {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
-    .workflow-summary div:nth-child(2) {
-      border-right: 0;
-    }
-
-    .workflow-summary div:nth-child(-n + 2) {
-      border-bottom: 1px solid var(--latex-rule);
-    }
-
-    .column-items,
-    .published-grid {
-      grid-template-columns: 1fr;
-    }
-
-    .published-section > header {
-      align-items: start;
-      flex-direction: column;
-    }
-
-    .published-section header > span {
-      text-align: left;
-    }
-  }
-
-  @media (max-width: 420px) {
-    .workflow-summary {
-      grid-template-columns: 1fr;
-    }
-
-    .workflow-summary div,
-    .workflow-summary div:nth-child(2) {
-      border-right: 0;
-      border-bottom: 1px solid var(--latex-rule);
-    }
-
-    .workflow-summary div:last-child {
-      border-bottom: 0;
+      grid-template-columns: minmax(0, 1fr);
     }
   }
 </style>

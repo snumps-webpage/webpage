@@ -19,11 +19,12 @@
 </script>
 
 <fieldset class="video-rows">
-  <legend>영상 링크</legend>
+  <legend class="p-label">영상 링크</legend>
   <input type="hidden" name="videosSent" value="1" />
   {#each rows as row, i (i)}
     <div class="video-row">
       <input
+        class="p-input p-input--sm"
         name="videoUrl"
         type="url"
         placeholder="https://www.youtube.com/watch?v=…"
@@ -32,6 +33,7 @@
         bind:value={row.url}
       />
       <input
+        class="p-input p-input--sm"
         name="videoTitle"
         placeholder="제목 (선택)"
         maxlength={SEMINAR_VIDEO_LIMITS.title}
@@ -40,56 +42,53 @@
       />
       <button
         type="button"
-        class="paper-btn small"
+        class="p-btn p-btn--sm"
         aria-label={`영상 ${i + 1} 삭제`}
         onclick={() => rows.splice(i, 1)}>삭제</button
       >
     </div>
   {:else}
-    <p class="empty">등록된 영상이 없습니다.</p>
+    <p class="empty-line">등록된 영상이 없습니다.</p>
   {/each}
   <button
     type="button"
-    class="paper-btn small"
+    class="p-btn p-btn--sm add-video"
     disabled={full}
     onclick={() => rows.push({ url: "", title: "" })}
     >{full ? `최대 ${SEMINAR_VIDEO_LIMITS.count}개` : "+ 영상 추가"}</button
   >
-  {#if issue}<small class="field-error" role="alert">{issue}</small>{/if}
+  {#if issue}<small class="p-error field-error" role="alert">{issue}</small
+    >{/if}
 </fieldset>
 
 <style>
   .video-rows {
     display: grid;
-    gap: 0.45rem;
+    gap: 8px;
+    min-width: 0;
     margin: 0;
-    padding: 0.7rem;
-    border: 1px solid var(--latex-rule);
+    padding: 0;
+    border: 0;
   }
   legend {
-    padding: 0 0.3rem;
-    font: 700 0.6rem/1 var(--font-mono);
-    letter-spacing: 0.06em;
+    float: left;
+    width: 100%;
+    margin-bottom: 6px;
+    padding: 0;
   }
   .video-row {
     display: grid;
     grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
-    gap: 0.4rem;
+    gap: 8px;
   }
-  .video-row input {
-    min-width: 0;
-  }
-  .empty {
+  .empty-line {
     margin: 0;
-    color: var(--latex-muted);
-    font-size: 0.74rem;
+    font-family: var(--font-sans);
+    font-size: var(--text-sm);
+    color: var(--meta);
   }
-  .video-rows > .paper-btn {
+  .add-video {
     justify-self: start;
-  }
-  .field-error {
-    color: var(--color-danger-text);
-    font-size: 0.72rem;
   }
   @media (max-width: 560px) {
     .video-row {

@@ -1,12 +1,8 @@
 <script lang="ts">
   import StudySessionEmpty from "./StudySessionEmpty.svelte";
-  import AdminSectionNav from "$lib/components/admin/AdminSectionNav.svelte";
-  import ManuscriptHeader from "$lib/components/ManuscriptHeader.svelte";
-  import {
-    MANUSCRIPT,
-    STUDY_LINK_TYPES,
-    isStudyLinkType,
-  } from "$lib/constants";
+  import PageHead from "$lib/components/paper/PageHead.svelte";
+  import SectionHeading from "$lib/components/paper/SectionHeading.svelte";
+  import { STUDY_LINK_TYPES, isStudyLinkType } from "$lib/constants";
   import {
     filterStudyActivityGroups,
     matchesActivitySearch,
@@ -111,7 +107,7 @@
     refusedId === activity.id || openedActivities.has(activity.id)}
   <!-- 수정이 거절되면 그 카드를 펼친 채로 — 입력한 값이 다시 채워져 있다(D-000098) -->
   <details
-    class="record-card"
+    class="record-card p-record"
     open={refusedId === activity.id}
     ontoggle={(event) => {
       if (event.currentTarget.open) openedActivities.add(activity.id);
@@ -137,12 +133,15 @@
         onformdata={dateToStart(dateOf(activity))}
       >
         <input type="hidden" name="id" value={activity.id} /><label
-          ><span class="paper-label">활동명</span><input
+          class="p-control"
+          ><span class="p-label">활동명</span><input
+            class="p-input"
             name="title"
             value={shown.title}
           /></label
-        ><label
-          ><span class="paper-label">유형</span><select
+        ><label class="p-control"
+          ><span class="p-label">유형</span><select
+            class="p-select"
             name="type"
             disabled={activity.sessionStudyId !== null &&
               activity.type === "스터디"}
@@ -151,26 +150,28 @@
                 selected={type === shown.type}>{type}</option
               >{/each}</select
           >{#if activity.sessionStudyId !== null && activity.type !== "스터디"}<small
-              class="field-note"
+              class="p-hint field-note"
               >스터디 회차 활동은 종류를 '스터디'로만 되돌릴 수 있습니다.</small
             >{:else if activity.sessionStudyId !== null}<!-- 회차 활동은 종류를 잠근다 — 비활성 칸은 제출되지 않아 서버가 종류를 그대로 둔다(D-000129·138) --><small
-              class="field-note"
+              class="p-hint field-note"
               >스터디 회차 활동은 종류를 바꿀 수 없습니다.</small
-            >{:else if activity.studyId !== null}<small class="field-note"
+            >{:else if activity.studyId !== null}<small
+              class="p-hint field-note"
               >스터디에 연결된 활동은 종류를 '스터디'나 '회식'으로만 바꿀 수
               있습니다. 다른 종류로 바꾸려면 먼저 스터디 연결을 해제해 주세요.</small
             >{/if}</label
-        ><label
-          ><span class="paper-label">날짜</span><input
+        ><label class="p-control"
+          ><span class="p-label">날짜</span><input
+            class="p-input"
             type="date"
             name="date"
             value={shown.date}
           /></label
-        ><button class="paper-btn" type="submit">기본 정보 수정</button>
+        ><button class="p-btn" type="submit">기본 정보 수정</button>
       </form>
       {#if activity.sessionStudyId}
         <p class="study-link-fixed">
-          <span class="paper-label">연결 스터디</span>
+          <span class="p-label">연결 스터디</span>
           {sessionStudyLabel(activity.sessionStudyId)}
           <small
             >스터디 회차 활동은 그 회차의 스터디에 고정되어 있어 연결을 바꾸거나
@@ -180,8 +181,10 @@
       {:else if isStudyLinkType(activity.type)}
         <form method="POST" action="?/setStudy" class="study-link-form">
           <input type="hidden" name="id" value={activity.id} />
-          <label
-            ><span class="paper-label">연결 스터디</span><select name="studyId"
+          <label class="p-control"
+            ><span class="p-label">연결 스터디</span><select
+              class="p-select"
+              name="studyId"
               ><option value="" selected={!activity.studyId}>연결 안 함</option
               >{#if activity.studyId && !linkedStudy(activity)}<option
                   value={activity.studyId}
@@ -193,7 +196,7 @@
                 >{/each}</select
             ></label
           >
-          <button class="paper-btn" type="submit">스터디 연결 저장</button>
+          <button class="p-btn" type="submit">스터디 연결 저장</button>
         </form>
       {/if}
       <form
@@ -207,13 +210,14 @@
       >
         <input type="hidden" name="id" value={activity.id} />
         <fieldset>
-          <legend>참석자 전체 교체</legend>
+          <legend class="p-label">참석자 전체 교체</legend>
           {#if isExpanded}
             <!-- 명단이 화면에 있을 때만 함께 간다. 이 값 없이 온 요청은 서버가 거절한다 —
                  명단이 그려지기 전의 제출이 참석자를 전부 지우지 않도록. -->
             <input type="hidden" name="pickerRendered" value="1" />
             <div class="member-picker">
               {#each activity.formerAttendees as person (person.id)}<label
+                  class="p-check"
                   ><input
                     type="checkbox"
                     name="attendeeIds"
@@ -223,6 +227,7 @@
                 >{/each}
               {#each data.members as member (member.id)}{@const choice =
                   pickerChoice(member, activity.attendeeIds)}<label
+                  class="p-check"
                   ><input
                     type="checkbox"
                     name="attendeeIds"
@@ -235,24 +240,26 @@
           {/if}
         </fieldset>
         {#if isExpanded}
-          <button class="paper-btn" type="submit">참석자 교체</button>
+          <button class="p-btn p-btn--primary" type="submit">참석자 교체</button
+          >
         {/if}
       </form>
       <form
         method="POST"
         action="?/delete"
-        class="delete-row"
+        class="record-delete"
         onsubmit={(event) => {
           if (!confirm(`'${activity.title}' 활동 기록을 삭제할까요?`))
             event.preventDefault();
         }}
       >
         <input type="hidden" name="id" value={activity.id} /><span
+          class="p-hint"
           >{activity.linkedEventIds.length
             ? "연결 이벤트가 있어 현재 삭제 불가"
             : "삭제 후 복구는 백업에서만 가능"}</span
         ><button
-          class="paper-btn small"
+          class="p-btn p-btn--sm p-btn--danger"
           type="submit"
           disabled={activity.linkedEventIds.length > 0}>기록 삭제</button
         >
@@ -261,364 +268,357 @@
   </details>
 {/snippet}
 
-<article class="paper-document activity-admin-paper">
-  <ManuscriptHeader
-    title="활동 기록 관리"
-    subtitle="Activity Record Editor"
-    figure={MANUSCRIPT.FIGURES.ADMIN_ACTIVITIES}
-  />
-  <AdminSectionNav />
-  <p class="scope-note">
-    이 화면의 참석자 지정은 관리자 전권 교체 예외입니다. 발표자·주최자 출석
-    저장의 병합 규칙과 다릅니다.
-  </p>
+<article class="activity-admin">
+  <PageHead title="활동 기록 관리" meta="관리 · 활동 기록">
+    {#snippet lead()}
+      <p>
+        이 화면의 참석자 지정은 관리자 전권 교체 예외입니다. 발표자·주최자 출석
+        저장의 병합 규칙과 다릅니다.
+      </p>
+    {/snippet}
+  </PageHead>
 
-  {#if form?.success && form.operation}<p
-      class="paper-status-note success"
-      role="status"
-    >
-      {operationLabel[form.operation as string]}
-    </p>{/if}
-  {#if form?.error === "CONFLICT"}<p
-      class="paper-status-note error"
-      role="alert"
-    >
-      {form.message ??
-        "연결된 이벤트가 있어 삭제할 수 없습니다. 먼저 이벤트와 출석 큐를 정리해 주세요."}
-    </p>{/if}
-  {#if form?.error === "VALIDATION_FAILED"}<p
-      class="paper-status-note error"
-      role="alert"
-    >
-      저장하지 않았습니다 — {Object.values(form.issues ?? {}).join(" · ") ||
-        form.message ||
-        "입력값을 확인해 주세요."}
-    </p>{/if}
-  {#if form?.error === "NOT_FOUND"}<p
-      class="paper-status-note error"
-      role="alert"
-    >
-      {form.message ?? "기록을 찾을 수 없습니다. 화면을 새로 고쳐 주세요."}
-    </p>{/if}
-
-  <section class="create-panel">
-    <h2>1. 새 활동 기록</h2>
-    <form
-      method="POST"
-      action="?/create"
-      class="record-form"
-      onformdata={dateToStart()}
-    >
-      <label
-        ><span class="paper-label">활동명</span><input
-          name="title"
-          value=""
-        /></label
-      >
-      <label
-        ><span class="paper-label">유형</span><select name="type"
-          >{#each data.activityTypes as type (type)}<option
-              value={type}
-              selected={type === "세미나"}>{type}</option
-            >{/each}</select
-        ></label
-      >
-      <label
-        ><span class="paper-label">날짜</span><input
-          type="date"
-          name="date"
-          value={today}
-        /></label
-      >
-      <button class="paper-btn primary" type="submit">기록 생성</button>
-    </form>
-  </section>
-
-  <section class="record-index">
-    <div class="section-title">
-      <div>
-        <span>2.</span>
-        <h2>기존 활동 기록</h2>
-      </div>
-      <label
-        ><span class="paper-label">검색</span><input
-          type="search"
-          bind:value={query}
-          placeholder="스터디명, 학기, 활동명 또는 날짜"
-        /></label
-      >
-    </div>
-    <div class="study-groups record-list">
-      {#each studyGroups as group (group.study.id)}
-        <div class="study-group">
-          <div class="study-group-heading">
-            <div>
-              <span class="paper-label">{group.study.semester} · 스터디</span>
-              <h3>{group.study.title}</h3>
-            </div>
-            <a class="paper-btn small" href={`/admin/studies/${group.study.id}`}
-              >스터디 관리</a
-            >
-          </div>
-          <details
-            open={Boolean(query.trim()) ||
-              group.sessions.some(
-                (session) => session.activity?.id === refusedId,
-              ) ||
-              group.linkedActivities.some(
-                (activity) => activity.id === refusedId,
-              )}
+  <div class="p-body p-sections">
+    {#if form?.success || form?.error}
+      <div class="results">
+        {#if form?.success && form.operation}<p
+            class="p-status p-status--success"
+            role="status"
           >
-            <summary
-              ><span
-                >참가자 {group.study.participantCount}명 · 회차 {totalSessionsByStudyId.get(
-                  group.study.id,
-                ) ?? group.sessions.length}개</span
-              ><span>회차·연결 활동 펼치기</span></summary
-            >
-            <div class="study-group-body record-list">
-              {#each group.sessions as session (session.event.id)}
-                <div class="session-row">
-                  <p class="session-label">
-                    {session.event.sessionNo
-                      ? `${session.event.sessionNo}회차`
-                      : "회차"} · {eventStatus[session.event.status] ??
-                      session.event.status} · {session.event.date.start.slice(
-                      0,
-                      10,
-                    )}
-                  </p>
-                  {#if session.activity}{@render activityCard(
-                      session.activity,
-                    )}{:else}<p class="empty">
-                      {session.event.title} · 활동 기록을 확인해 주세요.
-                    </p>{/if}
-                </div>
-              {:else}<StudySessionEmpty
-                  totalSessions={totalSessionsByStudyId.get(group.study.id) ??
-                    group.sessions.length}
-                />{/each}
-              {#if group.linkedActivities.length}<h4>연결 활동</h4>
-                <p class="scope-note">
-                  회차 이벤트에 연결되지 않은 활동입니다.
-                </p>{/if}
-              {#each group.linkedActivities as activity (activity.id)}{@render activityCard(
-                  activity,
-                )}{/each}
+            {operationLabel[form.operation as string]}
+          </p>{/if}
+        {#if form?.error === "CONFLICT"}<p
+            class="p-status p-status--error"
+            role="alert"
+          >
+            {form.message ??
+              "연결된 이벤트가 있어 삭제할 수 없습니다. 먼저 이벤트와 출석 큐를 정리해 주세요."}
+          </p>{/if}
+        {#if form?.error === "VALIDATION_FAILED"}<p
+            class="p-status p-status--error"
+            role="alert"
+          >
+            저장하지 않았습니다 — {Object.values(form.issues ?? {}).join(
+              " · ",
+            ) ||
+              form.message ||
+              "입력값을 확인해 주세요."}
+          </p>{/if}
+        {#if form?.error === "NOT_FOUND"}<p
+            class="p-status p-status--error"
+            role="alert"
+          >
+            {form.message ??
+              "기록을 찾을 수 없습니다. 화면을 새로 고쳐 주세요."}
+          </p>{/if}
+      </div>
+    {/if}
+
+    <section aria-labelledby="activity-create-heading">
+      <div class="p-section-head">
+        <SectionHeading number="§1" id="activity-create-heading"
+          >새 활동 기록</SectionHeading
+        >
+      </div>
+      <form
+        method="POST"
+        action="?/create"
+        class="record-form"
+        onformdata={dateToStart()}
+      >
+        <label class="p-control"
+          ><span class="p-label">활동명</span><input
+            class="p-input"
+            name="title"
+            value=""
+          /></label
+        >
+        <label class="p-control"
+          ><span class="p-label">유형</span><select class="p-select" name="type"
+            >{#each data.activityTypes as type (type)}<option
+                value={type}
+                selected={type === "세미나"}>{type}</option
+              >{/each}</select
+          ></label
+        >
+        <label class="p-control"
+          ><span class="p-label">날짜</span><input
+            class="p-input"
+            type="date"
+            name="date"
+            value={today}
+          /></label
+        >
+        <button class="p-btn p-btn--primary" type="submit">기록 생성</button>
+      </form>
+    </section>
+
+    <section aria-labelledby="activity-index-heading">
+      <div class="p-section-head section-title">
+        <SectionHeading number="§2" id="activity-index-heading"
+          >기존 활동 기록</SectionHeading
+        >
+        <label class="p-control search"
+          ><span class="p-label">검색</span><input
+            class="p-input"
+            type="search"
+            bind:value={query}
+            placeholder="스터디명, 학기, 활동명 또는 날짜"
+          /></label
+        >
+      </div>
+      <div class="study-groups">
+        {#each studyGroups as group (group.study.id)}
+          <div class="study-group">
+            <div class="study-group-heading">
+              <div>
+                <p class="p-meta">{group.study.semester} · 스터디</p>
+                <h3>{group.study.title}</h3>
+              </div>
+              <a
+                class="p-btn p-btn--sm"
+                href={`/admin/studies/${group.study.id}`}>스터디 관리</a
+              >
             </div>
-          </details>
-        </div>
-      {/each}
-    </div>
-    <h3 class="other-activities-title">기타 활동 기록</h3>
-    <div class="record-list">
-      {#each activities as activity (activity.id)}
-        {@render activityCard(activity)}
-      {:else}<p class="empty">검색 조건에 맞는 활동이 없습니다.</p>{/each}
-    </div>
-  </section>
-  <p class="freshness">
-    데이터 기준 {new Date(data.generatedAt).toLocaleString("ko-KR")}
-  </p>
+            <details
+              class="p-details"
+              open={Boolean(query.trim()) ||
+                group.sessions.some(
+                  (session) => session.activity?.id === refusedId,
+                ) ||
+                group.linkedActivities.some(
+                  (activity) => activity.id === refusedId,
+                )}
+            >
+              <summary
+                ><span class="group-count"
+                  >참가자 {group.study.participantCount}명 · 회차 {totalSessionsByStudyId.get(
+                    group.study.id,
+                  ) ?? group.sessions.length}개</span
+                ><span>회차·연결 활동 펼치기</span></summary
+              >
+              <div class="study-group-body">
+                {#each group.sessions as session (session.event.id)}
+                  <div class="session-row">
+                    <p class="session-label">
+                      {session.event.sessionNo
+                        ? `${session.event.sessionNo}회차`
+                        : "회차"} · {eventStatus[session.event.status] ??
+                        session.event.status} · {session.event.date.start.slice(
+                        0,
+                        10,
+                      )}
+                    </p>
+                    {#if session.activity}{@render activityCard(
+                        session.activity,
+                      )}{:else}<p class="p-empty">
+                        {session.event.title} · 활동 기록을 확인해 주세요.
+                      </p>{/if}
+                  </div>
+                {:else}<StudySessionEmpty
+                    totalSessions={totalSessionsByStudyId.get(group.study.id) ??
+                      group.sessions.length}
+                  />{/each}
+                {#if group.linkedActivities.length}<h4>연결 활동</h4>
+                  <p class="p-hint">
+                    회차 이벤트에 연결되지 않은 활동입니다.
+                  </p>{/if}
+                {#each group.linkedActivities as activity (activity.id)}{@render activityCard(
+                    activity,
+                  )}{/each}
+              </div>
+            </details>
+          </div>
+        {/each}
+      </div>
+      <h3 class="other-activities-title">기타 활동 기록</h3>
+      <div class="record-list">
+        {#each activities as activity (activity.id)}
+          {@render activityCard(activity)}
+        {:else}<p class="p-empty">검색 조건에 맞는 활동이 없습니다.</p>{/each}
+      </div>
+    </section>
+    <p class="p-meta data-freshness">
+      데이터 기준 {new Date(data.generatedAt).toLocaleString("ko-KR")}
+    </p>
+  </div>
 </article>
 
 <style>
-  .study-group {
-    border: 1px solid var(--latex-rule);
+  .results {
+    display: grid;
+    gap: 6px;
   }
-  .study-group-heading {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.7rem;
-    padding: 0.8rem;
+  .section-title {
+    align-items: end;
   }
-  .study-group-heading h3 {
-    margin: 0.25rem 0 0;
-    font-size: 1rem;
-  }
-  .study-group-heading a {
-    flex-shrink: 0;
-  }
-  .study-group-body {
-    padding: 0.8rem;
-    border-top: 1px solid var(--latex-rule);
-  }
-  .study-group-body h4 {
-    margin: 0.6rem 0 0;
-  }
-  .session-label {
-    margin: 0 0 0.4rem;
-    font-size: 0.75rem;
-    color: var(--latex-muted);
-  }
-  .other-activities-title {
-    margin: 1.2rem 0 0.7rem;
-    font-size: 1rem;
-  }
-  .activity-admin-paper {
-    width: min(100%, 1120px);
-  }
-  .create-panel,
-  .record-index {
-    margin-top: 1.2rem;
-    padding-top: 0.8rem;
-    border-top: 1px solid var(--latex-rule);
-  }
-  h2 {
-    margin: 0;
-    font-size: 1.08rem;
-    font-weight: 570;
+  .section-title .search {
+    width: min(100%, 21rem);
   }
   .record-form {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 10rem 10rem auto;
-    gap: 0.65rem;
+    gap: 12px;
     align-items: end;
-    margin-top: 0.7rem;
+    min-width: 0;
   }
-  .record-form input,
-  .record-form select,
-  .section-title input {
-    width: 100%;
-    min-height: 2.7rem;
-    padding: 0.55rem 0.65rem;
-  }
-  form small {
+  small.p-hint {
     display: block;
-    margin-top: 0.2rem;
-    color: var(--color-danger-text);
-    font-size: 0.66rem;
   }
-  form small.field-note {
-    color: var(--latex-muted);
+  .study-groups {
+    border-top: 2px solid var(--rule-strong);
   }
-  .section-title {
+  .study-group {
+    padding-block: 14px;
+    border-bottom: 1px solid var(--rule);
+  }
+  .study-group-heading {
     display: flex;
-    align-items: end;
+    flex-wrap: wrap;
+    align-items: center;
     justify-content: space-between;
-    gap: 1rem;
-    margin-bottom: 0.7rem;
+    gap: 8px 12px;
   }
-  .section-title > div {
+  .study-group-heading h3 {
+    margin: 2px 0 0;
+    font-family: var(--font-serif);
+    font-size: 1.0625rem;
+    font-weight: 600;
+  }
+  .study-group-heading a {
+    flex-shrink: 0;
+  }
+  .p-details > summary {
     display: flex;
-    align-items: baseline;
-    gap: 0.5rem;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 4px 16px;
   }
-  .section-title > div > span {
-    color: var(--latex-accent);
+  .group-count {
     font-family: var(--font-mono);
-    font-size: 0.7rem;
-    font-weight: 700;
+    font-size: var(--text-sm);
+    color: var(--meta);
   }
-  .section-title label {
-    width: min(100%, 21rem);
+  .study-group-body {
+    display: grid;
+    padding-left: 16px;
+    border-left: 2px solid var(--rule);
+  }
+  .study-group-body h4 {
+    margin: 16px 0 2px;
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+  .study-group-body .p-hint {
+    margin: 0 0 8px;
+  }
+  .session-label {
+    margin: 12px 0 0;
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    color: var(--meta);
+  }
+  .other-activities-title {
+    margin: 32px 0 12px;
+    font-family: var(--font-serif);
+    font-size: 1.0625rem;
+    font-weight: 600;
   }
   .record-list {
     display: grid;
-    gap: 0.55rem;
   }
-  .record-card {
-    border: 1px solid var(--latex-rule);
-  }
-  summary {
+  .record-card > summary {
     display: flex;
-    align-items: center;
+    flex-wrap: wrap;
+    align-items: baseline;
     justify-content: space-between;
-    gap: 1rem;
-    padding: 0.72rem 0.8rem;
+    gap: 4px 16px;
     cursor: pointer;
+    font-family: var(--font-sans);
   }
-  summary div {
+  .record-card > summary div {
     display: grid;
+    gap: 2px;
   }
-  summary span,
-  summary small,
-  .delete-row span {
-    color: var(--latex-muted);
+  .record-card > summary span,
+  .record-card > summary small {
     font-family: var(--font-mono);
-    font-size: 0.57rem;
+    font-size: var(--text-sm);
+    color: var(--meta);
   }
-  summary strong {
-    font-size: 0.96rem;
-    font-weight: 570;
+  .record-card > summary strong {
+    font-family: var(--font-serif);
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--ink);
   }
   .record-body {
     display: grid;
-    gap: 0.9rem;
-    padding: 0.8rem;
-    border-top: 1px solid var(--latex-rule);
+    gap: 20px;
+    margin-top: 16px;
+    min-width: 0;
   }
   .study-link-form {
     display: flex;
     align-items: end;
-    gap: 0.7rem;
+    gap: 12px;
   }
   .study-link-fixed {
     display: grid;
-    gap: 0.2rem;
+    gap: 2px;
     margin: 0;
-  }
-  .study-link-fixed small {
-    color: var(--latex-muted);
-    font-size: 0.66rem;
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
   }
   .study-link-form label {
     flex: 1;
     min-width: 0;
   }
-  .study-link-form select {
-    width: 100%;
-    min-height: 2.7rem;
-    padding: 0.55rem 0.65rem;
-  }
   .attendee-form {
-    display: flex;
-    align-items: end;
-    gap: 0.7rem;
+    display: grid;
+    gap: 12px;
   }
   .attendee-form fieldset {
-    flex: 1;
     min-width: 0;
     margin: 0;
-    padding: 0.7rem;
-    border: 1px solid var(--latex-rule);
+    padding: 0;
+    border: 0;
   }
-  .attendee-form legend {
-    padding: 0 0.3rem;
-    font-family: var(--font-mono);
-    font-size: 0.6rem;
-    font-weight: 700;
+  .attendee-form button {
+    justify-self: end;
   }
   .member-picker {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.35rem;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr));
+    gap: 0 12px;
+    max-height: 22rem;
+    overflow-y: auto;
+    border-top: 1px solid var(--rule);
+    border-bottom: 1px solid var(--rule);
   }
-  .member-picker label {
-    display: flex;
-    align-items: center;
-    gap: 0.45rem;
-    padding: 0.35rem;
-    border: 1px solid color-mix(in srgb, var(--latex-rule) 30%, transparent);
-  }
-  .member-picker input {
-    margin: 0;
+  .member-picker .p-check {
+    border-bottom: 1px solid var(--rule-row);
   }
   .member-picker span {
     display: grid;
-    font-size: 0.72rem;
+    font-size: 0.875rem;
+    line-height: 1.4;
   }
   .member-picker small {
-    margin: 0;
-    color: var(--latex-muted);
-    font-size: 0.56rem;
+    font-size: var(--text-xs);
+    color: var(--meta);
   }
-  .delete-row {
-    gap: 1rem;
+  .record-delete {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-top: 14px;
+    border-top: 1px solid var(--rule);
   }
-  .freshness {
-    margin-top: 1rem;
+  .data-freshness {
+    text-align: right;
   }
   @media (max-width: 800px) {
     .record-form {
@@ -626,9 +626,6 @@
     }
     .record-form label:first-of-type {
       grid-column: 1 / -1;
-    }
-    .member-picker {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
   @media (max-width: 560px) {
@@ -640,22 +637,20 @@
     }
     .section-title,
     .study-link-form,
-    .attendee-form,
-    .delete-row,
-    summary {
+    .record-delete {
       align-items: stretch;
       flex-direction: column;
     }
-    .section-title label {
+    .section-title .search {
       width: 100%;
-    }
-    .member-picker {
-      grid-template-columns: 1fr;
     }
     .study-link-form button,
     .attendee-form button,
-    .delete-row button {
+    .record-delete button {
       width: 100%;
+    }
+    .study-group-body {
+      padding-left: 10px;
     }
   }
 </style>

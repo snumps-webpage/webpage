@@ -12,6 +12,7 @@
   import { enhance } from "$app/forms";
   import { untrack } from "svelte";
   import { withdrawalGraceEndsAt } from "$lib/domain/account";
+  import SectionHeading from "$lib/components/paper/SectionHeading.svelte";
   import type {
     ActiveMemberStatus,
     AdminMemberDetail,
@@ -136,11 +137,8 @@
 
 <div class="record-grid">
   <section class="record-section">
-    <header>
-      <div>
-        <p>01 · Member Record</p>
-        <h2>회원 기본정보</h2>
-      </div>
+    <header class="section-head">
+      <SectionHeading number="§1" size="md">회원 기본정보</SectionHeading>
     </header>
     <!-- Shown for every member: one stored without a join date gets the
          form too, asking for the date (decision #3, audit LC11-3). -->
@@ -149,77 +147,82 @@
       action="?/updateMember"
       use:enhance={() => actionEnhancer("record")}
     >
-      <label class="paper-field">
-        <span class="paper-label">이름</span>
+      <label class="p-control">
+        <span class="p-label">이름</span>
         <input
+          class="p-input"
           name="name"
           bind:value={name}
           aria-invalid={!!recordIssues.name}
         />
-        {#if recordIssues.name}<span class="field-error"
+        {#if recordIssues.name}<span class="p-error field-error"
             >{recordIssues.name}</span
           >{/if}
       </label>
-      <label class="paper-field">
-        <span class="paper-label">학과</span>
+      <label class="p-control">
+        <span class="p-label">학과</span>
         <input
+          class="p-input"
           name="department"
           bind:value={department}
           aria-invalid={!!recordIssues.department}
         />
-        {#if recordIssues.department}<span class="field-error"
+        {#if recordIssues.department}<span class="p-error field-error"
             >{recordIssues.department}</span
           >{/if}
       </label>
-      <label class="paper-field">
-        <span class="paper-label">가입일</span>
+      <label class="p-control">
+        <span class="p-label">가입일</span>
         <input
+          class="p-input"
           type="date"
           name="joinedAt"
           bind:value={joinedAt}
           required
           aria-invalid={!!recordIssues.joinedAt}
         />
-        {#if recordIssues.joinedAt}<span class="field-error"
+        {#if recordIssues.joinedAt}<span class="p-error field-error"
             >{recordIssues.joinedAt}</span
-          >{:else if !member.joinedAt}<span class="field-note"
+          >{:else if !member.joinedAt}<span class="p-hint field-note"
             >가입일 기록이 없습니다. 가입일을 입력해야 기본정보를 저장할 수
             있습니다.</span
           >{/if}
       </label>
       <div class="project-fields">
-        <label class="paper-field">
-          <span class="paper-label">개인 프로젝트 제목</span>
+        <label class="p-control">
+          <span class="p-label">개인 프로젝트 제목</span>
           <input
+            class="p-input"
             name="projectTitle"
             bind:value={projectTitle}
             aria-invalid={!!recordIssues.projectTitle}
             placeholder="선택 입력"
           />
-          {#if recordIssues.projectTitle}<span class="field-error"
+          {#if recordIssues.projectTitle}<span class="p-error field-error"
               >{recordIssues.projectTitle}</span
             >{/if}
         </label>
-        <label class="paper-field">
-          <span class="paper-label">프로젝트 URL</span>
+        <label class="p-control">
+          <span class="p-label">프로젝트 URL</span>
           <input
+            class="p-input"
             type="url"
             name="projectUrl"
             bind:value={projectUrl}
             aria-invalid={!!recordIssues.projectUrl}
             placeholder="https://"
           />
-          {#if recordIssues.projectUrl}<span class="field-error"
+          {#if recordIssues.projectUrl}<span class="p-error field-error"
               >{recordIssues.projectUrl}</span
             >{/if}
         </label>
       </div>
-      {#if recordIssues._form}<p class="field-error">
+      {#if recordIssues._form}<p class="p-error field-error">
           {recordIssues._form}
         </p>{/if}
       <footer>
         <p>공개 회원 명단과 프로젝트 아카이브의 원본 데이터입니다.</p>
-        <button class="paper-btn primary" disabled={processing === "record"}>
+        <button class="p-btn p-btn--primary" disabled={processing === "record"}>
           기본정보 저장
         </button>
       </footer>
@@ -227,11 +230,8 @@
   </section>
 
   <section class="record-section status-section">
-    <header>
-      <div>
-        <p>02 · Membership</p>
-        <h2>회원 지위와 동문</h2>
-      </div>
+    <header class="section-head">
+      <SectionHeading number="§2" size="md">회원 지위와 동문</SectionHeading>
     </header>
     <div class="status-summary">
       <div>
@@ -253,9 +253,9 @@
         action="?/setStatus"
         use:enhance={() => actionEnhancer("status")}
       >
-        <label class="paper-field">
-          <span class="paper-label">지위 변경</span>
-          <select name="status" bind:value={selectedStatus}>
+        <label class="p-control">
+          <span class="p-label">지위 변경</span>
+          <select class="p-select" name="status" bind:value={selectedStatus}>
             <option value="associate">준회원</option>
             <option value="regular">정회원</option>
           </select>
@@ -264,11 +264,11 @@
           정회원 승격 시 동문 지위를 함께 취득합니다. 이후 준회원으로 변경해도
           동문 지위는 유지됩니다.
         </p>
-        {#if statusIssues.status}<p class="field-error">
+        {#if statusIssues.status}<p class="p-error field-error">
             {statusIssues.status}
           </p>{/if}
         <button
-          class="paper-btn primary"
+          class="p-btn p-btn--primary"
           disabled={processing === "status" || selectedStatus === member.status}
           onclick={(event) => {
             if (
@@ -298,8 +298,8 @@
           use:enhance={() => actionEnhancer("withdrawal")}
         >
           <button
-            class="paper-btn"
-            class:danger={!!member.withdrawal.holdBy}
+            class="p-btn"
+            class:p-btn--danger={!!member.withdrawal.holdBy}
             disabled={processing === "withdrawal"}
             onclick={(event) => {
               const message = member.withdrawal?.holdBy
@@ -322,20 +322,21 @@
         action="?/revokeAlumni"
         use:enhance={() => actionEnhancer("alumni")}
       >
-        <label class="paper-field">
-          <span class="paper-label">동문 지위 박탈 사유</span>
+        <label class="p-control">
+          <span class="p-label">동문 지위 박탈 사유</span>
           <textarea
+            class="p-textarea"
             name="reason"
             rows="2"
             bind:value={alumniReason}
             aria-invalid={!!statusIssues.reason}
             placeholder="회원 기록에 남길 구체적인 사유"></textarea>
-          {#if statusIssues.reason}<span class="field-error"
+          {#if statusIssues.reason}<span class="p-error field-error"
               >{statusIssues.reason}</span
             >{/if}
         </label>
         <button
-          class="paper-btn danger"
+          class="p-btn p-btn--danger"
           disabled={processing === "alumni"}
           onclick={(event) => {
             if (
@@ -357,17 +358,14 @@
           "회원 기록에 없음 (필드 도입 전 박탈 — 감사 로그 참조)"}
       </p>
     {/if}
-    {#if statusIssues._form}<p class="field-error section-error">
+    {#if statusIssues._form}<p class="p-error field-error section-error">
         {statusIssues._form}
       </p>{/if}
   </section>
 
   <section class="record-section private-section">
-    <header>
-      <div>
-        <p>03 · Private Record</p>
-        <h2>비공개 회원 정보</h2>
-      </div>
+    <header class="section-head">
+      <SectionHeading number="§3" size="md">비공개 회원 정보</SectionHeading>
     </header>
     {#if member.privateInfo}
       <form
@@ -375,47 +373,53 @@
         action="?/updatePrivateInfo"
         use:enhance={() => actionEnhancer("private")}
       >
-        <label class="paper-field">
-          <span class="paper-label">로그인 이메일</span>
+        <label class="p-control">
+          <span class="p-label">로그인 이메일</span>
           <input
+            class="p-input"
             type="email"
             name="email"
             bind:value={privateEmail}
             aria-invalid={!!privateIssues.email}
           />
-          {#if privateIssues.email}<span class="field-error"
+          {#if privateIssues.email}<span class="p-error field-error"
               >{privateIssues.email}</span
             >{/if}
         </label>
-        <label class="paper-field">
-          <span class="paper-label">전화번호</span>
+        <label class="p-control">
+          <span class="p-label">전화번호</span>
           <input
+            class="p-input"
             name="phone"
             bind:value={privatePhone}
             aria-invalid={!!privateIssues.phone}
             placeholder="010-1234-5678"
           />
-          {#if privateIssues.phone}<span class="field-error"
+          {#if privateIssues.phone}<span class="p-error field-error"
               >{privateIssues.phone}</span
             >{/if}
         </label>
-        <label class="paper-field background-field">
-          <span class="paper-label">배경지식</span>
+        <label class="p-control background-field">
+          <span class="p-label">배경지식</span>
           <textarea
+            class="p-textarea"
             name="background"
             rows="3"
             bind:value={privateBackground}
             aria-invalid={!!privateIssues.background}></textarea>
-          {#if privateIssues.background}<span class="field-error"
+          {#if privateIssues.background}<span class="p-error field-error"
               >{privateIssues.background}</span
             >{/if}
         </label>
-        {#if privateIssues._form}<p class="field-error">
+        {#if privateIssues._form}<p class="p-error field-error">
             {privateIssues._form}
           </p>{/if}
         <footer>
           <p>열람과 변경은 감사 기록 대상이며 공개 DTO에 포함되지 않습니다.</p>
-          <button class="paper-btn primary" disabled={processing === "private"}>
+          <button
+            class="p-btn p-btn--primary"
+            disabled={processing === "private"}
+          >
             비공개 정보 저장
           </button>
         </footer>
@@ -429,129 +433,106 @@
 <style>
   .record-grid {
     display: grid;
-    grid-template-columns: minmax(0, 1.15fr) minmax(20rem, 0.85fr);
-    gap: 0.8rem;
-    margin-bottom: 0.8rem;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+    gap: 40px 40px;
+    margin-bottom: 48px;
     align-items: start;
   }
-
   .record-section {
-    border: 1px solid var(--latex-rule);
+    min-width: 0;
   }
-  .record-section > header {
-    padding: 0.7rem 0.8rem;
-    border-bottom: 2px solid var(--latex-rule);
+  .section-head {
+    padding-bottom: 10px;
+    border-bottom: 2px solid var(--rule-strong);
   }
-  .record-section header p,
-  .record-section h2,
   .record-section form p {
     margin: 0;
   }
-  .record-section header p {
-    color: var(--latex-accent);
-    font-family: var(--font-mono);
-    font-size: 0.58rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
-  .record-section h2 {
-    margin-top: 0.15rem;
-    font-size: 1.05rem;
-    font-weight: 570;
-  }
   .record-section form {
     display: grid;
-    gap: 0.72rem;
-    padding: 0.8rem;
+    gap: 16px;
+    padding: 16px 0 0;
   }
   .project-fields {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 0.65rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+    gap: 16px;
   }
   .record-section footer {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
     align-items: center;
-    gap: 0.8rem;
-    padding-top: 0.7rem;
-    border-top: 1px solid var(--latex-rule);
+    gap: 12px;
+    padding-top: 14px;
+    border-top: 1px solid var(--rule);
   }
   .record-section footer p,
   .status-form > p,
   .section-note,
   .revoked-note {
-    color: var(--latex-muted);
-    font-size: 0.72rem;
-    line-height: 1.55;
+    flex: 1 1 14rem;
+    font-family: var(--font-sans);
+    font-size: var(--text-sm);
+    line-height: 1.6;
+    color: var(--ink-3);
   }
   .section-note,
   .revoked-note {
-    margin: 0.8rem;
+    margin: 12px 0 0;
   }
-  .field-error {
-    display: block;
-    margin: 0.3rem 0 0;
-    color: var(--latex-accent);
-    font-size: 0.72rem;
-    font-weight: 650;
-  }
+  .field-error,
   .field-note {
     display: block;
-    margin: 0.3rem 0 0;
-    color: var(--latex-muted);
-    font-size: 0.72rem;
   }
   .status-summary {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.55rem;
-    padding: 0.8rem;
+    gap: 10px 16px;
+    padding: 14px 0;
+    font-family: var(--font-sans);
   }
   .status-summary div:last-child {
     grid-column: 1 / -1;
   }
   .status-summary div {
     display: grid;
-    gap: 0.15rem;
+    gap: 2px;
   }
   .status-summary span {
-    color: var(--latex-muted);
-    font-family: var(--font-mono);
-    font-size: 0.56rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+    font-size: var(--text-sm);
+    color: var(--meta);
   }
   .status-summary strong {
-    font-size: 0.75rem;
-    font-weight: 560;
+    font-size: 0.9375rem;
+    font-weight: 500;
   }
   .status-form,
   .alumni-form,
   .withdrawal-panel {
-    border-top: 1px solid var(--latex-rule);
+    border-top: 1px solid var(--rule);
   }
+  .status-form,
   .alumni-form {
-    background: color-mix(in srgb, var(--latex-accent) 4%, transparent);
+    padding-bottom: 16px !important;
   }
   .withdrawal-panel {
     display: grid;
-    gap: 0.7rem;
-    padding: 0.8rem;
+    gap: 12px;
+    padding: 14px 0;
   }
   .withdrawal-panel p {
     margin: 0;
-    color: var(--latex-muted);
-    font-size: 0.72rem;
-    line-height: 1.55;
+    font-family: var(--font-sans);
+    font-size: var(--text-sm);
+    line-height: 1.6;
+    color: var(--ink-3);
   }
   .withdrawal-panel form {
     padding: 0;
   }
   .section-error {
-    margin: 0 0.8rem 0.8rem;
+    margin: 0 0 12px;
   }
   .private-section {
     grid-column: 1 / -1;
@@ -565,32 +546,20 @@
   .private-section form > .field-error {
     grid-column: 1 / -1;
   }
-
-  @media (max-width: 820px) {
+  @container (max-width: 759px) {
     .record-grid {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
     }
     .private-section {
       grid-column: auto;
     }
-  }
-
-  @media (max-width: 540px) {
-    .project-fields,
     .private-section form {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
     }
     .private-section .background-field,
     .private-section footer,
     .private-section form > .field-error {
       grid-column: auto;
-    }
-    .record-section footer {
-      align-items: stretch;
-      flex-direction: column;
-    }
-    .record-section footer button {
-      width: 100%;
     }
   }
 </style>
