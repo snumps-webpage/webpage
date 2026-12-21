@@ -27,13 +27,16 @@
 | `Field`          | 라벨·컨트롤·도움말·오류 묶음. 컨트롤은 snippet으로 받아 `id`·`aria-describedby`·`aria-invalid`를 넘긴다                                            |
 
 공용 클래스(`paper.css`): `p-btn`(+`--primary/--outline/--quiet/--lg/--block`), `p-tag`, `p-input`·`p-select`·`p-textarea`,
-`p-label`, `p-table`, `p-meta`, `p-lead`, `p-more`, `p-mono`, `p-visually-hidden`. 타입은 `paper/types.ts`(`TableColumn`, `NavItem`).
+`p-label`, `p-table`, `p-meta`, `p-lead`, `p-more`, `p-mono`, `p-visually-hidden`.
+회원 쪽(파일 끝 "stage 2: member" 절): `p-section`(+`__head`), `p-form`·`p-form-section`·`p-form-grid`·`p-form-actions`,
+`p-fieldset`, `p-hint`·`p-error`, `p-choices`·`p-choice`·`p-check`, `p-btn--sm`·`p-btn--danger`, `p-items`·`p-item`(+`__body/__meta/__title/__actions`),
+`p-empty`, `p-dl`, `p-kicker`. 타입은 `paper/types.ts`(`TableColumn`, `NavItem`).
 
 ## 2. 공용 (`src/lib/components/`)
 
 | 컴포넌트                                        | 역할                                                                              |
 | ----------------------------------------------- | --------------------------------------------------------------------------------- |
-| `ManuscriptHeader`                              | **옛 디자인(회원·관리 화면 전용, 2–3단계에서 PageHead로 교체)** — 논문형 머리     |
+| `ManuscriptHeader`                              | **옛 디자인(관리 화면 전용, 3단계에서 PageHead로 교체)** — 논문형 머리            |
 | `ExecutiveContacts`                             | 현 회장단 연락처 — 푸터(footer) 변형을 씀. 표지(cover) 변형은 현재 쓰는 곳이 없다 |
 | `MemberActivityRecord` · `MemberActivityDialog` | 공개 회원 기록(상세 쪽과 명단의 팝업이 같이 씀)                                   |
 | `StatusBadge`                                   | 상태 배지                                                                         |
@@ -44,7 +47,7 @@
 
 ## 3. 영역별
 
-- **dashboard/** — `GuestLanding`(비로그인 `/`, 종이 디자인), `DashboardWorkSummary`(내 신청·스터디·인계 제안),
+- **dashboard/** — `GuestLanding`(비로그인 `/`, 종이 디자인), `DashboardWorkSummary`(인계 제안, `children` 자리, §2 내 스터디·§3 개설 신청),
   `DashboardProfilePanel`(내 정보 수정), `DashboardActivityLedger`(학기·종류 필터, 참가 신청·취소).
 - **admin/** — 큐: `AdminApplicationQueue`, `AdminAttendanceQueue`, `AdminEventLedger`, `AdminReviewInbox`.
   기록 편집: `AdminSeminarRecordEditor`, `AdminStudyRecordEditor`, `MemberRecordSections`, `AdminDirectUploadForm`.
@@ -55,7 +58,7 @@
   `StudySessionCorrectionDialog`, `StudyTransferPanel` · **signup/** 연락처·메타데이터·동의 필드 ·
   **public/** `PublicPage`(지면+형제 메뉴+페이지 머리), `PublicDirectoryGrid`, `PublicIndexList`, `SourcePendingNotice` ·
   **charter/** `CharterDocument`, `CharterText`(조마다 방주 격자), `ScheduledNotice` ·
-  **account/** `AccountSettingsNav`.
+  **account/** `MemberPage`(회원·신청자 쪽 지면+형제 메뉴 snippet+페이지 머리), `AccountSettingsNav`(회원 설정 형제 메뉴).
 
 ## 4. 공용 유틸
 
