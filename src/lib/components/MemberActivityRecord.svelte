@@ -227,6 +227,7 @@
     font-family: var(--font-mono);
     font-size: var(--text-xs);
     color: var(--meta);
+    text-align: right;
   }
   .metadata {
     display: grid;

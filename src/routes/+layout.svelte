@@ -1,7 +1,4 @@
 <script lang="ts">
-  // Legacy manuscript styles stay for the member/admin pages (stages 2–3);
-  // the paper system loads after them so its base rules win.
-  import "$lib/manuscript.css";
   import "$lib/styles/paper.css";
   import favicon from "$lib/assets/favicon.svg";
   import { page, navigating } from "$app/state";

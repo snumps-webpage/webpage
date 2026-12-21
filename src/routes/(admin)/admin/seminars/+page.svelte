@@ -392,6 +392,8 @@
     display: grid;
     gap: 6px;
     justify-items: end;
+    padding-block: 1.7rem;
+    border-top: 1px solid var(--rule-control);
     text-align: right;
   }
 

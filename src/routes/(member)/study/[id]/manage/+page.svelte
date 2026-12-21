@@ -282,6 +282,7 @@
     gap: 12px;
     margin-top: 44px;
     padding-top: 16px;
+    padding-bottom: 1.7rem;
     border-top: 2px solid var(--rule-strong);
   }
   .manage-footer .p-meta {

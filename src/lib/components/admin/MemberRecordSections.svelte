@@ -465,6 +465,7 @@
     align-items: center;
     gap: 12px;
     padding-top: 14px;
+    padding-bottom: 1.7rem;
     border-top: 1px solid var(--rule);
   }
   .record-section footer p,

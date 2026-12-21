@@ -254,6 +254,8 @@
   .data-freshness {
     display: grid;
     gap: 6px;
+    padding-block: 1.7rem;
+    border-top: 1px solid var(--rule-control);
     text-align: right;
   }
   @media (max-width: 460px) {

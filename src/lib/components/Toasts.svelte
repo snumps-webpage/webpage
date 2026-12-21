@@ -4,7 +4,7 @@
   import { fly } from "svelte/transition";
 </script>
 
-<div class="toast-container no-sel" aria-live="polite" aria-atomic="true">
+<div class="toast-container" aria-live="polite" aria-atomic="true">
   {#each toasts.items as toast (toast.id)}
     <div
       class="toast {toast.type}"
@@ -26,6 +26,7 @@
 
 <style>
   .toast-container {
+    user-select: none;
     position: fixed;
     right: 20px;
     bottom: calc(20px + env(safe-area-inset-bottom, 0px));
