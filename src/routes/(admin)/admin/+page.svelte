@@ -1,13 +1,11 @@
 <script lang="ts">
-  import ManuscriptHeader from "$lib/components/ManuscriptHeader.svelte";
+  import PageHead from "$lib/components/paper/PageHead.svelte";
   import { onMount, untrack } from "svelte";
   import AdminApplicationQueue from "$lib/components/admin/AdminApplicationQueue.svelte";
   import AdminAttendanceQueue from "$lib/components/admin/AdminAttendanceQueue.svelte";
   import AdminEventLedger from "$lib/components/admin/AdminEventLedger.svelte";
   import AdminReviewInbox from "$lib/components/admin/AdminReviewInbox.svelte";
-  import AdminSectionNav from "$lib/components/admin/AdminSectionNav.svelte";
   import type { AdminDashboardData } from "$lib/domain/admin-dashboard";
-  import { MANUSCRIPT } from "$lib/constants";
   import { fetchAdminQueue } from "$lib/client/api";
   import { createAdminQueuePoller } from "$lib/client/admin-queue-poller";
   import type { AdminMembershipApplicationItem } from "$lib/domain/admin-dashboard";
@@ -142,179 +140,117 @@
 
 <svelte:head><title>운영 대시보드 · SNUMPS 관리자</title></svelte:head>
 
-<article class="paper-document admin-paper">
-  <ManuscriptHeader
-    title="운영 대시보드"
-    subtitle="Operations Desk"
-    figure={MANUSCRIPT.FIGURES.ADMIN}
-  />
+<article class="admin-home">
+  <PageHead title="운영 대시보드" meta="관리 · 처리 대기 현황" />
 
-  <AdminSectionNav />
+  <div class="p-body">
+    <dl class="p-figures desk-summary" aria-label="처리 현황">
+      <div>
+        <dt>가입 신청</dt>
+        <dd>{dashboard.applications.length}</dd>
+      </div>
+      <div>
+        <dt>세미나 신청</dt>
+        <dd>{dashboard.seminarRequests.length}</dd>
+      </div>
+      <div>
+        <dt>스터디 신청</dt>
+        <dd>{dashboard.studyRequests.length}</dd>
+      </div>
+      <div>
+        <dt>출석 대기</dt>
+        <dd>{dashboard.attendanceQueue.length}</dd>
+      </div>
+      <div>
+        <dt>탈퇴 유예</dt>
+        <dd>{dashboard.withdrawals.length}</dd>
+      </div>
+      <div>
+        <dt>진행 이벤트</dt>
+        <dd>
+          {dashboard.events.filter((event) => event.status === "active").length}
+        </dd>
+      </div>
+    </dl>
 
-  <section class="desk-summary" aria-label="처리 현황">
-    <div>
-      <span>가입 신청</span><strong>{dashboard.applications.length}</strong>
+    {#if notice}
+      <div class="flash" class:error={notice.tone === "error"} role="status">
+        <span>{notice.message}</span>
+        <button
+          class="p-btn p-btn--quiet p-btn--sm"
+          aria-label="알림 닫기"
+          onclick={() => (notice = null)}>×</button
+        >
+      </div>
+    {/if}
+
+    <div class="p-sections queues">
+      <AdminApplicationQueue
+        applications={dashboard.applications}
+        onResolved={resolveApplication}
+        onError={showError}
+      />
+      <AdminReviewInbox
+        seminarRequests={dashboard.seminarRequests}
+        studyRequests={dashboard.studyRequests}
+        withdrawals={dashboard.withdrawals}
+      />
+      <AdminAttendanceQueue
+        records={dashboard.attendanceQueue}
+        onResolved={resolveAttendance}
+        onError={showError}
+      />
+      <AdminEventLedger
+        events={dashboard.events}
+        onTransition={transitionEvent}
+        onError={showError}
+      />
     </div>
-    <div>
-      <span>세미나 신청</span><strong>{dashboard.seminarRequests.length}</strong
+
+    {#if pollingError}<p
+        class="p-status p-status--error polling-error"
+        role="status"
       >
-    </div>
-    <div>
-      <span>스터디 신청</span><strong>{dashboard.studyRequests.length}</strong>
-    </div>
-    <div>
-      <span>출석 대기</span><strong>{dashboard.attendanceQueue.length}</strong>
-    </div>
-    <div>
-      <span>탈퇴 유예</span><strong>{dashboard.withdrawals.length}</strong>
-    </div>
-    <div>
-      <span>진행 이벤트</span><strong
-        >{dashboard.events.filter((event) => event.status === "active")
-          .length}</strong
-      >
-    </div>
-  </section>
+        {pollingError}
+      </p>{/if}
 
-  {#if notice}
-    <div class="notice" class:error={notice.tone === "error"} role="status">
-      <span>{notice.message}</span>
-      <button aria-label="알림 닫기" onclick={() => (notice = null)}>×</button>
-    </div>
-  {/if}
-
-  <div class="dashboard-sections">
-    <AdminApplicationQueue
-      applications={dashboard.applications}
-      onResolved={resolveApplication}
-      onError={showError}
-    />
-    <AdminReviewInbox
-      seminarRequests={dashboard.seminarRequests}
-      studyRequests={dashboard.studyRequests}
-      withdrawals={dashboard.withdrawals}
-    />
-    <AdminAttendanceQueue
-      records={dashboard.attendanceQueue}
-      onResolved={resolveAttendance}
-      onError={showError}
-    />
-    <AdminEventLedger
-      events={dashboard.events}
-      onTransition={transitionEvent}
-      onError={showError}
-    />
+    <p class="p-meta stamp">
+      데이터 기준 {new Date(dashboard.generatedAt).toLocaleString("ko-KR")}
+    </p>
   </div>
-
-  {#if pollingError}<p class="polling-error" role="status">
-      {pollingError}
-    </p>{/if}
-
-  <footer class="freshness">
-    데이터 기준 {new Date(dashboard.generatedAt).toLocaleString("ko-KR")}
-  </footer>
 </article>
 
 <style>
-  .admin-paper {
-    width: min(100%, 1160px);
-  }
   .desk-summary {
-    display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-    margin-bottom: 1rem;
-    border: 1px solid var(--latex-rule);
+    margin-bottom: 24px;
   }
-  .desk-summary div {
-    display: grid;
-    gap: 0.12rem;
-    padding: 0.7rem;
-    border-right: 1px solid var(--latex-rule);
-  }
-  .desk-summary div:last-child {
-    border-right: 0;
-  }
-  .desk-summary span {
-    color: var(--latex-muted);
-    font-family: var(--font-mono);
-    font-size: 0.56rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-  }
-  .desk-summary strong {
-    font-family: var(--font-math);
-    font-size: 1.45rem;
-    font-weight: 500;
-  }
-  .notice {
+  .flash {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 0.8rem;
-    margin-bottom: 0.9rem;
-    padding: 0.55rem 0.7rem;
-    border-left: 3px solid var(--color-success-text);
-    background: var(--color-success-bg);
-    color: var(--color-success-text);
-    font-size: 0.78rem;
+    gap: 12px;
+    margin-bottom: 24px;
+    padding: 6px 8px 6px 16px;
+    border: 1px solid var(--success-rule);
+    border-left: 2px solid var(--success-ink);
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
+    color: var(--success-ink);
   }
-  .notice.error {
-    border-color: var(--color-danger-text);
-    background: var(--color-danger-bg);
-    color: var(--color-danger-text);
+  .flash.error {
+    border-color: var(--danger-rule);
+    border-left-color: var(--danger-ink);
+    color: var(--danger-ink);
   }
-  .notice button {
-    min-width: 2rem;
-    min-height: 2rem;
-    padding: 0;
-    border: 0;
-    background: transparent;
+  .flash button {
     color: currentColor;
-    font-size: 1.2rem;
-  }
-  .dashboard-sections {
-    display: grid;
-    gap: 1.6rem;
-  }
-  .freshness {
-    margin-top: 1.1rem;
-    color: var(--latex-muted);
-    font-family: var(--font-mono);
-    font-size: 0.56rem;
-    font-weight: 700;
-    text-align: right;
-    text-transform: uppercase;
+    font-size: 1.25rem;
   }
   .polling-error {
-    margin: 1rem 0 0;
-    color: var(--color-danger-text);
-    font-size: 0.72rem;
+    margin-top: 24px;
   }
-  @media (max-width: 860px) {
-    .desk-summary {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-    .desk-summary div:nth-child(3n) {
-      border-right: 0;
-    }
-    .desk-summary div:nth-child(-n + 3) {
-      border-bottom: 1px solid var(--latex-rule);
-    }
-  }
-  @media (max-width: 520px) {
-    .desk-summary {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-    .desk-summary div {
-      border-right: 1px solid var(--latex-rule);
-      border-bottom: 1px solid var(--latex-rule);
-    }
-    .desk-summary div:nth-child(2n) {
-      border-right: 0;
-    }
-    .desk-summary div:nth-last-child(-n + 2) {
-      border-bottom: 0;
-    }
+  .stamp {
+    margin-top: 24px;
+    text-align: right;
   }
 </style>
