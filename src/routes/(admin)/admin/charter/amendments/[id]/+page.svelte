@@ -1,6 +1,7 @@
 <script lang="ts">
   import { enhance } from "$app/forms";
   import { invalidateAll } from "$app/navigation";
+  import Notice from "$lib/components/paper/Notice.svelte";
   import PageHead from "$lib/components/paper/PageHead.svelte";
   import SectionHeading from "$lib/components/paper/SectionHeading.svelte";
   import {
@@ -430,14 +431,14 @@
           {/if}
         </dl>
         {#if promulgateMessage}
-          <p
-            class="notice {promulgateMessage.kind} p-status"
-            class:p-status--success={promulgateMessage.kind === "ok"}
-            class:p-status--error={promulgateMessage.kind === "error"}
+          <Notice
+            as="p"
+            tone={promulgateMessage.kind === "error" ? "error" : "success"}
+            class="charter-notice"
             role="status"
           >
             {promulgateMessage.text}
-          </p>
+          </Notice>
         {/if}
       </div>
 
@@ -451,14 +452,14 @@
             바꿀 수 없으니 확인한 값만 넣으세요. 비워 둔 칸은 그대로 남습니다.
           </p>
           {#if fillMessage}
-            <p
-              class="notice {fillMessage.kind} p-status"
-              class:p-status--success={fillMessage.kind === "ok"}
-              class:p-status--error={fillMessage.kind === "error"}
+            <Notice
+              as="p"
+              tone={fillMessage.kind === "error" ? "error" : "success"}
+              class="charter-notice"
               role={fillMessage.kind === "error" ? "alert" : "status"}
             >
               {fillMessage.text}
-            </p>
+            </Notice>
           {/if}
           <form
             method="POST"
@@ -874,18 +875,18 @@
           >
         </div>
         {#if saveMessage}
-          <p
-            class="notice {saveMessage.kind} p-status"
-            class:p-status--success={saveMessage.kind === "ok"}
-            class:p-status--error={saveMessage.kind === "error"}
+          <Notice
+            as="p"
+            tone={saveMessage.kind === "error" ? "error" : "success"}
+            class="charter-notice"
             role={saveMessage.kind === "error" ? "alert" : "status"}
           >
             {saveMessage.text}
             {#if saveIssues.drafts}<br />{saveIssues.drafts}{/if}
-          </p>
+          </Notice>
         {/if}
         {#if conflictVersion}
-          <div class="notice error conflict p-confirm" role="alert">
+          <div class="conflict p-confirm" role="alert">
             <p>
               다른 관리자가 저장한 내용과 화면의 편집 중 하나를 골라야 합니다.
               새로고침하면 화면의 편집은 사라집니다.
@@ -913,14 +914,14 @@
           >
         </div>
         {#if promulgateMessage}
-          <p
-            class="notice {promulgateMessage.kind} p-status"
-            class:p-status--success={promulgateMessage.kind === "ok"}
-            class:p-status--error={promulgateMessage.kind === "error"}
+          <Notice
+            as="p"
+            tone={promulgateMessage.kind === "error" ? "error" : "success"}
+            class="charter-notice"
             role={promulgateMessage.kind === "error" ? "alert" : "status"}
           >
             {promulgateMessage.text}
-          </p>
+          </Notice>
         {/if}
         {#if !data.authority.allowed}
           <p class="help">
@@ -1087,8 +1088,8 @@
     line-height: 1.7;
     color: var(--ink-3);
   }
-  .notice {
-    margin-top: 12px;
+  :global(.charter-notice) {
+    margin-top: 12px !important;
   }
   .record-block {
     display: grid;

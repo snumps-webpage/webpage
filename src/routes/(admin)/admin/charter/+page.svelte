@@ -1,5 +1,6 @@
 <script lang="ts">
   import { enhance } from "$app/forms";
+  import Notice from "$lib/components/paper/Notice.svelte";
   import PageHead from "$lib/components/paper/PageHead.svelte";
   import SectionHeading from "$lib/components/paper/SectionHeading.svelte";
   import { CHARTER_LIMITS as L } from "$lib/domain/charter";
@@ -48,16 +49,14 @@
 
   <div class="p-body p-sections">
     {#if form && "operation" in form && form.operation === "withdrawn"}
-      <p class="notice p-status p-status--success" role="status">
-        초안을 철회했습니다.
-      </p>
+      <Notice as="p" tone="success" role="status">초안을 철회했습니다.</Notice>
     {:else if form && "error" in form && form.error && !("issues" in form)}
-      <p class="notice p-status p-status--error" role="alert">
+      <Notice as="p" tone="error" role="alert">
         {adminActionErrorMessage(
           form as { error?: string; message?: string },
           "처리하지 못했습니다.",
         )}
-      </p>
+      </Notice>
     {/if}
 
     <section aria-labelledby="list-title">

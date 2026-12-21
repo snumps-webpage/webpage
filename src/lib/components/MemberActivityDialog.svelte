@@ -67,9 +67,9 @@
   </header>
   <div class="dialog-content" aria-busy={loading}>
     {#if loading}
-      <p class="notice" role="status">활동 기록을 불러오는 중입니다.</p>
+      <p class="dialog-status" role="status">활동 기록을 불러오는 중입니다.</p>
     {:else if message}
-      <div class="notice" role="alert">
+      <div class="dialog-status" role="alert">
         <p>{message}</p>
         <button class="p-btn" type="button" onclick={loadRecord}
           >다시 시도</button
@@ -121,13 +121,13 @@
     flex-shrink: 0;
     min-height: 44px;
   }
-  .notice {
+  .dialog-status {
     margin: 0;
     padding: 20px;
     font-family: var(--font-sans);
     color: var(--ink-3);
   }
-  .notice p {
+  .dialog-status p {
     margin: 0 0 12px;
   }
   .dialog-foot {
