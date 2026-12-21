@@ -13,6 +13,15 @@ import { invalidateCache } from "$lib/server/cache";
 import { _resetDataLayerForTests } from "$lib/server/data/tables";
 import { TABLE_NAMES } from "$lib/server/data/schemas";
 
+// Seed migrations (`*_seed.sql`, e.g. the charter import) put rows a fresh
+// database starts with. Each is a guarded DO block that writes only into
+// empty tables, so re-running it after `reset` is safe.
+const SEED_MIGRATIONS = import.meta.glob("/supabase/migrations/*_seed.sql", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+}) as Record<string, string>;
+
 function guard(request: Request) {
   if (!dev || env.DATA_BACKEND !== "memory" || !env.PROBE_TOKEN)
     throw error(404);
@@ -45,9 +54,13 @@ export const POST: RequestHandler = async ({ request }) => {
     // 로컬 TTL 동안 이전 실행의 행을 읽는다.
     const queueIds = [...(await mem.__docs("queue")).keys()];
     await mem.__reset();
-    for (const name of TABLE_NAMES) await invalidateCache(`table_${name}`);
     for (const id of queueIds)
       await invalidateCache(`table_attendance-queue_${id}`);
+    // Back to a fresh database, not an empty one: the server starts with the
+    // seed migrations applied (e.g. /about/charter needs the charter rows).
+    for (const file of Object.keys(SEED_MIGRATIONS).sort())
+      await mem.__sql(SEED_MIGRATIONS[file]);
+    for (const name of TABLE_NAMES) await invalidateCache(`table_${name}`);
   }
   for (const t of body.tables ?? []) {
     await mem.__putRawDoc("table", t.name, t.doc);
