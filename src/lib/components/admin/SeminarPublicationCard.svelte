@@ -80,16 +80,22 @@
 >
   <header class="card-heading">
     <div>
-      <p class="eyebrow">
-        Seminar{seminar.kind === "regular"
-          ? " · Regular"
+      <p class="p-meta eyebrow">
+        세미나{seminar.kind === "regular"
+          ? " · 정기"
           : seminar.kind === "irregular"
-            ? " · Irregular"
+            ? " · 비정기"
             : ""}
       </p>
-      <h3>{seminar.title}</h3>
+      <h3 class="p-record__title">{seminar.title}</h3>
     </div>
-    <span class="status-chip">{statusLabel}</span>
+    <span
+      class="p-tag status-chip"
+      class:p-tag--accent={seminar.publicationStatus === "published"}
+      class:p-tag--warn={seminar.publicationStatus === "unscheduled"}
+      class:p-tag--muted={seminar.publicationStatus === "cancelled"}
+      >{statusLabel}</span
+    >
   </header>
 
   <p class="presenters">
@@ -107,28 +113,28 @@
   {/if}
 
   {#if seminar.schedule}
-    <div class="schedule-sheet">
+    <dl class="p-dl schedule-sheet">
       <div>
-        <span>일시</span>
-        <strong
-          >{formatScheduleRange(
+        <dt>일시</dt>
+        <dd>
+          {formatScheduleRange(
             seminar.schedule.startsAt,
             seminar.schedule.endsAt,
             seminar.schedule.startTime,
-          )}</strong
-        >
+          )}
+        </dd>
       </div>
       <div>
-        <span>장소</span>
-        <strong>{seminar.schedule.location}</strong>
+        <dt>장소</dt>
+        <dd>{seminar.schedule.location}</dd>
       </div>
       {#if seminar.schedule.startTime === null}
         <div>
-          <span>시각</span>
-          <strong>기록 없음 — 일정 수정에서 채워 주세요</strong>
+          <dt>시각</dt>
+          <dd>기록 없음 — 일정 수정에서 채워 주세요</dd>
         </div>
       {/if}
-    </div>
+    </dl>
   {:else}
     <p class="unscheduled-note">
       승인은 완료되었습니다. 발표자와 조율한 일정을 입력해 주세요.
@@ -136,13 +142,13 @@
   {/if}
 
   {#if seminar.publicationStatus === "published"}
-    <dl class="linkage">
+    <dl class="p-dl linkage">
       <div>
-        <dt>Activity</dt>
+        <dt>활동</dt>
         <dd>{seminar.activityId}</dd>
       </div>
       <div>
-        <dt>Event</dt>
+        <dt>이벤트</dt>
         <dd>{seminar.eventId}</dd>
       </div>
     </dl>
@@ -188,8 +194,10 @@
         }}
       >
         <input type="hidden" name="seminarId" value={seminar.id} />
-        <button class="paper-btn danger" type="submit" disabled={processing}
-          >취소</button
+        <button
+          class="p-btn p-btn--danger p-btn--sm"
+          type="submit"
+          disabled={processing}>취소</button
         >
       </form>
     {/if}
@@ -222,14 +230,18 @@
         }}
       >
         <input type="hidden" name="seminarId" value={seminar.id} />
-        <button class="paper-btn small" type="submit" disabled={processing}
+        <button class="p-btn p-btn--sm" type="submit" disabled={processing}
           >취소 처리 재적용</button
         >
       </form>
     {/if}
 
     {#if seminar.canSchedule}
-      <button class="paper-btn secondary" onclick={() => onSchedule(seminar)}>
+      <button
+        class="p-btn p-btn--sm"
+        type="button"
+        onclick={() => onSchedule(seminar)}
+      >
         {seminar.schedule ? "일정 수정" : "일정 입력"}
       </button>
     {/if}
@@ -252,7 +264,7 @@
         }}
       >
         <input type="hidden" name="seminarId" value={seminar.id} />
-        <button class="paper-btn" type="submit" disabled={processing}>
+        <button class="p-btn p-btn--sm" type="submit" disabled={processing}>
           {processing ? "재발송 중…" : "공지 재발송"}
         </button>
       </form>
@@ -284,7 +296,7 @@
         }}
       >
         <input type="hidden" name="seminarId" value={seminar.id} />
-        <button class="paper-btn primary" disabled={processing}>
+        <button class="p-btn p-btn--primary p-btn--sm" disabled={processing}>
           {processing ? "공개 중…" : "활동·출석 이벤트 공개"}
         </button>
       </form>
@@ -311,155 +323,81 @@
 </article>
 
 <style>
+  .schedule-sheet > div,
+  .linkage > div {
+    display: contents;
+  }
   .publication-card {
     display: grid;
-    gap: 0.8rem;
-    padding: 1rem;
-    border: 1px solid var(--latex-rule);
-    background: var(--latex-bg);
+    gap: 12px;
+    min-width: 0;
+    padding-block: 16px 18px;
+    border-top: 1px solid var(--rule-strong);
   }
-
-  .publication-card[data-status="unscheduled"] {
-    border-top: 3px solid var(--latex-accent);
+  .publication-card[data-status="published"],
+  .publication-card[data-status="cancelled"] {
+    border-top-color: var(--rule);
   }
-
-  .publication-card[data-status="scheduled"] {
-    border-top: 3px solid var(--latex-text);
-  }
-
-  .publication-card[data-status="published"] {
-    border-left: 3px double var(--latex-rule);
-    color: var(--latex-muted);
-  }
-
   .card-heading {
     display: flex;
     align-items: start;
     justify-content: space-between;
-    gap: 0.7rem;
+    gap: 12px;
   }
-
   .eyebrow {
-    margin: 0 0 0.22rem;
-    color: var(--latex-accent);
-    font-family: var(--font-mono);
-    font-size: 0.58rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    margin-bottom: 2px;
+    font-size: var(--text-xs);
   }
-
-  h3 {
-    margin: 0;
-    color: var(--latex-text);
-    font-family: var(--font-display);
-    font-size: 1.03rem;
-    font-weight: 560;
-    line-height: 1.42;
-  }
-
-  .status-chip {
-    flex: 0 0 auto;
-    padding: 0.25rem 0.45rem;
-    border: 1px solid var(--latex-rule);
-    color: var(--latex-muted);
-    font-family: var(--font-mono);
-    font-size: 0.58rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    white-space: nowrap;
-  }
-
   .presenters {
     margin: 0;
-    color: var(--latex-text);
-    font-size: 0.82rem;
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
+    line-height: 1.6;
+    color: var(--ink);
+    overflow-wrap: anywhere;
   }
-
   .presenters span {
-    color: var(--latex-muted);
+    color: var(--ink-3);
   }
-
   .schedule-sheet {
-    display: grid;
-    gap: 0.45rem;
-    padding: 0.7rem;
-    border: 1px solid var(--latex-rule);
-    background: color-mix(in srgb, var(--latex-bg) 96%, var(--latex-text));
+    padding-block: 8px;
+    border-block: 1px solid var(--rule-row);
   }
-
-  .schedule-sheet div {
-    display: grid;
-    grid-template-columns: 2.5rem 1fr;
-    gap: 0.55rem;
+  .schedule-sheet dd {
+    font-weight: 500;
   }
-
-  .schedule-sheet span,
-  dt {
-    color: var(--latex-muted);
+  .linkage {
+    font-size: var(--text-xs);
+  }
+  .linkage dd {
     font-family: var(--font-mono);
-    font-size: 0.58rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    color: var(--meta);
   }
-
-  .schedule-sheet strong {
-    font-size: 0.82rem;
-    font-weight: 560;
-  }
-
   .unscheduled-note,
   .mail-note {
     margin: 0;
-    color: var(--latex-muted);
-    font-size: 0.75rem;
-    line-height: 1.55;
+    font-family: var(--font-sans);
+    font-size: var(--text-sm);
+    line-height: 1.6;
+    color: var(--ink-3);
   }
-
   .unscheduled-note {
-    padding-left: 0.55rem;
-    border-left: 2px solid var(--latex-accent);
+    padding-left: 10px;
+    border-left: 2px solid var(--accent);
   }
-
-  .linkage {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.45rem;
-    margin: 0;
-  }
-
-  .linkage div {
-    min-width: 0;
-  }
-
-  dd {
-    margin: 0.12rem 0 0;
-    overflow: hidden;
-    font-family: var(--font-mono);
-    font-size: 0.65rem;
-    text-overflow: ellipsis;
-  }
-
   .card-actions {
     display: flex;
     justify-content: flex-end;
     flex-wrap: wrap;
-    gap: 0.4rem;
+    gap: 8px;
   }
-
   .card-actions form {
     margin: 0;
   }
-
   @media (max-width: 520px) {
-    .card-heading {
-      flex-direction: column;
-    }
-
     .card-actions,
     .card-actions form,
-    .card-actions :global(button) {
+    .card-actions button {
       width: 100%;
     }
   }

@@ -46,7 +46,7 @@
 
 <dialog
   bind:this={dialog}
-  class="schedule-dialog"
+  class="p-dialog schedule-dialog"
   oncancel={(e) => {
     if (processing) e.preventDefault();
   }}
@@ -87,21 +87,23 @@
     <input type="hidden" name="seminarId" value={seminar.id} />
 
     <header>
-      <p class="eyebrow">Schedule · KST</p>
+      <p class="p-meta">일정 · KST</p>
       <h2>{seminar.schedule ? "세미나 일정 수정" : "세미나 일정 입력"}</h2>
       <p>{seminar.title}</p>
     </header>
 
     {#if issues._form}
-      <p class="form-error" role="alert">{issues._form}</p>
+      <p class="p-status p-status--error form-error" role="alert">
+        {issues._form}
+      </p>
     {/if}
 
-    <div class="schedule-fields">
-      <div class="paper-field">
-        <label for={`starts-${seminar.id}`} class="paper-label"
-          >시작 일시 <span>*</span></label
+    <div class="p-form-grid schedule-fields">
+      <div class="field">
+        <label for={`starts-${seminar.id}`} class="p-label"
+          >시작 일시 <span class="req">*</span></label
         >
-        <label class="time-unknown">
+        <label class="p-check time-unknown">
           <input
             type="checkbox"
             name="startTimeUnknown"
@@ -112,6 +114,7 @@
         </label>
         <input
           id={`starts-${seminar.id}`}
+          class="p-input"
           name="startsAtLocal"
           type="datetime-local"
           bind:value={startsAtLocal}
@@ -122,18 +125,21 @@
             : "timezone-hint"}
         />
         {#if issues.startsAtLocal}
-          <p class="field-error" id="starts-error">{issues.startsAtLocal}</p>
+          <p class="p-error field-error" id="starts-error">
+            {issues.startsAtLocal}
+          </p>
         {:else}
-          <p class="paper-hint" id="timezone-hint">
+          <p class="p-hint" id="timezone-hint">
             한국 시간(KST)으로 저장됩니다.
           </p>
         {/if}
       </div>
 
-      <div class="paper-field">
-        <label for={`ends-${seminar.id}`} class="paper-label">종료 일시</label>
+      <div class="field">
+        <label for={`ends-${seminar.id}`} class="p-label">종료 일시</label>
         <input
           id={`ends-${seminar.id}`}
+          class="p-input"
           name="endsAtLocal"
           type="datetime-local"
           bind:value={endsAtLocal}
@@ -142,16 +148,19 @@
           aria-describedby={issues.endsAtLocal ? "ends-error" : undefined}
         />
         {#if issues.endsAtLocal}
-          <p class="field-error" id="ends-error">{issues.endsAtLocal}</p>
+          <p class="p-error field-error" id="ends-error">
+            {issues.endsAtLocal}
+          </p>
         {/if}
       </div>
 
-      <div class="paper-field full-width">
-        <label for={`location-${seminar.id}`} class="paper-label"
-          >장소 <span>*</span></label
+      <div class="field p-span-all">
+        <label for={`location-${seminar.id}`} class="p-label"
+          >장소 <span class="req">*</span></label
         >
         <input
           id={`location-${seminar.id}`}
+          class="p-input"
           name="location"
           type="text"
           maxlength="160"
@@ -162,7 +171,9 @@
           placeholder="예: 27동 220호"
         />
         {#if issues.location}
-          <p class="field-error" id="location-error">{issues.location}</p>
+          <p class="p-error field-error" id="location-error">
+            {issues.location}
+          </p>
         {/if}
       </div>
     </div>
@@ -177,14 +188,14 @@
       {/if}
     </aside>
 
-    <div class="dialog-actions">
+    <div class="p-actions dialog-actions">
       <button
         type="button"
-        class="paper-btn secondary"
+        class="p-btn"
         disabled={processing}
         onclick={() => dialog?.close()}>취소</button
       >
-      <button class="paper-btn primary" disabled={processing}>
+      <button class="p-btn p-btn--primary" disabled={processing}>
         {processing ? "저장 중…" : "일정 저장"}
       </button>
     </div>
@@ -193,138 +204,69 @@
 
 <style>
   .schedule-dialog {
-    width: min(94vw, 720px);
-    max-height: min(88vh, 760px);
+    width: min(100% - 32px, 720px);
+    max-height: min(100dvh - 32px, 760px);
     margin: auto;
-    padding: 0;
-    border: 1px solid var(--latex-rule);
-    border-top: 4px solid var(--latex-text);
-    background: var(--latex-bg);
-    color: var(--latex-text);
     overflow: auto;
   }
-
-  .schedule-dialog::backdrop {
-    background: rgb(0 0 0 / 42%);
-    backdrop-filter: blur(2px);
-  }
-
-  form {
-    padding: 1.2rem;
-  }
-
   header {
-    padding-bottom: 0.85rem;
-    border-bottom: 1px solid var(--latex-rule);
+    padding-bottom: 14px;
+    border-bottom: 2px solid var(--rule-strong);
   }
-
-  .eyebrow {
-    margin: 0 0 0.25rem;
-    color: var(--latex-accent);
-    font-family: var(--font-mono);
-    font-size: 0.62rem;
-    font-weight: 700;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-  }
-
   h2 {
-    margin: 0;
-    font-family: var(--font-display);
-    font-size: 1.35rem;
-    font-weight: 560;
-  }
-
-  header > p:last-child {
-    margin: 0.35rem 0 0;
-    color: var(--latex-muted);
-    font-size: 0.88rem;
-  }
-
-  .form-error {
-    margin: 0.85rem 0 0;
-    padding: 0.6rem;
-    border-left: 3px solid var(--latex-accent);
-    background: color-mix(in srgb, var(--latex-accent) 7%, transparent);
-    color: var(--latex-accent);
-    font-size: 0.82rem;
-  }
-
-  .schedule-fields {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.9rem;
-    margin-top: 1rem;
-  }
-
-  .full-width {
-    grid-column: 1 / -1;
-  }
-
-  .paper-label span {
-    color: var(--latex-accent);
-  }
-
-  .field-error {
-    margin: 0.35rem 0 0;
-    color: var(--latex-accent);
-    font-size: 0.78rem;
+    margin: 4px 0 0;
+    font-family: var(--font-serif);
+    font-size: 1.375rem;
     font-weight: 600;
+    line-height: 1.35;
   }
-
-  .publication-note {
-    margin-top: 1rem;
-    padding: 0.75rem;
-    border: 1px solid var(--latex-rule);
-    color: var(--latex-muted);
-    font-size: 0.78rem;
-    line-height: 1.6;
+  header > p:last-child {
+    margin: 6px 0 0;
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
+    color: var(--ink-3);
   }
-
-  .publication-note strong {
-    display: block;
-    color: var(--latex-text);
+  .form-error {
+    margin-top: 0;
   }
-
-  .dialog-actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: 0.4rem;
-    margin-top: 1rem;
+  .schedule-fields {
+    margin-top: 4px;
   }
-
-  @media (max-width: 620px) {
-    .schedule-dialog {
-      width: calc(100vw - 1rem);
-      max-height: calc(100vh - 1rem);
-    }
-
-    form {
-      padding: 0.9rem;
-    }
-
-    .schedule-fields {
-      grid-template-columns: 1fr;
-    }
-
-    .full-width {
-      grid-column: auto;
-    }
-
-    .dialog-actions {
-      flex-direction: column-reverse;
-    }
-
-    .dialog-actions :global(button) {
-      width: 100%;
-    }
+  .field {
+    min-width: 0;
+  }
+  .req {
+    color: var(--danger-ink);
   }
   .time-unknown {
-    display: flex;
-    gap: 0.4rem;
-    align-items: center;
-    margin: 0.35rem 0 0;
-    color: var(--latex-muted);
-    font-size: 0.72rem;
+    margin-bottom: 4px;
+    font-size: var(--text-sm);
+    color: var(--ink-3);
+  }
+  .publication-note {
+    margin-top: 0;
+    padding: 12px 16px;
+    border: 1px solid var(--rule);
+    border-left: 2px solid var(--accent);
+    font-family: var(--font-sans);
+    font-size: var(--text-sm);
+    line-height: 1.7;
+    color: var(--ink-2);
+  }
+  .publication-note strong {
+    display: block;
+    color: var(--ink);
+  }
+  .dialog-actions {
+    margin-top: 4px;
+  }
+  @media (max-width: 620px) {
+    .schedule-dialog {
+      padding: 18px;
+    }
+    .dialog-actions {
+      flex-direction: column-reverse;
+      align-items: stretch;
+    }
   }
 </style>

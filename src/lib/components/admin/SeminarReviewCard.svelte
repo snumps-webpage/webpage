@@ -51,13 +51,15 @@
 <article class="review-card">
   <header class="card-heading">
     <div>
-      <p class="eyebrow">Proposal · {request.id}</p>
-      <h3>{request.title}</h3>
+      <p class="p-meta eyebrow">신청 · {request.id}</p>
+      <h3 class="p-record__title">{request.title}</h3>
     </div>
-    <span class="kind-mark">{request.kind === "regular" ? "R" : "I"}</span>
+    <span class="p-tag" class:p-tag--accent={request.kind === "regular"}
+      >{request.kind === "regular" ? "정기" : "비정기"}</span
+    >
   </header>
 
-  <dl class="metadata">
+  <dl class="p-dl metadata">
     <div>
       <dt>신청자</dt>
       <dd>{request.requester.name} · {request.requester.department}</dd>
@@ -90,7 +92,7 @@
     </div>
   </dl>
 
-  <details>
+  <details class="p-details">
     <summary>신청 원고 검토</summary>
     <div class="proposal-copy">
       <p>{request.description}</p>
@@ -124,7 +126,7 @@
   </details>
 
   <div class="kind-correction">
-    <span>승인 시 구분</span>
+    <span class="p-label">승인 시 구분</span>
     <label class:active={selectedKind === "regular"}>
       <input type="radio" value="regular" bind:group={selectedKind} />
       정기
@@ -149,7 +151,10 @@
       >
         <input type="hidden" name="id" value={request.id} />
         <input type="hidden" name="kind" value={selectedKind} />
-        <button class="paper-btn primary" disabled={processing !== null}>
+        <button
+          class="p-btn p-btn--primary p-btn--sm"
+          disabled={processing !== null}
+        >
           {processing === "approve" ? "처리 중…" : "승인 및 개설 공지"}
         </button>
       </form>
@@ -161,7 +166,10 @@
         use:enhance={actionEnhancer("reject")}
       >
         <input type="hidden" name="id" value={request.id} />
-        <button class="paper-btn danger" disabled={processing !== null}>
+        <button
+          class="p-btn p-btn--danger p-btn--sm"
+          disabled={processing !== null}
+        >
           {processing === "reject" ? "처리 중…" : "반려"}
         </button>
       </form>
@@ -170,192 +178,114 @@
 </article>
 
 <style>
-  .poster-preview {
-    display: grid;
-    gap: 0.4rem;
-    margin-top: 0.6rem;
-  }
-  .poster-preview img {
-    max-width: 220px;
-    border: 1px solid var(--latex-rule);
+  .metadata > div {
+    display: contents;
   }
   .review-card {
     display: grid;
-    gap: 0.85rem;
-    padding: 1rem;
-    border: 1px solid var(--latex-rule);
-    border-top: 3px solid var(--latex-text);
-    background: var(--latex-bg);
+    gap: 12px;
+    min-width: 0;
+    padding-block: 16px 18px;
+    border-top: 1px solid var(--rule-strong);
   }
-
   .card-heading {
     display: flex;
     align-items: start;
     justify-content: space-between;
-    gap: 0.8rem;
+    gap: 12px;
   }
-
   .eyebrow {
-    margin: 0 0 0.25rem;
-    color: var(--latex-accent);
-    font-family: var(--font-mono);
-    font-size: 0.58rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    margin-bottom: 2px;
+    font-size: var(--text-xs);
+    overflow-wrap: anywhere;
   }
-
-  h3 {
-    margin: 0;
-    color: var(--latex-text);
-    font-family: var(--font-display);
-    font-size: 1.05rem;
-    font-weight: 560;
-    line-height: 1.4;
-  }
-
-  .kind-mark {
-    flex: 0 0 auto;
-    width: 2rem;
-    height: 2rem;
-    border: 1px solid var(--latex-rule);
-    display: grid;
-    place-items: center;
-    font-family: var(--font-math);
-  }
-
   .metadata {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.55rem 0.8rem;
-    margin: 0;
+    font-size: var(--text-sm);
   }
-
-  .metadata div {
-    min-width: 0;
-  }
-
-  dt,
-  .kind-correction > span {
-    color: var(--latex-muted);
-    font-family: var(--font-mono);
-    font-size: 0.58rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
-
-  dd {
-    margin: 0.12rem 0 0;
-    font-size: 0.84rem;
-    line-height: 1.4;
-  }
-
-  details {
-    border-top: 1px solid var(--latex-rule);
-    border-bottom: 1px solid var(--latex-rule);
-    padding: 0.65rem 0;
-  }
-
-  summary {
-    cursor: pointer;
-    color: var(--latex-muted);
-    font-family: var(--font-mono);
-    font-size: 0.65rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
-
   .proposal-copy {
     display: grid;
-    gap: 0.45rem;
-    margin-top: 0.65rem;
+    gap: 8px;
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
+    line-height: 1.7;
+    color: var(--ink-2);
   }
-
   .proposal-copy p {
     margin: 0;
-    color: var(--latex-muted);
-    font-size: 0.84rem;
-    line-height: 1.6;
   }
-
   .proposal-copy strong {
-    margin-right: 0.35rem;
-    color: var(--latex-text);
+    margin-right: 6px;
+    color: var(--ink);
   }
-
   .proposal-copy a {
     width: fit-content;
-    color: var(--latex-accent);
-    font-size: 0.78rem;
   }
-
+  .poster-preview {
+    display: grid;
+    gap: 6px;
+    margin-top: 4px;
+  }
+  .poster-preview img {
+    max-width: 220px;
+    border: 1px solid var(--rule);
+  }
   .kind-correction {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 0.35rem;
+    gap: 4px;
   }
-
   .kind-correction > span {
-    margin-right: auto;
+    margin: 0 auto 0 0;
   }
-
   .kind-correction label {
     position: relative;
-    padding: 0.35rem 0.55rem;
-    border: 1px solid var(--latex-rule);
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
+    padding: 0 12px;
+    border: 1px solid var(--rule);
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
     cursor: pointer;
-    font-family: var(--font-mono);
-    font-size: 0.63rem;
   }
-
   .kind-correction label.active {
-    border-color: var(--latex-text);
-    background: var(--latex-text);
-    color: var(--latex-bg);
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--paper);
   }
-
+  .kind-correction label:focus-within {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
   .kind-correction input {
     position: absolute;
     inset: 0;
+    margin: 0;
     opacity: 0;
   }
-
   .mail-policy {
     margin: 0;
-    padding-left: 0.55rem;
-    border-left: 2px solid var(--latex-accent);
-    color: var(--latex-muted);
-    font-size: 0.75rem;
-    line-height: 1.5;
+    padding-left: 10px;
+    border-left: 2px solid var(--accent);
+    font-family: var(--font-sans);
+    font-size: var(--text-sm);
+    line-height: 1.6;
+    color: var(--ink-3);
   }
-
   .card-actions {
     display: flex;
     justify-content: flex-end;
     flex-wrap: wrap;
-    gap: 0.4rem;
+    gap: 8px;
   }
-
   .card-actions form {
     margin: 0;
   }
-
-  .danger {
-    border-color: var(--latex-accent);
-    color: var(--latex-accent);
-  }
-
   @media (max-width: 520px) {
-    .metadata {
-      grid-template-columns: 1fr;
-    }
-
     .card-actions,
     .card-actions form,
-    .card-actions :global(button) {
+    .card-actions button {
       width: 100%;
     }
   }

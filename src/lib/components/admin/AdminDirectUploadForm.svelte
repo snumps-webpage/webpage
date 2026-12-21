@@ -116,19 +116,20 @@
   onsubmit={submit}
 >
   <input type="hidden" name="id" value={recordId} />
-  <label>
-    <span class="paper-label">{label}</span>
+  <label class="p-control">
+    <span class="p-label">{label}</span>
     <input
       bind:this={input}
       type="file"
+      class="file-input"
       name={inputName}
       {accept}
       aria-invalid={!!issue || !!clientError}
     />
-    {#if clientError}<small role="alert">{clientError}</small
-      >{:else if issue}<small>{issue}</small>{/if}
+    {#if clientError}<small class="p-error" role="alert">{clientError}</small
+      >{:else if issue}<small class="p-error">{issue}</small>{/if}
   </label>
-  <button class="paper-btn" type="submit" disabled={uploading}
+  <button class="p-btn p-btn--sm" type="submit" disabled={uploading}
     >{uploading ? "업로드 중…" : buttonLabel}</button
   >
 </form>
@@ -138,19 +139,21 @@
     display: flex;
     align-items: end;
     justify-content: space-between;
-    gap: 0.7rem;
+    gap: 12px;
   }
   label {
     flex: 1;
   }
-  input {
+  .file-input {
+    display: block;
     width: 100%;
+    min-height: 36px;
+    font-family: var(--font-sans);
+    font-size: var(--text-sm);
+    color: var(--ink-2);
   }
   small {
     display: block;
-    margin-top: 0.2rem;
-    color: var(--color-danger-text);
-    font-size: 0.64rem;
   }
   @media (max-width: 520px) {
     .upload-form {

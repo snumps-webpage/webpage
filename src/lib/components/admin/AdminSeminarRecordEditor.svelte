@@ -27,10 +27,13 @@
     records,
     currentTerm,
     form = null,
+    number = "§5",
   }: {
     records: AdminSeminarRecord[];
     currentTerm: string;
     form?: SeminarRecordFormState | null;
+    /** section number in the page's sequence */
+    number?: string;
   } = $props();
 
   let query = $state("");
@@ -117,28 +120,30 @@
     value ? formatKstMediumDateTime(value) : "일정 미정";
 </script>
 
-<section class="record-editor" aria-labelledby="seminar-record-heading">
-  <header class="editor-heading">
-    <div>
-      <p>05 · Records</p>
-      <h2 id="seminar-record-heading">세미나 레코드 편집</h2>
-    </div>
-    <span>승인·일정·공개 흐름과 같은 원본을 사용합니다.</span>
-  </header>
+<section class="seminar-records" aria-labelledby="seminar-record-heading">
+  <div class="p-section-head">
+    <h2 id="seminar-record-heading" class="records-heading">
+      <span class="records-no">{number}</span>세미나 레코드 편집
+    </h2>
+    <p class="p-count">승인·일정·공개 흐름과 같은 원본을 사용합니다.</p>
+  </div>
 
   {#if form?.success && form.operation && messages[form.operation]}
-    <p class="paper-status-note success" role="status">
+    <p class="p-status p-status--success status-line" role="status">
       {messages[form.operation]}
     </p>
   {/if}
   {#if form?.error === "CONFLICT"}
-    <p class="paper-status-note error" role="alert">
+    <p class="p-status p-status--error status-line" role="alert">
       출석 기록이나 갤러리가 연결되어 있어 삭제할 수 없습니다. 활동 편집에서
       출석자를 먼저 정리하세요.
     </p>
   {/if}
 
-  <details class="create-record" open={form?.scope === "record-create"}>
+  <details
+    class="p-details create-record"
+    open={form?.scope === "record-create"}
+  >
     <summary>새 세미나 레코드 생성</summary>
     <form
       method="POST"
@@ -149,28 +154,33 @@
       }}
     >
       <div class="field-grid">
-        <label class="title-field"
-          ><span class="paper-label">제목</span><input
+        <label class="p-control title-field"
+          ><span class="p-label">제목</span><input
+            class="p-input p-input--sm"
             name="title"
             value={form?.scope === "record-create"
               ? (form.values?.title ?? "")
               : ""}
             aria-invalid={!!createIssues.title}
-          />{#if createIssues.title}<small>{createIssues.title}</small
+          />{#if createIssues.title}<small class="p-error"
+              >{createIssues.title}</small
             >{/if}</label
         >
-        <label
-          ><span class="paper-label">학기</span><input
+        <label class="p-control"
+          ><span class="p-label">학기</span><input
+            class="p-input p-input--sm"
             name="semester"
             value={form?.scope === "record-create"
               ? (form.values?.term ?? currentTerm)
               : currentTerm}
             aria-invalid={!!createIssues.term}
-          />{#if createIssues.term}<small>{createIssues.term}</small
+          />{#if createIssues.term}<small class="p-error"
+              >{createIssues.term}</small
             >{/if}</label
         >
-        <label
-          ><span class="paper-label">구분</span><select
+        <label class="p-control"
+          ><span class="p-label">구분</span><select
+            class="p-select p-select--sm"
             name="kind"
             aria-invalid={!!createIssues.kind}
             ><option value="regular">정기</option><option
@@ -182,10 +192,13 @@
               selected={form?.scope === "record-create" &&
                 form.values?.kind === ""}>미상</option
             ></select
-          >{#if createIssues.kind}<small>{createIssues.kind}</small>{/if}</label
+          >{#if createIssues.kind}<small class="p-error"
+              >{createIssues.kind}</small
+            >{/if}</label
         >
-        <label
-          ><span class="paper-label">소요 시간(분)</span><input
+        <label class="p-control"
+          ><span class="p-label">소요 시간(분)</span><input
+            class="p-input p-input--sm"
             type="number"
             name="durationMinutes"
             min="10"
@@ -194,37 +207,39 @@
               ? (form.values?.durationMinutes ?? "60")
               : "60"}
             aria-invalid={!!createIssues.durationMinutes}
-          />{#if createIssues.durationMinutes}<small
+          />{#if createIssues.durationMinutes}<small class="p-error"
               >{createIssues.durationMinutes}</small
             >{/if}</label
         >
-        <label class="wide"
-          ><span class="paper-label">설명</span><textarea
+        <label class="p-control wide"
+          ><span class="p-label">설명</span><textarea
+            class="p-textarea"
             name="description"
             rows="3"
             aria-invalid={!!createIssues.description}
             >{form?.scope === "record-create"
               ? (form.values?.description ?? "")
               : ""}</textarea
-          >{#if createIssues.description}<small
+          >{#if createIssues.description}<small class="p-error"
               >{createIssues.description}</small
             >{/if}</label
         >
-        <label class="wide"
-          ><span class="paper-label">선수지식</span><input
+        <label class="p-control wide"
+          ><span class="p-label">선수지식</span><input
+            class="p-input p-input--sm"
             name="prerequisites"
             value={form?.scope === "record-create"
               ? (form.values?.prerequisites ?? "")
               : ""}
             aria-invalid={!!createIssues.prerequisites}
-          />{#if createIssues.prerequisites}<small
+          />{#if createIssues.prerequisites}<small class="p-error"
               >{createIssues.prerequisites}</small
             >{/if}</label
         >
       </div>
       <SeminarVideoRows issue={createIssues.videos} />
       <fieldset class="member-picker">
-        <legend>발표자</legend>
+        <legend class="p-label">발표자</legend>
         <SpeakerFields
           presenters={form?.scope === "record-create"
             ? (form.speakers?.presenters ?? [])
@@ -236,26 +251,29 @@
         />
       </fieldset>
       <div class="poster-field">
-        <span class="paper-label">포스터 (선택 · PNG/JPEG)</span>
+        <span class="p-label">포스터 (선택 · PNG/JPEG)</span>
         <PosterUploadField
           bind:uploading={posterUploading}
           label="포스터 파일 (선택 · 최대 {uploadLimitMb('seminar-poster')}MB)"
         />
       </div>
-      <button class="paper-btn primary" type="submit" disabled={posterUploading}
-        >레코드 생성</button
+      <button
+        class="p-btn p-btn--primary create-submit"
+        type="submit"
+        disabled={posterUploading}>레코드 생성</button
       >
     </form>
   </details>
 
-  <div class="record-tools">
-    <label
-      ><span class="paper-label">레코드 검색</span><input
+  <div class="p-toolbar record-tools">
+    <label class="p-control"
+      ><span class="p-label">레코드 검색</span><input
+        class="p-input p-input--sm"
         type="search"
         bind:value={query}
         placeholder="제목, 학기, 발표자"
       /></label
-    ><span>{filtered.length} / {records.length}</span>
+    ><span class="p-count">{filtered.length} / {records.length}</span>
   </div>
 
   <div class="record-list">
@@ -282,7 +300,7 @@
               )}</span
             ><strong>{record.title}</strong>
           </div>
-          <small
+          <small class="p-error"
             >{record.speakerLine || "발표자 미지정"} · 파일 {record.files
               .length}개</small
           ></summary
@@ -294,22 +312,27 @@
             <form method="POST" action="?/update" class="record-form">
               <input type="hidden" name="id" value={record.id} />
               <div class="field-grid">
-                <label class="title-field"
-                  ><span class="paper-label">제목</span><input
+                <label class="p-control title-field"
+                  ><span class="p-label">제목</span><input
+                    class="p-input p-input--sm"
                     name="title"
                     value={shown.title}
                     aria-invalid={!!updateIssues.title}
-                  />{#if updateIssues.title}<small>{updateIssues.title}</small
+                  />{#if updateIssues.title}<small class="p-error"
+                      >{updateIssues.title}</small
                     >{/if}</label
-                ><label
-                  ><span class="paper-label">학기</span><input
+                ><label class="p-control"
+                  ><span class="p-label">학기</span><input
+                    class="p-input p-input--sm"
                     name="semester"
                     value={shown.term}
                     aria-invalid={!!updateIssues.term}
-                  />{#if updateIssues.term}<small>{updateIssues.term}</small
+                  />{#if updateIssues.term}<small class="p-error"
+                      >{updateIssues.term}</small
                     >{/if}</label
-                ><label
-                  ><span class="paper-label">구분</span><select
+                ><label class="p-control"
+                  ><span class="p-label">구분</span><select
+                    class="p-select p-select--sm"
                     name="kind"
                     aria-invalid={!!updateIssues.kind}
                     ><option value="regular" selected={shown.kind === "regular"}
@@ -319,10 +342,12 @@
                       selected={shown.kind === "irregular"}>비정기</option
                     ><option value="" selected={shown.kind === ""}>미상</option
                     ></select
-                  >{#if updateIssues.kind}<small>{updateIssues.kind}</small
+                  >{#if updateIssues.kind}<small class="p-error"
+                      >{updateIssues.kind}</small
                     >{/if}</label
-                ><label
-                  ><span class="paper-label">소요 시간(분)</span><input
+                ><label class="p-control"
+                  ><span class="p-label">소요 시간(분)</span><input
+                    class="p-input p-input--sm"
                     type="number"
                     name="durationMinutes"
                     min="10"
@@ -330,30 +355,32 @@
                     placeholder="미상"
                     value={shown.durationMinutes}
                     aria-invalid={!!updateIssues.durationMinutes}
-                  />{#if updateIssues.durationMinutes}<small
+                  />{#if updateIssues.durationMinutes}<small class="p-error"
                       >{updateIssues.durationMinutes}</small
                     >{/if}</label
-                ><label
-                  ><span class="paper-label">선호 시점 (신청자 제출)</span
-                  ><input
+                ><label class="p-control"
+                  ><span class="p-label">선호 시점 (신청자 제출)</span><input
+                    class="p-input p-input--sm"
                     value={record.preferredTiming || "미선택"}
                     readonly
                   /></label
-                ><label class="wide"
-                  ><span class="paper-label">설명</span><textarea
+                ><label class="p-control wide"
+                  ><span class="p-label">설명</span><textarea
+                    class="p-textarea"
                     name="description"
                     rows="3"
                     aria-invalid={!!updateIssues.description}
                     >{shown.description}</textarea
-                  >{#if updateIssues.description}<small
+                  >{#if updateIssues.description}<small class="p-error"
                       >{updateIssues.description}</small
                     >{/if}</label
-                ><label class="wide"
-                  ><span class="paper-label">선수지식</span><input
+                ><label class="p-control wide"
+                  ><span class="p-label">선수지식</span><input
+                    class="p-input p-input--sm"
                     name="prerequisites"
                     value={shown.prerequisites}
                     aria-invalid={!!updateIssues.prerequisites}
-                  />{#if updateIssues.prerequisites}<small
+                  />{#if updateIssues.prerequisites}<small class="p-error"
                       >{updateIssues.prerequisites}</small
                     >{/if}</label
                 >
@@ -363,18 +390,22 @@
                 issue={updateIssues.videos}
               />
               <fieldset class="member-picker">
-                <legend>발표자</legend>
+                <legend class="p-label">발표자</legend>
                 <SpeakerFields
                   presenters={shown.presenters}
                   externals={shown.externals}
                   issues={updateIssues}
                 />
               </fieldset>
-              <button class="paper-btn" type="submit">기본 정보 수정</button>
+              <div class="p-actions">
+                <button class="p-btn p-btn--primary p-btn--sm" type="submit"
+                  >기본 정보 수정</button
+                >
+              </div>
             </form>
 
             <section class="file-section">
-              <h3>강의 자료·사진</h3>
+              <h3 class="p-label">강의 자료·사진</h3>
               {#if record.files.length}<ul>
                   {#each record.files as file (file.id)}<li>
                       <div>
@@ -407,8 +438,9 @@
                           type="hidden"
                           name="field"
                           value={file.kind === "pdf" ? "materials" : "photos"}
-                        /><button class="paper-btn small" type="submit"
-                          >제거</button
+                        /><button
+                          class="p-btn p-btn--danger p-btn--sm"
+                          type="submit">제거</button
                         >
                       </form>
                     </li>{/each}
@@ -441,7 +473,7 @@
                   ? "연결된 활동·이벤트가 있어 삭제 불가"
                   : "삭제 시 공개 아카이브에서도 제거"}</span
               ><button
-                class="paper-btn small"
+                class="p-btn p-btn--danger p-btn--sm"
                 type="submit"
                 disabled={!!record.activityId || !!record.eventId}
                 >레코드 삭제</button
@@ -450,22 +482,171 @@
           </div>
         {/if}
       </details>
-    {:else}<p class="empty">
+    {:else}<p class="p-empty">
         검색 조건에 맞는 세미나 레코드가 없습니다.
       </p>{/each}
   </div>
 </section>
 
 <style>
-  .member-picker {
+  .seminar-records {
+    min-width: 0;
+  }
+  .records-heading {
     margin: 0;
-    padding: 0.65rem;
-    border: 1px solid var(--latex-rule);
+    font-family: var(--font-serif);
+    font-size: clamp(1.375rem, 1.1rem + 1vw, 1.75rem);
+    font-weight: 600;
+    line-height: 1.4;
+  }
+  .records-no {
+    margin-right: 12px;
+    font-family: var(--font-mono);
+    font-size: 0.58em;
+    font-weight: 400;
+    color: var(--section-no);
+    vertical-align: 0.1em;
+  }
+  .status-line {
+    margin-bottom: 12px;
+  }
+  .create-record {
+    padding-block: 4px;
+    border-top: 2px solid var(--rule-strong);
+  }
+  .record-form,
+  .record-body {
+    display: grid;
+    gap: 16px;
+    min-width: 0;
+  }
+  .create-record > .record-form {
+    padding-bottom: 20px;
+  }
+  .field-grid {
+    container-type: inline-size;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 7rem 8rem 8rem;
+    gap: 12px 16px;
+  }
+  .field-grid .wide {
+    grid-column: 1 / -1;
+  }
+  .member-picker {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
   }
   .member-picker legend {
-    padding: 0 0.3rem;
+    float: left;
+    width: 100%;
+    padding: 0;
+  }
+  .create-submit {
+    justify-self: start;
+  }
+  .record-tools {
+    align-items: end;
+    border-top: 1px solid var(--rule);
+  }
+  .record-tools label {
+    flex: 1 1 16rem;
+  }
+  .record-list {
+    border-bottom: 1px solid var(--rule);
+  }
+  .record-card {
+    border-top: 1px solid var(--rule);
+  }
+  .record-list > .record-card:first-child {
+    border-top: 2px solid var(--rule-strong);
+  }
+  .record-card > summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 16px;
+    min-height: var(--touch);
+    padding: 12px 0;
+    cursor: pointer;
+  }
+  .record-card summary div {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+  }
+  .record-card summary span,
+  .record-card summary small {
     font-family: var(--font-mono);
-    font-size: 0.6rem;
-    font-weight: 700;
+    font-size: var(--text-xs);
+    color: var(--meta);
+  }
+  .record-card summary strong {
+    font-family: var(--font-serif);
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .record-body {
+    padding: 4px 0 22px;
+  }
+  .file-section {
+    padding-top: 12px;
+    border-top: 1px solid var(--rule-row);
+  }
+  .file-section h3 {
+    margin: 0 0 6px;
+  }
+  .file-section ul {
+    margin: 0 0 12px;
+    padding: 0;
+    list-style: none;
+  }
+  .file-section li,
+  .delete-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+  }
+  .file-section li {
+    padding: 6px 0;
+    border-bottom: 1px solid var(--rule-row);
+  }
+  .file-section li div {
+    display: grid;
+    min-width: 0;
+    font-family: var(--font-sans);
+  }
+  .file-section li strong {
+    font-size: 0.875rem;
+    font-weight: 500;
+    overflow-wrap: anywhere;
+  }
+  .file-section li span,
+  .delete-row span {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    color: var(--meta);
+  }
+  .delete-row {
+    padding-top: 12px;
+    border-top: 1px solid var(--rule-row);
+  }
+  @container (max-width: 640px) {
+    .field-grid {
+      grid-template-columns: 1fr 1fr;
+    }
+    .field-grid .title-field {
+      grid-column: 1 / -1;
+    }
+  }
+  @container (max-width: 400px) {
+    .field-grid {
+      grid-template-columns: 1fr;
+    }
   }
 </style>
