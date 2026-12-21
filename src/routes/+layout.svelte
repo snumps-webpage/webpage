@@ -90,7 +90,6 @@
     <ExecutiveContacts
       roster={toExecutiveRoster(page.data.executives)}
       loaded={page.data.executives != null}
-      variant="footer"
     />
   {/snippet}
 </SiteFooter>
