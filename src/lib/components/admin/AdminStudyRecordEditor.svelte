@@ -375,7 +375,7 @@
           <form
             method="POST"
             action="?/delete"
-            class="delete-row"
+            class="record-delete"
             onsubmit={(event) => {
               if (!confirm(`'${record.title}' 스터디 레코드를 삭제할까요?`))
                 event.preventDefault();
@@ -503,7 +503,7 @@
     list-style: none;
   }
   .file-section li,
-  .delete-row {
+  .record-delete {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -523,11 +523,11 @@
     font-size: var(--text-xs);
     color: var(--meta);
   }
-  .delete-row {
+  .record-delete {
     padding-top: 14px;
     border-top: 1px solid var(--rule);
   }
-  .delete-row .p-hint {
+  .record-delete .p-hint {
     margin: 0;
   }
   @media (max-width: 760px) {
@@ -537,12 +537,12 @@
   }
   @media (max-width: 520px) {
     .organizer-section form,
-    .delete-row {
+    .record-delete {
       align-items: stretch;
       flex-direction: column;
     }
     .organizer-section button,
-    .delete-row button {
+    .record-delete button {
       width: 100%;
     }
   }

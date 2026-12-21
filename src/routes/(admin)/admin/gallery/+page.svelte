@@ -180,7 +180,7 @@
             <form
               method="POST"
               action="?/delete"
-              class="delete-row"
+              class="record-delete"
               onsubmit={(event) => {
                 if (!confirm(`'${record.title}' 갤러리 기록을 삭제할까요?`))
                   event.preventDefault();
@@ -261,7 +261,7 @@
     font-size: var(--text-xs);
     color: var(--meta);
   }
-  .delete-row {
+  .record-delete {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -290,7 +290,7 @@
     }
     .section-title,
     .photo-line,
-    .delete-row {
+    .record-delete {
       align-items: stretch;
       flex-direction: column;
     }
@@ -301,7 +301,7 @@
       padding-left: 10px;
     }
     .asset-row .p-btn,
-    .delete-row .p-btn {
+    .record-delete .p-btn {
       width: 100%;
     }
   }

@@ -171,7 +171,7 @@
       </dl>
 
       {#if notice}
-        <div class="notice" data-tone={notice.tone} role="status">
+        <div class="flash" data-tone={notice.tone} role="status">
           <p>{notice.message}</p>
           <button
             type="button"
@@ -330,7 +330,7 @@
     display: grid;
     gap: 16px;
   }
-  .notice {
+  .flash {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -343,15 +343,15 @@
     line-height: 1.6;
     color: var(--ink);
   }
-  .notice[data-tone="error"] {
+  .flash[data-tone="error"] {
     border-color: var(--danger-rule);
     border-left-color: var(--danger-ink);
     color: var(--danger-ink);
   }
-  .notice p {
+  .flash p {
     margin: 0;
   }
-  .notice button {
+  .flash button {
     flex: 0 0 auto;
     font-size: 1.2rem;
   }

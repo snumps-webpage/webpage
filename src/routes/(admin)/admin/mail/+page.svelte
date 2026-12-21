@@ -399,7 +399,7 @@
     <div class="p-section-head mail-section">
       <SectionHeading number="§3">공용 변수</SectionHeading>
     </div>
-    <p class="scope-note p-hint">
+    <p class="scope-line p-hint">
       모든 템플릿에서 <code>{"{{변수}}"}</code>로 쓸 수 있는 고정 값입니다 (카톡
       링크 등). 이벤트가 발송 시점에 공급하는 변수(<code>{"{{name}}"}</code> 등)와
       이름이 겹치면 이벤트 값이 우선합니다.
@@ -553,7 +553,7 @@
     <div class="p-section-head mail-section">
       <SectionHeading number="§4">발송 테스트</SectionHeading>
     </div>
-    <p class="scope-note p-hint">
+    <p class="scope-line p-hint">
       실제 메일을 지정 주소로 1회 발송해 문구와 변수 치환을 확인합니다. 변수는 <code
         >[예시 변수명]</code
       >으로 채워지고 제목에 <strong>[테스트]</strong>가 붙습니다.
@@ -656,7 +656,7 @@
   .mail-flash {
     margin: 0 0 20px;
   }
-  .scope-note {
+  .scope-line {
     max-width: 44em;
     margin: 0 0 16px;
   }

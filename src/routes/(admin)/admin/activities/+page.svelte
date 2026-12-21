@@ -247,7 +247,7 @@
       <form
         method="POST"
         action="?/delete"
-        class="delete-row"
+        class="record-delete"
         onsubmit={(event) => {
           if (!confirm(`'${activity.title}' 활동 기록을 삭제할까요?`))
             event.preventDefault();
@@ -609,7 +609,7 @@
     font-size: var(--text-xs);
     color: var(--meta);
   }
-  .delete-row {
+  .record-delete {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -637,7 +637,7 @@
     }
     .section-title,
     .study-link-form,
-    .delete-row {
+    .record-delete {
       align-items: stretch;
       flex-direction: column;
     }
@@ -646,7 +646,7 @@
     }
     .study-link-form button,
     .attendee-form button,
-    .delete-row button {
+    .record-delete button {
       width: 100%;
     }
     .study-group-body {

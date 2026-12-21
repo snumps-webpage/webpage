@@ -462,7 +462,7 @@
             <form
               method="POST"
               action="?/delete"
-              class="delete-row"
+              class="record-delete"
               onsubmit={(event) => {
                 if (!confirm(`'${record.title}' 세미나 레코드를 삭제할까요?`))
                   event.preventDefault();
@@ -605,7 +605,7 @@
     list-style: none;
   }
   .file-section li,
-  .delete-row {
+  .record-delete {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -627,12 +627,12 @@
     overflow-wrap: anywhere;
   }
   .file-section li span,
-  .delete-row span {
+  .record-delete span {
     font-family: var(--font-mono);
     font-size: var(--text-xs);
     color: var(--meta);
   }
-  .delete-row {
+  .record-delete {
     padding-top: 12px;
     border-top: 1px solid var(--rule-row);
   }
