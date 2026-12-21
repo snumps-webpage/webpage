@@ -1,9 +1,8 @@
 <script lang="ts">
   import { enhance } from "$app/forms";
   import { goto, invalidateAll } from "$app/navigation";
-  import AdminSectionNav from "$lib/components/admin/AdminSectionNav.svelte";
-  import ManuscriptHeader from "$lib/components/ManuscriptHeader.svelte";
-  import { MANUSCRIPT } from "$lib/constants";
+  import PageHead from "$lib/components/paper/PageHead.svelte";
+  import SectionHeading from "$lib/components/paper/SectionHeading.svelte";
 
   let { data } = $props();
   const term = $derived(data.term);
@@ -65,306 +64,305 @@
 
 <svelte:head><title>임원진 배정 · SNUMPS Admin</title></svelte:head>
 
-<article class="paper-document exec-paper">
-  <ManuscriptHeader
-    title="임원진 배정"
-    subtitle="Executive Assignment by Term"
-    figure={MANUSCRIPT.FIGURES.ADMIN}
-  />
-  <AdminSectionNav />
-  <p class="scope-note">
-    학기와 직위를 고른 뒤 회원 옆의 <strong>배정</strong>을 누르세요. 배정은
-    회원 기록의 직책 이력(roles)에 저장되고 감사 로그에 남습니다. 임원 축은 정규
-    학기(YY-1/YY-2) 단위입니다. 역대 회장·부회장이 공개할
-    학과·학번·이메일·근황은
-    <a href="/admin/executives/profiles">공개 프로필</a>에서 대신 입력할 수
-    있습니다.
-  </p>
+<article class="exec-admin">
+  <PageHead title="임원진 배정" meta="관리 · 임원진 · {term}">
+    {#snippet lead()}
+      <p>
+        학기와 직위를 고른 뒤 회원 옆의 <strong>배정</strong>을 누르세요. 배정은
+        회원 기록의 직책 이력(roles)에 저장되고 감사 로그에 남습니다. 임원 축은
+        정규 학기(YY-1/YY-2) 단위입니다. 역대 회장·부회장이 공개할
+        학과·학번·이메일·근황은
+        <a href="/admin/executives/profiles">공개 프로필</a>에서 대신 입력할 수
+        있습니다.
+      </p>
+    {/snippet}
+  </PageHead>
 
-  {#if notice}<p class="notice" role="status">{notice}</p>{/if}
-  {#if errorMessage}<p class="error" role="alert">{errorMessage}</p>{/if}
-
-  <section class="picker">
-    <div class="picker-row">
-      <span class="paper-label">학기</span>
-      <div class="chips">
-        {#each termChips as chip (chip)}
-          <button
-            type="button"
-            class="chip"
-            class:active={term === chip}
-            onclick={() => goto(`?term=${chip}`, { keepFocus: true })}
-            >{chip}{chip === data.currentTerm ? " (현재)" : ""}</button
-          >
-        {/each}
-        <form
-          class="term-free"
-          onsubmit={(e) => {
-            e.preventDefault();
-            if (/^\d{2}-[12]$/.test(termInput))
-              goto(`?term=${termInput}`, { keepFocus: true });
-            else errorMessage = "학기는 YY-1 또는 YY-2 형식으로 입력해 주세요.";
-          }}
-        >
-          <input
-            type="text"
-            bind:value={termInput}
-            pattern={"\\d{2}-[12]"}
-            aria-label="학기 직접 입력"
-          />
-          <button type="submit" class="paper-btn small">이동</button>
-        </form>
+  <div class="p-body p-sections">
+    {#if notice || errorMessage}
+      <div class="results">
+        {#if notice}<p class="p-status p-status--success" role="status">
+            {notice}
+          </p>{/if}
+        {#if errorMessage}<p class="p-status p-status--error" role="alert">
+            {errorMessage}
+          </p>{/if}
       </div>
-    </div>
+    {/if}
 
-    <div class="picker-row">
-      <span class="paper-label">직위</span>
-      <div class="chips">
-        {#each titles as t (t.title)}
-          <span class="title-chip-wrap">
+    <section class="picker" aria-label="학기와 직위 선택">
+      <div class="picker-row">
+        <span class="p-label">학기</span>
+        <div class="p-seg chips">
+          {#each termChips as chip (chip)}
             <button
               type="button"
               class="chip"
-              class:active={selectedTitle === t.title}
-              onclick={() =>
-                (selectedTitle = selectedTitle === t.title ? null : t.title)}
-              >{t.title}</button
+              class:active={term === chip}
+              aria-pressed={term === chip}
+              onclick={() => goto(`?term=${chip}`, { keepFocus: true })}
+              >{chip}{chip === data.currentTerm ? " (현재)" : ""}</button
             >
-            {#if t.isCustom}
-              <form
-                method="POST"
-                action="?/removeTitle"
-                use:enhance={submitAndRefresh(`'${t.title}' 옵션 제거`)}
-              >
-                <input type="hidden" name="title" value={t.title} />
-                <button
-                  type="submit"
-                  class="chip-x"
-                  title="옵션 제거 (과거 배정 기록은 유지)">×</button
-                >
-              </form>
-            {/if}
-          </span>
-        {/each}
-        {#if addingTitle}
+          {/each}
           <form
-            method="POST"
-            action="?/addTitle"
             class="term-free"
-            use:enhance={submitAndRefresh("직위 옵션을 추가했습니다")}
+            onsubmit={(e) => {
+              e.preventDefault();
+              if (/^\d{2}-[12]$/.test(termInput))
+                goto(`?term=${termInput}`, { keepFocus: true });
+              else
+                errorMessage = "학기는 YY-1 또는 YY-2 형식으로 입력해 주세요.";
+            }}
           >
             <input
+              class="p-input p-input--sm"
               type="text"
-              name="title"
-              required
-              maxlength="20"
-              placeholder="새 직위 이름"
+              bind:value={termInput}
+              pattern={"\\d{2}-[12]"}
+              aria-label="학기 직접 입력"
             />
-            <button type="submit" class="paper-btn small">추가</button>
-            <button
-              type="button"
-              class="paper-btn small"
-              onclick={() => (addingTitle = false)}>닫기</button
-            >
+            <button type="submit" class="p-btn p-btn--sm">이동</button>
           </form>
-        {:else}
-          <button
-            type="button"
-            class="chip add"
-            onclick={() => (addingTitle = true)}>+ 직위 추가</button
-          >
-        {/if}
+        </div>
       </div>
-    </div>
-  </section>
 
-  <section class="board">
-    <h2>{term} 배정 현황</h2>
-    {#if assignments.length === 0}
-      <p class="empty">이 학기에 배정된 임원이 없습니다.</p>
-    {:else}
-      {#each [...grouped.entries()] as [title, list] (title)}
-        <div class="group">
-          <h3>{title}</h3>
-          <ul>
-            {#each list as a (a.memberId + a.title)}
-              <li>
-                <span>{a.memberName} <small>{a.department}</small></span>
+      <div class="picker-row">
+        <span class="p-label">직위</span>
+        <div class="p-seg chips">
+          {#each titles as t (t.title)}
+            <span class="title-chip-wrap">
+              <button
+                type="button"
+                class="chip"
+                class:active={selectedTitle === t.title}
+                aria-pressed={selectedTitle === t.title}
+                onclick={() =>
+                  (selectedTitle = selectedTitle === t.title ? null : t.title)}
+                >{t.title}</button
+              >
+              {#if t.isCustom}
                 <form
                   method="POST"
-                  action="?/unassign"
-                  use:enhance={submitAndRefresh(
-                    `${a.memberName} — ${title} 해제`,
-                  )}
+                  action="?/removeTitle"
+                  use:enhance={submitAndRefresh(`'${t.title}' 옵션 제거`)}
                 >
-                  <input type="hidden" name="memberId" value={a.memberId} />
-                  <input type="hidden" name="term" value={term} />
-                  <input type="hidden" name="title" value={title} />
-                  <button type="submit" class="paper-btn small danger"
-                    >해제</button
+                  <input type="hidden" name="title" value={t.title} />
+                  <button
+                    type="submit"
+                    class="chip-x"
+                    title="옵션 제거 (과거 배정 기록은 유지)">×</button
                   >
                 </form>
-              </li>
-            {/each}
-          </ul>
-        </div>
-      {/each}
-    {/if}
-  </section>
-
-  <section class="board">
-    <h2>배정하기 {selectedTitle ? `— ${term} / ${selectedTitle}` : ""}</h2>
-    {#if !selectedTitle}
-      <p class="empty">위에서 직위를 먼저 선택하세요.</p>
-    {:else if candidates.length === 0}
-      <p class="empty">
-        배정 가능한 회원이 없습니다 (운영 회원 DB 기준 — 재가입 승인된 회원만
-        후보).
-      </p>
-    {:else}
-      <ul class="candidates">
-        {#each candidates as c (c.id)}
-          <li>
-            <span
-              >{c.name} <small>{c.department}</small>{#if !c.registered}<small
-                  class="unreg">{term} 미등록</small
-                >{/if}</span
-            >
+              {/if}
+            </span>
+          {/each}
+          {#if addingTitle}
             <form
               method="POST"
-              action="?/assign"
-              use:enhance={submitAndRefresh(
-                `${c.name} — ${selectedTitle} 배정`,
-              )}
+              action="?/addTitle"
+              class="term-free"
+              use:enhance={submitAndRefresh("직위 옵션을 추가했습니다")}
             >
-              <input type="hidden" name="memberId" value={c.id} />
-              <input type="hidden" name="term" value={term} />
-              <input type="hidden" name="title" value={selectedTitle} />
-              <button type="submit" class="paper-btn small">배정</button>
+              <input
+                class="p-input p-input--sm"
+                type="text"
+                name="title"
+                required
+                maxlength="20"
+                placeholder="새 직위 이름"
+              />
+              <button type="submit" class="p-btn p-btn--sm">추가</button>
+              <button
+                type="button"
+                class="p-btn p-btn--sm p-btn--quiet"
+                onclick={() => (addingTitle = false)}>닫기</button
+              >
             </form>
-          </li>
-        {/each}
-      </ul>
-    {/if}
-  </section>
+          {:else}
+            <button
+              type="button"
+              class="chip add"
+              onclick={() => (addingTitle = true)}>+ 직위 추가</button
+            >
+          {/if}
+        </div>
+      </div>
+    </section>
+
+    <section class="board" aria-labelledby="exec-board-heading">
+      <div class="p-section-head">
+        <SectionHeading number="§1" id="exec-board-heading"
+          >{term} 배정 현황</SectionHeading
+        >
+        <p class="p-count">{assignments.length}명</p>
+      </div>
+      {#if assignments.length === 0}
+        <p class="p-empty">이 학기에 배정된 임원이 없습니다.</p>
+      {:else}
+        <div class="groups">
+          {#each [...grouped.entries()] as [title, list] (title)}
+            <div class="group">
+              <h3>{title}</h3>
+              <ul>
+                {#each list as a (a.memberId + a.title)}
+                  <li>
+                    <span class="person"
+                      >{a.memberName} <small>{a.department}</small></span
+                    >
+                    <form
+                      method="POST"
+                      action="?/unassign"
+                      use:enhance={submitAndRefresh(
+                        `${a.memberName} — ${title} 해제`,
+                      )}
+                    >
+                      <input type="hidden" name="memberId" value={a.memberId} />
+                      <input type="hidden" name="term" value={term} />
+                      <input type="hidden" name="title" value={title} />
+                      <button
+                        type="submit"
+                        class="p-btn p-btn--sm p-btn--danger">해제</button
+                      >
+                    </form>
+                  </li>
+                {/each}
+              </ul>
+            </div>
+          {/each}
+        </div>
+      {/if}
+    </section>
+
+    <section class="board" aria-labelledby="exec-assign-heading">
+      <div class="p-section-head">
+        <SectionHeading number="§2" id="exec-assign-heading"
+          >배정하기 {selectedTitle
+            ? `— ${term} / ${selectedTitle}`
+            : ""}</SectionHeading
+        >
+      </div>
+      {#if !selectedTitle}
+        <p class="p-empty">위에서 직위를 먼저 선택하세요.</p>
+      {:else if candidates.length === 0}
+        <p class="p-empty">
+          배정 가능한 회원이 없습니다 (운영 회원 DB 기준 — 재가입 승인된 회원만
+          후보).
+        </p>
+      {:else}
+        <ul class="candidates">
+          {#each candidates as c (c.id)}
+            <li>
+              <span class="person"
+                >{c.name} <small>{c.department}</small>{#if !c.registered}<small
+                    class="unreg">{term} 미등록</small
+                  >{/if}</span
+              >
+              <form
+                method="POST"
+                action="?/assign"
+                use:enhance={submitAndRefresh(
+                  `${c.name} — ${selectedTitle} 배정`,
+                )}
+              >
+                <input type="hidden" name="memberId" value={c.id} />
+                <input type="hidden" name="term" value={term} />
+                <input type="hidden" name="title" value={selectedTitle} />
+                <button type="submit" class="p-btn p-btn--sm">배정</button>
+              </form>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+    </section>
+  </div>
 </article>
 
 <style>
-  .exec-paper {
-    width: min(100%, 880px);
-  }
-  .scope-note {
-    margin: 0 0 1rem;
-    color: var(--latex-muted);
-    font-size: 0.78rem;
-    line-height: 1.7;
-  }
-  .notice {
-    padding: 0.5rem 0.7rem;
-    border: 1px solid var(--latex-rule);
-    font-size: 0.78rem;
-  }
-  .error {
-    padding: 0.5rem 0.7rem;
-    border: 1px solid var(--color-danger-text, #b00);
-    color: var(--color-danger-text, #b00);
-    font-size: 0.78rem;
+  .results {
+    display: grid;
+    gap: 6px;
   }
   .picker {
-    border: 1px solid var(--latex-rule);
-    padding: 0.8rem;
     display: grid;
-    gap: 0.7rem;
+    gap: 12px;
+    padding-block: 14px;
+    border-top: 2px solid var(--rule-strong);
+    border-bottom: 1px solid var(--rule);
   }
   .picker-row {
     display: grid;
-    grid-template-columns: 3.5rem 1fr;
-    gap: 0.6rem;
+    grid-template-columns: 3.5rem minmax(0, 1fr);
+    gap: 12px;
     align-items: start;
   }
-  .picker-row > .paper-label {
-    padding-top: 0.45rem;
+  .picker-row > .p-label {
+    margin: 0;
+    padding-top: 10px;
   }
   .chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.4rem;
     align-items: center;
-  }
-  .chip {
-    padding: 0.35rem 0.7rem;
-    border: 1px solid var(--latex-rule);
-    background: transparent;
-    color: var(--latex-text);
-    font-family: var(--font-mono);
-    font-size: 0.68rem;
-    cursor: pointer;
-  }
-  .chip.active {
-    background: var(--latex-text);
-    color: var(--latex-bg);
-  }
-  .chip.add {
-    border-style: dashed;
-    color: var(--latex-muted);
   }
   .title-chip-wrap {
     display: inline-flex;
     align-items: center;
-    gap: 0.1rem;
   }
   .title-chip-wrap form {
     margin: 0;
   }
+  .chip.add {
+    border-style: dashed;
+    color: var(--meta);
+  }
   .chip-x {
-    padding: 0.2rem 0.35rem;
+    min-width: 32px;
+    min-height: 40px;
+    padding: 0 6px;
     border: 0;
     background: transparent;
-    color: var(--latex-muted);
+    color: var(--meta);
+    font-family: var(--font-sans);
+    font-size: 1rem;
     cursor: pointer;
-    font-size: 0.8rem;
   }
   .chip-x:hover {
-    color: var(--color-danger-text, #b00);
+    color: var(--danger-ink);
   }
   .term-free {
     display: inline-flex;
-    gap: 0.35rem;
+    flex-wrap: wrap;
     align-items: center;
+    gap: 6px;
+    margin: 0;
   }
   .term-free input {
-    width: 7rem;
-    padding: 0.3rem 0.5rem;
-    font-size: 0.72rem;
+    width: 8rem;
   }
-  .board {
-    margin-top: 1.1rem;
-  }
-  .board h2 {
-    margin: 0 0 0.5rem;
-    font-size: 1rem;
-    font-weight: 600;
+  .groups {
+    display: grid;
+    gap: 20px;
   }
   .group h3 {
-    margin: 0.7rem 0 0.3rem;
-    font-size: 0.82rem;
+    margin: 0 0 6px;
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
     font-weight: 600;
-    color: var(--latex-accent);
+    color: var(--accent);
   }
   .board ul {
     margin: 0;
     padding: 0;
     list-style: none;
-    border: 1px solid var(--latex-rule);
+    border-top: 1px solid var(--rule-strong);
+    border-bottom: 1px solid var(--rule-strong);
   }
   .board li {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
     align-items: center;
-    gap: 0.6rem;
-    padding: 0.45rem 0.6rem;
-    border-bottom: 1px solid var(--latex-rule);
-    font-size: 0.8rem;
+    gap: 8px 12px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--rule-row);
   }
   .board li:last-child {
     border-bottom: 0;
@@ -372,23 +370,32 @@
   .board li form {
     margin: 0;
   }
+  .person {
+    font-family: var(--font-serif);
+    font-size: 0.9375rem;
+    font-weight: 600;
+  }
   small {
-    color: var(--latex-muted);
-    margin-left: 0.35rem;
+    margin-left: 6px;
+    font-family: var(--font-sans);
+    font-size: var(--text-sm);
+    font-weight: 400;
+    color: var(--meta);
   }
   small.unreg {
-    color: var(--latex-accent);
+    color: var(--accent);
   }
   .candidates {
     max-height: 24rem;
     overflow-y: auto;
   }
-  .empty {
-    color: var(--latex-muted);
-    font-size: 0.78rem;
-  }
-  .paper-btn.small {
-    padding: 0.25rem 0.55rem;
-    font-size: 0.62rem;
+  @media (max-width: 520px) {
+    .picker-row {
+      grid-template-columns: 1fr;
+      gap: 4px;
+    }
+    .picker-row > .p-label {
+      padding-top: 0;
+    }
   }
 </style>

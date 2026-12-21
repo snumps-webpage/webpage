@@ -67,7 +67,7 @@
 <details class="participant-editor" {ontoggle}>
   <summary>
     <h3>참가자 편집</h3>
-    <span>현재 {record.participantIds.length}명</span>
+    <span class="p-count">현재 {record.participantIds.length}명</span>
   </summary>
   {#if open}
     <form
@@ -79,20 +79,21 @@
       }}
     >
       <input type="hidden" name="id" value={record.id} />
-      <p class="hint">
+      <p class="p-hint">
         통합 명부 전원(이전 회원·탈퇴 회원 포함)에서 고릅니다. 종료된 스터디도
         고칠 수 있습니다. 주최자는 뺄 수 없습니다.
       </p>
       <div class="tools">
-        <label
-          ><span class="paper-label">명부 검색</span><input
+        <label class="p-control"
+          ><span class="p-label">명부 검색</span><input
+            class="p-input"
             type="search"
             bind:value={query}
             placeholder="이름 또는 학과"
           /></label
         >
         <button
-          class="paper-btn"
+          class="p-btn"
           type="button"
           disabled={candidateKeys.length === 0}
           onclick={fillFromAttendees}
@@ -100,7 +101,7 @@
         >
       </div>
       {#if record.attendeeCandidates.length === 0}
-        <p class="hint">
+        <p class="p-hint">
           연결된 스터디 활동의 출석자가 없습니다. 활동 기록 관리에서 스터디를
           연결하면 채울 수 있습니다.
         </p>
@@ -136,8 +137,8 @@
         {/each}
       </div>
       <div class="actions">
-        <span>{checked.size}명 선택</span>
-        <button class="paper-btn" type="submit">참가자 저장</button>
+        <span class="p-count">{checked.size}명 선택</span>
+        <button class="p-btn p-btn--primary" type="submit">참가자 저장</button>
       </div>
     </form>
   {/if}
@@ -145,103 +146,96 @@
 
 <style>
   .participant-editor {
-    padding: 0.7rem;
-    border: 1px solid var(--latex-rule);
+    padding-block: 4px 16px;
+    border-bottom: 1px solid var(--rule);
   }
   summary {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     justify-content: space-between;
-    gap: 0.7rem;
+    gap: 12px;
+    min-height: 36px;
     cursor: pointer;
   }
   h3 {
     display: inline;
     margin: 0;
-    font-size: 0.9rem;
-    font-weight: 570;
-  }
-  summary span,
-  .actions span {
-    color: var(--latex-muted);
-    font-family: var(--font-mono);
-    font-size: 0.6rem;
-    font-weight: 700;
+    font-family: var(--font-serif);
+    font-size: 1rem;
+    font-weight: 600;
   }
   form {
     display: grid;
-    gap: 0.6rem;
-    margin-top: 0.6rem;
+    gap: 12px;
+    margin-top: 10px;
   }
-  .hint {
+  .p-hint {
     margin: 0;
-    color: var(--latex-muted);
-    font-size: 0.7rem;
-    line-height: 1.5;
   }
   .tools {
     display: flex;
+    flex-wrap: wrap;
     align-items: end;
-    gap: 0.6rem;
+    gap: 8px 12px;
   }
   .tools label {
-    flex: 1;
+    flex: 1 1 14rem;
     min-width: 0;
-  }
-  .tools input {
-    width: 100%;
-    padding: 0.55rem 0.65rem;
   }
   .picker {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.35rem;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr));
+    gap: 0;
     max-height: 22rem;
     overflow-y: auto;
+    border-top: 1px solid var(--rule);
+    border-bottom: 1px solid var(--rule);
   }
   .picker label {
     display: flex;
     align-items: center;
-    gap: 0.45rem;
-    padding: 0.35rem;
-    border: 1px solid color-mix(in srgb, var(--latex-rule) 30%, transparent);
+    gap: 8px;
+    min-height: 40px;
+    padding: 4px 8px 4px 0;
+    border-bottom: 1px solid var(--rule-row);
+    font-family: var(--font-sans);
+    cursor: pointer;
   }
   .picker label[hidden] {
     display: none;
   }
-  .picker label.saved {
-    border-color: var(--latex-rule);
+  .picker label.saved span {
+    font-weight: 600;
   }
   .picker input {
+    width: 18px;
+    height: 18px;
     margin: 0;
+    accent-color: var(--accent);
   }
   .picker span {
     display: grid;
-    font-size: 0.72rem;
+    font-size: 0.875rem;
+    line-height: 1.4;
+    color: var(--ink);
   }
   .picker small {
-    color: var(--latex-muted);
-    font-size: 0.56rem;
+    font-size: var(--text-xs);
+    font-weight: 400;
+    color: var(--meta);
   }
   .actions {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 0.7rem;
-  }
-  @media (max-width: 760px) {
-    .picker {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
+    gap: 12px;
   }
   @media (max-width: 520px) {
     .tools,
     .actions {
       align-items: stretch;
       flex-direction: column;
-    }
-    .picker {
-      grid-template-columns: 1fr;
     }
     .tools button,
     .actions button {

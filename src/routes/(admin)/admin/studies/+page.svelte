@@ -1,13 +1,12 @@
 <script lang="ts">
   import { enhance } from "$app/forms";
   import { onMount } from "svelte";
-  import ManuscriptHeader from "$lib/components/ManuscriptHeader.svelte";
-  import AdminSectionNav from "$lib/components/admin/AdminSectionNav.svelte";
+  import PageHead from "$lib/components/paper/PageHead.svelte";
+  import SectionHeading from "$lib/components/paper/SectionHeading.svelte";
   import AdminStudyRecordEditor, {
     type StudyRecordFormState,
   } from "$lib/components/admin/AdminStudyRecordEditor.svelte";
   import type { AdminStudyRequestItem } from "$lib/domain/studies";
-  import { MANUSCRIPT } from "$lib/constants";
   import { fetchAdminQueue } from "$lib/client/api";
   import { createAdminQueuePoller } from "$lib/client/admin-queue-poller";
 
@@ -101,252 +100,168 @@
 
 <svelte:head><title>스터디 승인 · SNUMPS 관리자</title></svelte:head>
 
-<article class="paper-document admin-study-paper">
-  <ManuscriptHeader
-    title="스터디 승인"
-    subtitle="Study Proposal Review Queue"
-    figure={MANUSCRIPT.FIGURES.ADMIN_STUDIES}
-  />
-  <AdminSectionNav />
+<article class="admin-studies">
+  <PageHead title="스터디 승인" meta="관리 · 스터디 · {data.currentTerm}">
+    {#snippet lead()}
+      <p>
+        개설 취지와 자료를 검토합니다. 승인하면 신청자를 주최자로 지정해 모집 중
+        스터디를 만듭니다.
+      </p>
+    {/snippet}
+    {#snippet actions()}
+      <a href="/admin" class="p-btn">전체 관리자 화면</a>
+    {/snippet}
+  </PageHead>
 
-  <div class="page-toolbar">
-    <p>
-      개설 취지와 자료를 검토합니다. 승인하면 신청자를 주최자로 지정해 모집 중
-      스터디를 만듭니다.
-    </p>
-    <a href="/admin" class="paper-btn">전체 관리자 화면</a>
+  <div class="p-body p-sections">
+    <section aria-label="스터디 개설 신청">
+      <div class="p-section-head">
+        <SectionHeading number="§1">개설 신청</SectionHeading>
+        <p class="p-count">대기 {requests.length}건</p>
+      </div>
+      <p class="p-hint queue-hint">
+        승인·반려 결과는 신청자에게 1회 안내됩니다.
+      </p>
+
+      {#if notice}
+        <div
+          class="study-notice"
+          class:is-error={notice.tone === "error"}
+          role="status"
+        >
+          <p
+            class="p-status"
+            class:p-status--success={notice.tone === "success"}
+            class:p-status--error={notice.tone === "error"}
+          >
+            {notice.message}
+          </p>
+          <button
+            class="p-btn p-btn--quiet p-btn--sm"
+            aria-label="알림 닫기"
+            onclick={() => (notice = null)}>×</button
+          >
+        </div>
+      {/if}
+
+      <div class="request-list">
+        {#each requests as request (request.id)}
+          <article class="p-record">
+            <div class="p-record__head">
+              <h3 class="p-record__title">{request.title}</h3>
+              <span class="p-count"
+                >{new Date(request.createdAt).toLocaleDateString("ko-KR")}</span
+              >
+            </div>
+            <p class="p-meta">
+              {request.semester} · {request.requester.name}
+            </p>
+            <p class="description">{request.description}</p>
+            <dl class="p-dl">
+              <dt>교재·자료</dt>
+              <dd>{request.textbook}</dd>
+              <dt>신청자</dt>
+              <dd>{request.requester.name} · {request.requester.department}</dd>
+            </dl>
+            <div class="p-actions">
+              <form
+                method="POST"
+                action="/admin?/rejectStudy"
+                use:enhance={() => requestEnhancer(request, false)}
+              >
+                <input type="hidden" name="id" value={request.id} />
+                <button
+                  class="p-btn p-btn--danger"
+                  disabled={processingId === request.id}
+                  onclick={(event) => {
+                    if (!confirm("이 스터디 개설 신청을 반려하시겠습니까?"))
+                      event.preventDefault();
+                  }}>반려</button
+                >
+              </form>
+              <form
+                method="POST"
+                action="/admin?/approveStudy"
+                use:enhance={() => requestEnhancer(request, true)}
+              >
+                <input type="hidden" name="id" value={request.id} />
+                <button
+                  class="p-btn p-btn--primary"
+                  disabled={processingId === request.id}>승인 및 개설</button
+                >
+              </form>
+            </div>
+          </article>
+        {:else}
+          <p class="p-empty">심사할 스터디 신청이 없습니다.</p>
+        {/each}
+      </div>
+    </section>
+
+    <AdminStudyRecordEditor
+      {records}
+      members={data.members}
+      pickers={data.directoryPickers}
+      currentTerm={data.currentTerm}
+      form={form as StudyRecordFormState | null}
+    />
+
+    <footer class="data-freshness">
+      {#if pollingError}
+        <p class="p-status p-status--error" role="status">{pollingError}</p>
+      {/if}
+      <p class="p-meta">
+        데이터 기준 {new Date(data.generatedAt).toLocaleString("ko-KR")}
+      </p>
+    </footer>
   </div>
-
-  {#if notice}
-    <div class="notice" data-tone={notice.tone} role="status">
-      <p>{notice.message}</p>
-      <button aria-label="알림 닫기" onclick={() => (notice = null)}>×</button>
-    </div>
-  {/if}
-
-  <section class="review-index">
-    <div><span>Pending</span><strong>{requests.length}</strong></div>
-    <p>승인·반려 결과는 신청자에게 1회 안내됩니다.</p>
-  </section>
-
-  <section class="request-grid" aria-label="스터디 개설 신청">
-    {#each requests as request (request.id)}
-      <article class="request-card">
-        <header>
-          <div>
-            <p>{request.semester} · {request.requester.name}</p>
-            <h2>{request.title}</h2>
-          </div>
-          <span>{new Date(request.createdAt).toLocaleDateString("ko-KR")}</span>
-        </header>
-        <p class="description">{request.description}</p>
-        <dl>
-          <div>
-            <dt>교재·자료</dt>
-            <dd>{request.textbook}</dd>
-          </div>
-          <div>
-            <dt>신청자</dt>
-            <dd>{request.requester.name} · {request.requester.department}</dd>
-          </div>
-        </dl>
-        <footer>
-          <form
-            method="POST"
-            action="/admin?/rejectStudy"
-            use:enhance={() => requestEnhancer(request, false)}
-          >
-            <input type="hidden" name="id" value={request.id} />
-            <button
-              class="paper-btn danger"
-              disabled={processingId === request.id}
-              onclick={(event) => {
-                if (!confirm("이 스터디 개설 신청을 반려하시겠습니까?"))
-                  event.preventDefault();
-              }}>반려</button
-            >
-          </form>
-          <form
-            method="POST"
-            action="/admin?/approveStudy"
-            use:enhance={() => requestEnhancer(request, true)}
-          >
-            <input type="hidden" name="id" value={request.id} />
-            <button
-              class="paper-btn primary"
-              disabled={processingId === request.id}>승인 및 개설</button
-            >
-          </form>
-        </footer>
-      </article>
-    {:else}
-      <p class="empty-state">심사할 스터디 신청이 없습니다.</p>
-    {/each}
-  </section>
-
-  <AdminStudyRecordEditor
-    {records}
-    members={data.members}
-    pickers={data.directoryPickers}
-    currentTerm={data.currentTerm}
-    form={form as StudyRecordFormState | null}
-  />
-
-  {#if pollingError}
-    <p class="polling-error" role="status">{pollingError}</p>
-  {/if}
-
-  <p class="freshness">
-    데이터 기준 {new Date(data.generatedAt).toLocaleString("ko-KR")}
-  </p>
 </article>
 
 <style>
-  .admin-study-paper {
-    width: min(100%, 1100px);
+  .queue-hint {
+    margin: -8px 0 16px;
   }
-  .page-toolbar {
+  .study-notice {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 1rem;
-    margin-bottom: 1rem;
-    padding-bottom: 0.8rem;
-    border-bottom: 1px solid var(--latex-rule);
+    gap: 12px;
+    margin-bottom: 16px;
+    padding: 8px 8px 8px 16px;
+    border: 1px solid var(--success-rule);
+    border-left: 2px solid var(--success-ink);
   }
-  .page-toolbar p {
-    max-width: 48rem;
-    margin: 0;
-    color: var(--latex-muted);
-    font-size: 0.84rem;
-    line-height: 1.6;
+  .study-notice.is-error {
+    border-color: var(--danger-rule);
+    border-left-color: var(--danger-ink);
   }
-  .review-index {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-    margin-bottom: 0.8rem;
-    padding: 0.7rem 0.8rem;
-    border: 1px solid var(--latex-rule);
-  }
-  .review-index div {
-    display: flex;
-    align-items: baseline;
-    gap: 0.55rem;
-  }
-  .review-index span,
-  .request-card header > span,
-  .request-card header p,
-  dt,
-  .freshness {
-    color: var(--latex-muted);
-    font-family: var(--font-mono);
-    font-size: 0.58rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
-  .review-index strong {
-    font-family: var(--font-math);
-    font-size: 1.3rem;
-    font-weight: 550;
-  }
-  .review-index p {
-    margin: 0;
-    color: var(--latex-muted);
-    font-size: 0.74rem;
-  }
-  .request-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.8rem;
-  }
-  .request-card {
-    display: grid;
-    gap: 0.8rem;
-    padding: 1rem;
-    border: 1px solid var(--latex-rule);
-    border-top: 3px solid var(--latex-accent);
-  }
-  .request-card header {
-    display: flex;
-    align-items: start;
-    justify-content: space-between;
-    gap: 0.75rem;
-  }
-  .request-card header p,
-  .request-card h2,
-  .description,
-  dl,
-  dd {
-    margin: 0;
-  }
-  .request-card header p {
-    color: var(--latex-accent);
-  }
-  .request-card h2 {
-    margin-top: 0.2rem;
-    font-size: 1.1rem;
-    font-weight: 570;
+  .p-record .p-meta {
+    margin-top: 2px;
   }
   .description {
-    color: var(--latex-muted);
-    font-size: 0.82rem;
-    line-height: 1.65;
+    margin: 10px 0 12px;
+    max-width: 48em;
+    font-size: 0.9375rem;
+    line-height: 1.8;
+    color: var(--ink-2);
   }
-  dl {
-    display: grid;
-    gap: 0.4rem;
-    padding-top: 0.7rem;
-    border-top: 1px solid var(--latex-rule);
+  .p-record .p-actions {
+    margin-top: 14px;
   }
-  dl div {
-    display: grid;
-    grid-template-columns: 5rem minmax(0, 1fr);
-    gap: 0.6rem;
-  }
-  dd {
-    font-size: 0.76rem;
-  }
-  .request-card footer {
-    display: flex;
-    justify-content: flex-end;
-    gap: 0.4rem;
-  }
-  .request-card footer form {
+  .p-record form {
     margin: 0;
   }
-  .empty-state {
-    grid-column: 1 / -1;
-    padding: 1.5rem;
-  }
-  .freshness {
-    margin-top: 1rem;
-  }
-  .polling-error {
-    margin: 1rem 0 0;
-    color: var(--color-danger-text);
-    font-size: 0.72rem;
-  }
-  @media (max-width: 760px) {
-    .page-toolbar,
-    .review-index {
-      align-items: stretch;
-      flex-direction: column;
-    }
-    .page-toolbar a {
-      width: 100%;
-    }
-    .request-grid {
-      grid-template-columns: 1fr;
-    }
+  .data-freshness {
+    display: grid;
+    gap: 6px;
+    text-align: right;
   }
   @media (max-width: 460px) {
-    .request-card footer {
+    .p-record .p-actions {
       flex-direction: column-reverse;
+      align-items: stretch;
     }
-    .request-card footer button {
+    .p-record .p-actions .p-btn {
       width: 100%;
     }
   }

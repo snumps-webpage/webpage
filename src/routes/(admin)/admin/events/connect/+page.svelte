@@ -2,9 +2,8 @@
   import { enhance } from "$app/forms";
   import { actionErrorText } from "$lib/domain/api";
   import { termOfDateString } from "$lib/domain/term";
-  import ManuscriptHeader from "$lib/components/ManuscriptHeader.svelte";
-  import StatusBadge from "$lib/components/StatusBadge.svelte";
-  import { MANUSCRIPT } from "$lib/constants";
+  import PageHead from "$lib/components/paper/PageHead.svelte";
+  import SectionHeading from "$lib/components/paper/SectionHeading.svelte";
 
   let { data, form } = $props();
 
@@ -35,31 +34,43 @@
   }
 </script>
 
-<div class="connect-container">
-  <ManuscriptHeader
-    title="기존 이벤트 연결하기"
-    subtitle="Existing Activity Index"
-    figure={MANUSCRIPT.FIGURES.EVENT_CONNECT}
-  />
-  <p class="desc">
-    기존 활동 이력은 그대로 두고, 선택한 활동에 새 출석 세션을 연결합니다.
-  </p>
-  {#if form?.error}<p class="form-error" role="alert">
-      {actionErrorText(form, "처리하지 못했습니다.")}
-    </p>{/if}
+<article class="connect">
+  <PageHead title="기존 이벤트 연결하기" meta="관리 · 이벤트 연결">
+    {#snippet lead()}
+      <p>
+        기존 활동 이력은 그대로 두고, 선택한 활동에 새 출석 세션을 연결합니다.
+      </p>
+    {/snippet}
+  </PageHead>
 
-  <ol class="paper-sections">
-    <li class="paper-section">
-      <h2 class="paper-section-title">Activity Index</h2>
-      <div class="filter-bar">
-        <div class="search-box">
-          <input
-            type="text"
-            bind:value={searchQuery}
-            placeholder="이벤트 명 검색..."
-          />
-        </div>
-        <select bind:value={selectedSemester} class="semester-select">
+  <div class="p-body">
+    {#if form?.error}<p
+        class="p-status p-status--error form-error"
+        role="alert"
+      >
+        {actionErrorText(form, "처리하지 못했습니다.")}
+      </p>{/if}
+
+    <section aria-labelledby="connect-index-heading">
+      <div class="p-section-head">
+        <SectionHeading number="§1" id="connect-index-heading"
+          >활동 목록</SectionHeading
+        >
+        <p class="p-count">{filteredActivities.length}건</p>
+      </div>
+      <div class="p-toolbar filter-bar">
+        <input
+          class="p-input search"
+          type="text"
+          bind:value={searchQuery}
+          aria-label="이벤트 명 검색"
+          placeholder="이벤트 명 검색..."
+        />
+        <select
+          bind:value={selectedSemester}
+          class="p-select semester"
+          aria-label="학기"
+        >
           <option value="all">전체 학기</option>
           {#each data.semesters as sem (sem)}
             <option value={sem}>{sem}학기</option>
@@ -69,7 +80,7 @@
 
       <div class="list-container">
         {#if filteredActivities.length === 0}
-          <p class="empty">검색 결과가 없습니다.</p>
+          <p class="p-empty">검색 결과가 없습니다.</p>
         {:else}
           <div class="event-grid">
             {#each filteredActivities as activity (activity.id)}
@@ -77,9 +88,10 @@
                 type="button"
                 class="event-card"
                 class:selected={selectedEvent?.id === activity.id}
+                aria-pressed={selectedEvent?.id === activity.id}
                 onclick={() => selectEvent(activity)}
               >
-                <StatusBadge status={activity.type} type="tag" />
+                <span class="p-tag">{activity.type}</span>
                 <span class="event-name">{activity.name}</span>
                 <span class="event-date">{activity.date}</span>
                 <span class="event-date"
@@ -90,175 +102,95 @@
           </div>
         {/if}
       </div>
-    </li>
-  </ol>
+    </section>
 
-  <div class="footer-actions">
-    <a href="/admin" class="btn abort">취소</a>
+    <div class="p-actions footer-actions">
+      <a href="/admin" class="p-btn">취소</a>
 
-    <form method="POST" action="?/publish" use:enhance>
-      {#if selectedEvent}
-        <input type="hidden" name="activityId" value={selectedEvent.id} />
-      {/if}
-      <button class="btn publish" disabled={!selectedEvent}>발행</button>
-    </form>
+      <form method="POST" action="?/publish" use:enhance>
+        {#if selectedEvent}
+          <input type="hidden" name="activityId" value={selectedEvent.id} />
+        {/if}
+        <button class="p-btn p-btn--primary" disabled={!selectedEvent}
+          >발행</button
+        >
+      </form>
+    </div>
   </div>
-</div>
+</article>
 
 <style>
-  .connect-container {
-    width: min(100%, 66rem);
-    margin: 1.4rem auto;
-    padding: 1.2rem 1.1rem 1.25rem;
-    background: var(--latex-bg);
-    border: 1px solid var(--latex-rule);
-    border-top-width: 2px;
-  }
-
-  .desc {
-    color: var(--latex-muted);
-    margin: 0 0 0.82rem;
-    padding-bottom: 0.65rem;
-    border-bottom: 1px solid var(--latex-rule);
-  }
-
   .form-error {
-    margin: 0 0 0.8rem;
-    padding: 0.55rem 0.65rem;
-    border-left: 3px solid var(--color-danger-text);
-    background: var(--color-danger-bg);
-    color: var(--color-danger-text);
-    font-size: 0.78rem;
+    margin-bottom: 16px;
   }
-
   .filter-bar {
-    display: flex;
-    gap: 0.55rem;
-    margin-bottom: 0.82rem;
+    align-items: center;
+    justify-content: flex-start;
   }
-
-  .search-box {
-    flex: 1;
+  .filter-bar .search {
+    flex: 1 1 16rem;
+    width: auto;
   }
-
-  .search-box input {
-    width: 100%;
-    padding: 0.58rem 0.64rem;
-    border: 1px solid var(--latex-rule);
-    font-size: 0.92rem;
-    background: var(--latex-bg);
-    color: var(--latex-text);
+  .filter-bar .semester {
+    flex: 0 1 12rem;
+    width: auto;
   }
-
-  .semester-select {
-    padding: 0.58rem 0.7rem;
-    border: 1px solid var(--latex-rule);
-    background: var(--latex-bg);
-    color: var(--latex-text);
-    font-family: var(--font-mono);
-    font-size: 0.68rem;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-  }
-
   .list-container {
     height: min(54vh, 26rem);
     overflow-y: auto;
-    border: 1px solid var(--latex-rule);
-    padding: 0.75rem;
-    background: var(--latex-bg);
-    margin-bottom: 0.92rem;
+    padding-block: 12px;
+    border-top: 2px solid var(--rule-strong);
+    border-bottom: 2px solid var(--rule-strong);
   }
-
   .event-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-    gap: 0.5rem;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr));
+    gap: 8px;
   }
-
   .event-card {
-    background: var(--latex-bg);
-    border: 1px solid var(--latex-rule);
-    border-left: 2px solid var(--latex-muted);
-    padding: 0.65rem 0.72rem;
-    text-align: left;
-    cursor: pointer;
     display: flex;
     flex-direction: column;
-    gap: 0.36rem;
-    transition:
-      border-color 0.16s,
-      background-color 0.16s;
-    user-select: none;
+    align-items: flex-start;
+    justify-content: flex-start;
+    gap: 6px;
+    min-height: var(--touch);
+    padding: 10px 12px;
+    border: 1px solid var(--rule);
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    text-align: left;
+    cursor: pointer;
   }
-
   .event-card:hover {
-    border-color: var(--latex-text);
+    border-color: var(--accent);
   }
-
   .event-card.selected {
-    border-left-color: var(--latex-text);
-    border-color: var(--latex-text);
-    background: color-mix(in srgb, var(--latex-text) 4%, var(--latex-bg));
+    border-color: var(--accent);
+    border-left: 2px solid var(--accent);
+    padding-left: 11px;
+    background: var(--accent-wash);
   }
-
   .event-name {
-    font-weight: 550;
-    color: var(--latex-text);
+    font-family: var(--font-serif);
+    font-weight: 600;
     line-height: 1.4;
-    font-family: var(--font-display);
   }
-
   .event-date {
-    font-size: 0.72rem;
-    color: var(--latex-muted);
     font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    color: var(--meta);
   }
-
   .footer-actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: 0.42rem;
-    padding-top: 0.7rem;
-    border-top: 1px solid var(--latex-rule);
+    padding-top: 16px;
   }
-
-  .abort {
-    border-color: var(--latex-rule);
-    color: var(--latex-muted);
+  .footer-actions form {
+    margin: 0;
   }
-
-  .abort:hover {
-    border-color: var(--latex-text);
-    color: var(--latex-text);
-  }
-
-  .publish {
-    background: var(--latex-text);
-    color: var(--latex-bg);
-  }
-
-  .publish:hover:enabled {
-    background: transparent;
-    color: var(--latex-text);
-  }
-
-  .publish:disabled {
-    opacity: 0.45;
-    cursor: not-allowed;
-  }
-
-  @media (max-width: 768px) {
-    .connect-container {
-      padding: 1rem 0.85rem 1.05rem;
-    }
-
-    .filter-bar {
-      flex-direction: column;
-    }
-
-    .semester-select {
-      width: 100%;
+  @media (max-width: 560px) {
+    .filter-bar .search,
+    .filter-bar .semester {
+      flex: 1 1 100%;
     }
   }
 </style>

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import PageHead from "$lib/components/paper/PageHead.svelte";
+  import SectionHeading from "$lib/components/paper/SectionHeading.svelte";
   import AdminStudyParticipantEditor from "$lib/components/admin/AdminStudyParticipantEditor.svelte";
   import { organizerChoices } from "$lib/domain/recorded-people";
   import { isStudyClosed, STUDY_STATUS_LABELS } from "$lib/domain/studies";
@@ -29,236 +31,296 @@
 <svelte:head
   ><title>{data.record.title} · 관리자 스터디 관리</title></svelte:head
 >
-<article class="paper-document study-management">
-  <header>
-    <a href="/admin/studies">← 스터디 목록</a>
-    <p class="paper-label">Admin · Study Management</p>
-    <h1>{data.record.title}</h1>
-    <p>
-      {data.record.term} · {STUDY_STATUS_LABELS[data.record.status]} · 참가자 {data
-        .record.participantIds.length}명 · 회차 {data.sessions.length}개
-    </p>
-  </header>
-  {#if form?.success}<p class="paper-status-note success" role="status">
-      {messages[typeof form.operation === "string" ? form.operation : ""] ??
-        "저장했습니다."}
-    </p>{/if}
-  {#if form?.error}<div class="paper-status-note error" role="alert">
+<article class="study-management">
+  <PageHead
+    title={data.record.title}
+    meta="관리 · 스터디 · {data.record.term} · {STUDY_STATUS_LABELS[
+      data.record.status
+    ]}"
+  >
+    {#snippet lead()}
       <p>
-        {form.message ??
-          "저장하지 않았습니다. 입력값과 대상 회차를 확인해 주세요."}
+        {data.record.term} · {STUDY_STATUS_LABELS[data.record.status]} · 참가자 {data
+          .record.participantIds.length}명 · 회차 {data.sessions.length}개
       </p>
-      {#if form.issues}<ul>
-          {#each Object.entries(form.issues) as [field, issue] (field)}<li>
-              {issue}
-            </li>{/each}
-        </ul>{/if}
-    </div>{/if}
+    {/snippet}
+    {#snippet actions()}
+      <a class="p-btn" href="/admin/studies">← 스터디 목록</a>
+    {/snippet}
+  </PageHead>
 
-  <section aria-labelledby="organizer-heading">
-    <h2 id="organizer-heading">주최자</h2>
-    <p>{data.record.organizerNames.join(", ")}</p>
-    <form
-      method="POST"
-      action="?/setOrganizer"
-      onsubmit={(e) => {
-        if (!confirm("주최자를 변경하고 대기 중인 양도를 취소할까요?"))
-          e.preventDefault();
-      }}
-    >
-      <label
-        ><span class="paper-label">새 주최자</span><select name="organizerId"
-          >{#each choices as choice (choice.value)}<option
-              value={choice.value}
-              selected={choice.selected}>{choice.label}</option
-            >{/each}</select
-        ></label
-      >
-      <button class="paper-btn" type="submit">주최자 변경</button>
-    </form>
-  </section>
-  <AdminStudyParticipantEditor record={data.record} pickers={data.pickers} />
+  <div class="p-body p-sections">
+    {#if form?.success || form?.error}
+      <div class="results">
+        {#if form?.success}<p class="p-status p-status--success" role="status">
+            {messages[
+              typeof form.operation === "string" ? form.operation : ""
+            ] ?? "저장했습니다."}
+          </p>{/if}
+        {#if form?.error}<div class="p-status p-status--error" role="alert">
+            <p>
+              {form.message ??
+                "저장하지 않았습니다. 입력값과 대상 회차를 확인해 주세요."}
+            </p>
+            {#if form.issues}<ul>
+                {#each Object.entries(form.issues) as [field, issue] (field)}<li
+                  >
+                    {issue}
+                  </li>{/each}
+              </ul>{/if}
+          </div>{/if}
+      </div>
+    {/if}
 
-  <section aria-labelledby="create-heading">
-    <h2 id="create-heading">새 회차 추가</h2>
-    <p>
-      종료·취소된 스터디도 회차를 관리할 수 있습니다. 스터디 상태는 바뀌지
-      않습니다.
-    </p>
-    <form method="POST" action="?/createSession" class="session-form">
-      <label
-        ><span class="paper-label">회차 제목 · 생략 시 자동 지정</span><input
-          name="title"
-          maxlength="120"
-        /></label
-      >
-      <label
-        ><span class="paper-label">시작 일시 · 한국 시간</span><input
-          name="date"
-          type="datetime-local"
-          required
-        /></label
-      >
-      <button class="paper-btn primary" type="submit">회차 추가</button>
-    </form>
-  </section>
-  <section aria-labelledby="sessions-heading">
-    <h2 id="sessions-heading">회차와 출석</h2>
-    {#each data.sessions as session (session.id)}
-      <details class="session">
-        <summary
-          ><strong>{session.sessionNo}회차 · {session.title}</strong><span
-            >{session.date.start.slice(0, 16).replace("T", " ")} · {labels[
-              session.effectiveStatus
-            ]} · 출석 {session.attendeeIds.length}명</span
-          ></summary
+    <section aria-labelledby="organizer-heading">
+      <div class="p-section-head">
+        <SectionHeading number="§1" id="organizer-heading"
+          >주최자</SectionHeading
         >
-        {#if session.status === "cancelled"}
-          <p>취소된 회차입니다. 회차와 출석을 변경할 수 없습니다.</p>
-        {:else}
-          <form method="POST" action="?/updateSession" class="session-form">
-            <input type="hidden" name="eventId" value={session.id} />
-            <label
-              ><span class="paper-label">회차 제목</span><input
-                name="title"
-                value={session.title}
-                maxlength="120"
-                required
-              /></label
+      </div>
+      <p class="body-note">{data.record.organizerNames.join(", ")}</p>
+      <form
+        method="POST"
+        action="?/setOrganizer"
+        class="inline-form"
+        onsubmit={(e) => {
+          if (!confirm("주최자를 변경하고 대기 중인 양도를 취소할까요?"))
+            e.preventDefault();
+        }}
+      >
+        <label class="p-control grow"
+          ><span class="p-label">새 주최자</span><select
+            class="p-select"
+            name="organizerId"
+            >{#each choices as choice (choice.value)}<option
+                value={choice.value}
+                selected={choice.selected}>{choice.label}</option
+              >{/each}</select
+          ></label
+        >
+        <button class="p-btn" type="submit">주최자 변경</button>
+      </form>
+      <div class="participants">
+        <AdminStudyParticipantEditor
+          record={data.record}
+          pickers={data.pickers}
+        />
+      </div>
+    </section>
+
+    <section aria-labelledby="create-heading">
+      <div class="p-section-head">
+        <SectionHeading number="§2" id="create-heading"
+          >새 회차 추가</SectionHeading
+        >
+      </div>
+      <p class="p-hint body-note">
+        종료·취소된 스터디도 회차를 관리할 수 있습니다. 스터디 상태는 바뀌지
+        않습니다.
+      </p>
+      <form method="POST" action="?/createSession" class="inline-form">
+        <label class="p-control grow"
+          ><span class="p-label">회차 제목 · 생략 시 자동 지정</span><input
+            class="p-input"
+            name="title"
+            maxlength="120"
+          /></label
+        >
+        <label class="p-control"
+          ><span class="p-label">시작 일시 · 한국 시간</span><input
+            class="p-input"
+            name="date"
+            type="datetime-local"
+            required
+          /></label
+        >
+        <button class="p-btn p-btn--primary" type="submit">회차 추가</button>
+      </form>
+    </section>
+
+    <section aria-labelledby="sessions-heading">
+      <div class="p-section-head">
+        <SectionHeading number="§3" id="sessions-heading"
+          >회차와 출석</SectionHeading
+        >
+        <p class="p-count">{data.sessions.length}개</p>
+      </div>
+      <div class="sessions">
+        {#each data.sessions as session (session.id)}
+          <details class="session p-record">
+            <summary
+              ><strong>{session.sessionNo}회차 · {session.title}</strong><span
+                >{session.date.start.slice(0, 16).replace("T", " ")} · {labels[
+                  session.effectiveStatus
+                ]} · 출석 {session.attendeeIds.length}명</span
+              ></summary
             >
-            <label
-              ><span class="paper-label">시작 일시 · 한국 시간</span><input
-                name="date"
-                type="datetime-local"
-                value={session.date.start.slice(0, 16)}
-                required
-              /></label
-            >
-            <button class="paper-btn" type="submit">회차 수정</button>
-          </form>
-          <form method="POST" action="?/saveAttendance">
-            <input type="hidden" name="eventId" value={session.id} />
-            <fieldset>
-              <legend>참가자 출석</legend>
-              <div class="attendees">
-                {#each data.record.participantPeople as person (person.id)}<label
-                    ><input
-                      type="checkbox"
-                      name="attendeeIds"
-                      value={person.id}
-                      checked={session.attendeeIds.includes(person.id)}
-                    /><span>{person.name} · {person.department}</span></label
-                  >{/each}
-              </div>
-            </fieldset>
-            <p>참가자 외 현장 출석 기록은 유지합니다.</p>
-            <button class="paper-btn" type="submit">출석 저장</button>
-          </form>
-          <form
-            method="POST"
-            action="?/cancelSession"
-            onsubmit={(e) => {
-              if (!confirm("이 회차를 취소할까요? 취소 후 되돌릴 수 없습니다."))
-                e.preventDefault();
-            }}
-          >
-            <input type="hidden" name="eventId" value={session.id} /><button
-              class="paper-btn"
-              type="submit">회차 취소</button
-            >
-          </form>
-        {/if}
-      </details>
-    {:else}<p class="empty">
-        회차가 없습니다. 위에서 첫 회차를 추가해 주세요.
-      </p>{/each}
-  </section>
+            {#if session.status === "cancelled"}
+              <p class="p-hint">
+                취소된 회차입니다. 회차와 출석을 변경할 수 없습니다.
+              </p>
+            {:else}
+              <form method="POST" action="?/updateSession" class="inline-form">
+                <input type="hidden" name="eventId" value={session.id} />
+                <label class="p-control grow"
+                  ><span class="p-label">회차 제목</span><input
+                    class="p-input"
+                    name="title"
+                    value={session.title}
+                    maxlength="120"
+                    required
+                  /></label
+                >
+                <label class="p-control"
+                  ><span class="p-label">시작 일시 · 한국 시간</span><input
+                    class="p-input"
+                    name="date"
+                    type="datetime-local"
+                    value={session.date.start.slice(0, 16)}
+                    required
+                  /></label
+                >
+                <button class="p-btn" type="submit">회차 수정</button>
+              </form>
+              <form method="POST" action="?/saveAttendance" class="attendance">
+                <input type="hidden" name="eventId" value={session.id} />
+                <fieldset>
+                  <legend class="p-label">참가자 출석</legend>
+                  <div class="attendees">
+                    {#each data.record.participantPeople as person (person.id)}<label
+                        class="p-check"
+                        ><input
+                          type="checkbox"
+                          name="attendeeIds"
+                          value={person.id}
+                          checked={session.attendeeIds.includes(person.id)}
+                        /><span>{person.name} · {person.department}</span
+                        ></label
+                      >{/each}
+                  </div>
+                </fieldset>
+                <p class="p-hint">참가자 외 현장 출석 기록은 유지합니다.</p>
+                <div class="p-actions p-actions--start">
+                  <button class="p-btn p-btn--primary" type="submit"
+                    >출석 저장</button
+                  >
+                </div>
+              </form>
+              <form
+                method="POST"
+                action="?/cancelSession"
+                class="cancel-form"
+                onsubmit={(e) => {
+                  if (
+                    !confirm(
+                      "이 회차를 취소할까요? 취소 후 되돌릴 수 없습니다.",
+                    )
+                  )
+                    e.preventDefault();
+                }}
+              >
+                <input type="hidden" name="eventId" value={session.id} /><button
+                  class="p-btn p-btn--sm p-btn--danger"
+                  type="submit">회차 취소</button
+                >
+              </form>
+            {/if}
+          </details>
+        {:else}<p class="p-empty">
+            회차가 없습니다. 위에서 첫 회차를 추가해 주세요.
+          </p>{/each}
+      </div>
+    </section>
+  </div>
 </article>
 
 <style>
-  .study-management {
+  .results {
     display: grid;
-    gap: 1.2rem;
+    gap: 6px;
   }
-  header h1 {
-    margin: 0.5rem 0;
+  .results ul {
+    margin: 4px 0 0;
+    padding-left: 1.2em;
   }
-  header p,
-  section > p,
-  form > p,
-  details > p {
-    color: var(--latex-muted);
-    font-size: 0.8rem;
+  .body-note {
+    margin: 0 0 12px;
+    font-family: var(--font-sans);
+    font-size: 0.9375rem;
   }
-  section {
-    border-top: 1px solid var(--latex-rule);
-    padding-top: 1rem;
+  .p-hint.body-note {
+    font-size: var(--text-sm);
   }
-  h2 {
-    font-size: 1.15rem;
-    margin: 0 0 0.7rem;
-  }
-  form {
+  .inline-form {
     display: flex;
     flex-wrap: wrap;
     align-items: end;
-    gap: 0.7rem;
-    margin: 0.7rem 0;
+    gap: 12px;
+    margin: 0;
   }
-  label {
-    display: grid;
-    gap: 0.3rem;
+  .inline-form .grow {
+    flex: 1 1 14rem;
   }
-  input:not([type="checkbox"]),
-  select {
-    padding: 0.55rem;
-    width: 100%;
+  .participants {
+    margin-top: 20px;
+    border-top: 1px solid var(--rule);
   }
-  .session-form label:first-child {
-    flex: 1;
-    min-width: 12rem;
-  }
-  .session {
-    border: 1px solid var(--latex-rule);
-    padding: 0.8rem;
-    margin-top: 0.7rem;
-  }
-  summary {
-    cursor: pointer;
+  .session > summary {
     display: flex;
-    justify-content: space-between;
     flex-wrap: wrap;
-    gap: 0.5rem;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 16px;
+    cursor: pointer;
+    font-family: var(--font-sans);
   }
-  summary span {
-    color: var(--latex-muted);
-    font-size: 0.75rem;
+  .session > summary strong {
+    font-family: var(--font-serif);
+    font-size: 1rem;
+    font-weight: 600;
+  }
+  .session > summary span {
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+    color: var(--meta);
+  }
+  .session[open] > summary {
+    margin-bottom: 16px;
+  }
+  .session > form + form {
+    margin-top: 20px;
+  }
+  .attendance {
+    display: grid;
+    gap: 10px;
   }
   fieldset {
-    width: 100%;
-    border: 1px solid var(--latex-rule);
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
   }
   .attendees {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
-    gap: 0.5rem;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr));
+    gap: 0 12px;
+    padding-block: 4px;
+    border-top: 1px solid var(--rule);
+    border-bottom: 1px solid var(--rule);
   }
-  .attendees label {
-    display: flex;
-    align-items: center;
-    font-size: 0.8rem;
+  .attendees .p-check {
+    font-size: 0.875rem;
   }
-  .empty {
-    border: 1px dashed var(--latex-rule);
-    padding: 1rem;
+  .attendance .p-hint {
+    margin: 0;
   }
   @media (max-width: 520px) {
-    form {
+    .inline-form {
       align-items: stretch;
       flex-direction: column;
     }
-    .session-form label:first-child {
-      min-width: 0;
+    .inline-form .p-btn {
+      width: 100%;
     }
   }
 </style>
